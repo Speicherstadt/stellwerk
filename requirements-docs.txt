@@ -1,4 +1,4 @@
 # Documentation (mkdocs.yml, .github/workflows/docs.yml), built with Zensical
-zensical==0.1.2
+zensical==0.1.4
 # The date under every page, until Zensical does it itself (mkdocs.yml, markdown_extensions)
 ./scripts/docs-revision-date
