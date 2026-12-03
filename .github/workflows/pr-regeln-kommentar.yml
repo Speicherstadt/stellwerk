@@ -18,4 +18,5 @@ jobs:
     uses: Speicherstadt/werkbank/.github/workflows/pr-regeln-kommentar.yml@main
     permissions:
       actions: read
+      contents: read
       pull-requests: write
