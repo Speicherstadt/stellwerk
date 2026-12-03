@@ -9,7 +9,7 @@ Ein unabhängiger Reviewer prüft einen Pull Request und meldet **nur Fehler, di
 
 ## 0. Wer reviewt?
 
-Zeigt `git diff --name-only origin/main...<branch>` nur Markdown (und die Konfiguration der Doku), gilt Skill `doku-pruefen` statt dieses Skills. Ändert der PR Code und Markdown, prüft dieser Skill nur den Code; für die Markdown-Dateien zugleich einen frischen Agenten oder Subagenten mit `doku-pruefen`, PR-Nummer und Branch starten. Gemergt wird erst, wenn beide fertig sind (Schritt 6).
+Zeigt `git diff --name-only origin/main...<branch>` nur Markdown (und die Konfiguration der Doku), gilt Skill `doku-pruefen` statt dieses Skills. Ändert der PR Code und Markdown, prüft dieser Skill nur den Code; für die Markdown-Dateien zugleich einen frischen Agenten oder Subagenten mit `doku-pruefen`, PR-Nummer und Branch starten. Berührt der Code Eingänge von außen, Rechte, Geheimnisse, neue Abhängigkeiten, Workflows oder `heikel`-Pfade, startet ebenso parallel ein frischer Agent mit `sicherheit-pruefen` (dort Schritt 0). Gemergt wird erst, wenn alle fertig sind (Schritt 6).
 
 Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agent oder Mensch, nicht das Konto: Ein frischer Agent ohne den Verlauf der Entstehung ist unabhängig, auch wenn ihn der Autor gestartet hat.
 
@@ -74,7 +74,7 @@ Die Regel steht in docs/mitwirken.md des Projekts, „Review“, „Runden“. S
 ## 6. Merge (Maintainer oder Collaborator mit Zustimmung)
 
 - Mergen darf, wer Maintainer des Projekts ist und das ausdrücklich will, oder ein Collaborator mit Zustimmung des Maintainers (docs/mitwirken.md des Projekts, „Wer mergt was“). Wer sonst beiträgt, hört nach Schritt 5 auf. Niemand reviewt oder mergt seinen eigenen Code ohne unabhängiges Review.
-- Vor dem Merge prüfen: alle Findings behoben oder nach „Wie viele Runden“ notiert, bei Markdown im PR auch `doku-pruefen` abgeschlossen, alle Checks grün auf dem aktuellen Stand (Ausnahme wie unter „Nicht mergen“), kein Konflikt mit `main`, Titel und Beschreibung passen zum Stand (sie werden der Squash-Commit auf `main`).
+- Vor dem Merge prüfen: alle Findings behoben oder nach „Wie viele Runden“ notiert, bei Markdown im PR auch `doku-pruefen` und bei sicherheitsrelevantem Code `sicherheit-pruefen` abgeschlossen, alle Checks grün auf dem aktuellen Stand (Ausnahme wie unter „Nicht mergen“), kein Konflikt mit `main`, Titel und Beschreibung passen zum Stand (sie werden der Squash-Commit auf `main`).
 - Merge-Methode: immer **Squash** des Pull Requests selbst.
 - **Nicht mergen**, wenn ein zu behebendes Finding offen ist, Checks rot bleiben (außer einem Check, der auf `main` genauso rot ist, nach „Wer mergt was“) oder der Fix eine fachliche Entscheidung braucht – dann zurückmelden und fragen.
 
