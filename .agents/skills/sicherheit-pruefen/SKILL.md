@@ -1,6 +1,6 @@
 ---
 name: "sicherheit-pruefen"
-description: "Unabhängige Sicherheitsprüfung in einem Projekt der Speicherstadt: Befund nur mit Angriffstest, der fehlschlägt. Parallel zu tdd-review, wenn ein Pull Request Eingänge von außen, Rechte, Geheimnisse, neue Abhängigkeiten, Workflows oder heikel-Pfade berührt; sonst auf Abruf als Audit."
+description: "Unabhängige Sicherheitsprüfung in einem Projekt der Speicherstadt: Befund nur mit Angriffstest, der fehlschlägt. Parallel zu tdd-review, wenn ein Pull Request Eingänge von außen, Rechte, Geheimnisse, neue Abhängigkeiten, Workflows oder sicherheit-Pfade berührt; sonst auf Abruf als Audit."
 ---
 
 # Sicherheit prüfen
@@ -9,7 +9,7 @@ Ein unabhängiger Prüfer sucht Lücken, die ein Angreifer ausnutzen kann, und m
 
 ## 0. Wann und wer?
 
-- **Pull Request:** Läuft parallel zu `tdd-review`, wenn der Diff eines davon berührt: Pfade aus `heikel` in .github/werkbank.json; Anmeldung, Sitzungen, Rollen oder Rechte; Daten von außen (HTTP-Endpunkte, Formulare, Uploads, Webhooks, Importe, Kommandozeile); Dateipfade, SQL, Shell, Templates oder HTML aus solchen Daten; Geheimnisse, Tokens, Kryptografie; neue Abhängigkeiten (eine Versionserhöhung allein nicht, außer einer neuen Hauptversion eines Pakets für Anmeldung, Krypto oder Parsen); `.github/workflows/`, Dockerfiles, Deployment. Für Workflows, Container, heikle Pfade und neue Pakete weist die Prüfung „PR-Regeln“ selbst darauf hin; den Rest entscheidet der Prüfer aus dem Diff. Berührt er nichts davon, entfällt dieser Skill; das im Abschlusskommentar von `tdd-review` in einem Satz vermerken.
+- **Pull Request:** Läuft parallel zu `tdd-review`, wenn der Diff eines davon berührt: Pfade aus `sicherheit` in .github/werkbank.json; Anmeldung, Sitzungen, Rollen oder Rechte; Daten von außen (HTTP-Endpunkte, Formulare, Uploads, Webhooks, Importe, Kommandozeile); Dateipfade, SQL, Shell, Templates oder HTML aus solchen Daten; Geheimnisse, Tokens, Kryptografie; neue Abhängigkeiten (eine Versionserhöhung allein nicht, außer einer neuen Hauptversion eines Pakets für Anmeldung, Krypto oder Parsen); `.github/workflows/`, Dockerfiles, Deployment. Für Workflows, Container, diese Pfade und neue Pakete weist die Prüfung „PR-Regeln“ selbst darauf hin; den Rest entscheidet der Prüfer aus dem Diff. Berührt er nichts davon, entfällt dieser Skill; das im Abschlusskommentar von `tdd-review` in einem Satz vermerken.
 - **Audit:** Auf ausdrücklichen Wunsch für das ganze Projekt oder einen Bereich. Ablauf, Aufteilung und Bericht stehen in [references/audit.md](references/audit.md); die Schritte 1 bis 4 gelten je Teil. Issues und Fixes nur nach Freigabe der Person.
 - **Unabhängig:** wie `tdd-review`, Schritt 0. Hat diese Session am Code mitgeschrieben, einen frischen Agenten oder Subagenten mit diesem Skill, Repo, PR-Nummer und Branch starten, ohne eigene Einschätzung. Er arbeitet in eigenem Worktree und eigener Testumgebung.
 
