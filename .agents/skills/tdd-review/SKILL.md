@@ -9,7 +9,7 @@ Ein unabhängiger Reviewer prüft einen Pull Request und meldet **nur Fehler, di
 
 ## 0. Wer reviewt?
 
-Zeigt `git diff --name-only origin/main...<branch>` nur Markdown (und die Konfiguration der Doku), gilt Skill `doku-pruefen` statt dieses Skills. Ändert der PR Code und Markdown, prüft dieser Skill nur den Code; für die Markdown-Dateien zugleich einen frischen Agenten oder Subagenten mit `doku-pruefen`, PR-Nummer und Branch starten. Berührt der Code Eingänge von außen, Rechte, Geheimnisse, neue Abhängigkeiten, Workflows oder `heikel`-Pfade, startet ebenso parallel ein frischer Agent mit `sicherheit-pruefen` (dort Schritt 0). Gemergt wird erst, wenn alle fertig sind (Schritt 6).
+Zeigt `git diff --name-only origin/main...<branch>` nur Markdown (und die Konfiguration der Doku), gilt Skill `doku-pruefen` statt dieses Skills. Ändert der PR Code und Markdown, prüft dieser Skill nur den Code; für die Markdown-Dateien zugleich einen frischen Agenten oder Subagenten mit `doku-pruefen`, PR-Nummer und Branch starten. Berührt der Code Eingänge von außen, Rechte, Geheimnisse, neue Abhängigkeiten, Workflows oder Pfade aus `sicherheit` in .github/werkbank.json, startet ebenso parallel ein frischer Agent mit `sicherheit-pruefen` (dort Schritt 0). Gemergt wird erst, wenn alle fertig sind (Schritt 6).
 
 Unabhängig ist, wer den Code nicht selbst geschrieben hat. Gemeint ist der Agent oder Mensch, nicht das Konto: Ein frischer Agent ohne den Verlauf der Entstehung ist unabhängig, auch wenn ihn der Autor gestartet hat.
 
