@@ -8,5 +8,6 @@
   "funktionen": ["^web/src/.*\\.tsx?$"],
   "erzeugt": ["routeTree\\.gen\\.ts$", "^web/src/paraglide/"],
   "heikel": ["^crates/engine/src/(pin|reconcile|reconcile_tests|apply)\\.rs$"],
+  "sicherheit": [],
   "grosseDateien": ".checks/large-files.txt"
 }
