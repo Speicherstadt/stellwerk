@@ -1,6 +1,6 @@
 {
   "$kommentar": "Einstellungen für die Werkbank (https://github.com/Speicherstadt/werkbank); Standards in werkzeug/konfiguration.ts. Funktionen zählt die Werkbank nur in JavaScript und TypeScript; in Rust gilt die Grenze aus AGENTS.md ohne Prüfung.",
-  "board": null,
+  "board": { "owner": "Speicherstadt", "nummer": 9 },
   "anleitung": "https://speicherstadt.org/stellwerk/mitwirken.html#wenn-eine-pruefung-anschlaegt",
   "uebernehmen": "https://speicherstadt.org/stellwerk/mitwirken.html#etwas-uebernehmen",
   "konventionen": "AGENTS.md, Arbeitsweise",
