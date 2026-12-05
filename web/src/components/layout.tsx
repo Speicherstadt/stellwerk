@@ -20,6 +20,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale, type Locale, setLocale } from "../paraglide/runtime.js";
 import { ThemeSwitch } from "./theme-switch";
 import { Button } from "./ui/button";
+import { Select } from "./ui/input";
 
 const navLink =
   "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-700 hover:bg-muted dark:text-zinc-300 [&_svg]:size-4";
@@ -79,7 +80,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-wrap">
-      <aside className="flex max-w-full flex-[1_1_248px] flex-col gap-5 border-r border-border bg-subtle px-3 py-4">
+      {/* Beside the content (from 248 + 560 px plus scrollbar) the sidebar stays put at screen
+          height, so it does not jump with the page length when switching pages. */}
+      <aside className="flex max-w-full flex-[1_1_248px] flex-col gap-5 border-r border-border bg-subtle px-3 py-4 min-[840px]:sticky min-[840px]:top-0 min-[840px]:h-screen min-[840px]:overflow-y-auto">
         <div className="flex items-center gap-2.5 px-2 py-1">
           <div className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <RefreshCw className="size-[18px]" aria-hidden="true" />
@@ -149,18 +152,18 @@ export function Layout({ children }: { children: ReactNode }) {
               {m.server_revision({ revision: overview?.revision ?? "…" })}
             </span>
           </div>
-          <label className="flex items-center gap-2.5 px-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+          <div className="flex items-center gap-2.5 px-2.5 text-sm text-zinc-700 dark:text-zinc-300">
             <Languages className="size-4" aria-hidden="true" />
-            <select
+            <Select
               aria-label={m.language()}
               value={getLocale()}
               onChange={(e) => setLocale(e.target.value as Locale)}
-              className="h-9 flex-1 rounded-md border border-border bg-background px-2"
+              className="flex-1"
             >
               <option value="de">Deutsch</option>
               <option value="en">English</option>
-            </select>
-          </label>
+            </Select>
+          </div>
           <ThemeSwitch />
           {!IS_DEMO_SITE && (
             <Button variant="ghost" className="justify-start" onClick={logout}>

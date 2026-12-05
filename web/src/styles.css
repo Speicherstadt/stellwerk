@@ -89,6 +89,11 @@
   * {
     border-color: var(--border);
   }
+  /* Room for the scrollbar on every page: otherwise the layout shifts sideways between a long
+     page (overview) and a short one (folders). */
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     background: var(--background);
     color: var(--foreground);
