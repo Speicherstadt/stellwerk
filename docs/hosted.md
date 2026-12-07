@@ -1,20 +1,20 @@
-# Gehostet oder über einen Partner
+# Hosted or through a partner
 
-Diese Dokumentation beschreibt, wie du Stellwerk selbst betreibst.
+This documentation describes how to run Stellwerk yourself.
 
-## Gehostet
+## Hosted { #gehostet }
 
-Stellwerk gibt es auf Anfrage an [info@teufel-it.de](mailto:info@teufel-it.de) auch als
-gehosteten Dienst, ohne eigenen Server. Soll lieber ein IT-Dienstleister es für deine Firma
-einrichten, frag uns nach einem Partner oder nach dem gehosteten Betrieb (info@teufel-it.de).
+Stellwerk is also available as a hosted service, without a server of your own, on request at
+[info@teufel-it.de](mailto:info@teufel-it.de). If you'd rather have an IT service provider set it
+up for your company, ask us about a partner or about hosted operation (info@teufel-it.de).
 
-## Partnerprogramm
+## Partner program { #partnerprogramm }
 
-IT-Dienstleister und Hoster, die Stellwerk für ihre Kunden einrichten wollen, können Partner
-werden: siehe das [Partnerprogramm](https://speicherstadt.org/partner/).
+IT service providers and hosting companies who want to set up Stellwerk for their customers can
+become partners: see the [partner program](https://speicherstadt.org/partner/).
 
-## Fragen
+## Questions { #fragen }
 
-Fragen zur Nutzung von Stellwerk beantworten wir öffentlich in den
-[GitHub-Issues](https://github.com/Speicherstadt/stellwerk/issues), so haben alle etwas davon.
-Größere Einführungen übernehmen wir auch als bezahltes Projekt.
+We answer questions about using Stellwerk publicly in the
+[GitHub issues](https://github.com/Speicherstadt/stellwerk/issues), so everyone benefits.
+We also take on larger rollouts as a paid project.

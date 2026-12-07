@@ -12,10 +12,10 @@ from stellwerk_docs_revision_date import format_date, last_commit_date, makeExte
 
 
 class FormatDate(unittest.TestCase):
-    def test_german_date(self):
-        self.assertEqual(format_date("2026-11-07"), "7. November 2026")
-        self.assertEqual(format_date("2027-03-01"), "1. März 2027")
-        self.assertEqual(format_date("2026-12-31"), "31. Dezember 2026")
+    def test_english_date(self):
+        self.assertEqual(format_date("2026-11-07"), "7 November 2026")
+        self.assertEqual(format_date("2027-03-01"), "1 March 2027")
+        self.assertEqual(format_date("2026-12-31"), "31 December 2026")
 
     def test_other_format_gives_none(self):
         for value in ["", "2026-11", "2026-13-01", "2026-00-10", "2026-11-32", "07.11.2026", "2026-11-07T10:00"]:
@@ -27,11 +27,11 @@ class WithDate(unittest.TestCase):
     def test_appends_the_date_as_an_html_block(self):
         lines = with_date(["# Title", "Text"], "2026-11-07")
         self.assertEqual(lines[:3], ["# Title", "Text", ""])
-        self.assertIn('<time datetime="2026-11-07">7. November 2026</time>', lines[3])
+        self.assertIn('Last updated: <time datetime="2026-11-07">7 November 2026</time>', lines[3])
 
     def test_date_stays_out_of_the_search_index(self):
-        # Else "Letztes Update" lands in the last section of every page in search.json and a
-        # search for "Update" finds every page
+        # Else "Last updated" lands in the last section of every page in search.json and a
+        # search for "updated" finds every page
         lines = with_date(["Text"], "2026-11-07")
         self.assertIn("data-search-exclude", lines[-1])
 

@@ -1,135 +1,126 @@
-# Fehlersuche
+# Troubleshooting
 
-## Wo die Logs liegen
+## Where the logs are { #wo-die-logs-liegen }
 
-| Was | Wo |
+| What | Where |
 |---|---|
-| Zentrale (Container) | `docker compose logs stellwerk`, `journalctl -u stellwerk` bei Quadlet |
-| Zentrale (Programmdatei mit systemd) | `journalctl -u stellwerk` |
-| Hub-Syncthing | `hub/stellwerk-syncthing.log` im Datenverzeichnis der Zentrale |
-| Agent unter Linux | `journalctl --user -u stellwerk-agent` |
-| Agent unter macOS und Windows | `agent.log` im [Datenverzeichnis des Agenten](reference.md#agent-data-directory) |
-| das Syncthing des Geräts | `syncthing/stellwerk-syncthing.log` im Datenverzeichnis des Agenten |
+| Server (container) | `docker compose logs stellwerk`, `journalctl -u stellwerk` with Quadlet |
+| Server (binary with systemd) | `journalctl -u stellwerk` |
+| Hub Syncthing | `hub/stellwerk-syncthing.log` in the server's data directory |
+| Agent on Linux | `journalctl --user -u stellwerk-agent` |
+| Agent on macOS and Windows | `agent.log` in the [agent's data directory](reference.md#agent-data-directory) |
+| the device's Syncthing | `syncthing/stellwerk-syncthing.log` in the agent's data directory |
 
-Mehr Details: Setz `RUST_LOG=debug` für die Zentrale (ein Eintrag unter `environment:`) oder lass
-den Agenten nach `service uninstall` mit `RUST_LOG=debug stellwerk-agent run` im Vordergrund
-laufen.
+More detail: set `RUST_LOG=debug` for the server (an entry under `environment:`), or, after
+`service uninstall`, run the agent in the foreground with `RUST_LOG=debug stellwerk-agent run`.
 
-## Koppeln
+## Pairing { #koppeln }
 
-**Der Dialog zum Koppeln wartet und wartet.**
-Der Agent hat die Zentrale nicht erreicht. Schau auf dem Gerät in sein Log:
+**The pairing dialog keeps waiting.**
+The agent has not reached the server. Look at its log on the device (“Zentrale” is the server's
+internal name):
 
-- `connection to the Zentrale failed`: Die Adresse im Befehl ist vom Gerät aus nicht erreichbar.
-  Der Dialog nimmt die Adresse aus der Adressleiste des Browsers; hast du die Oberfläche als
-  `localhost` oder über eine Adresse geöffnet, die das Gerät nicht erreicht, koppel mit von Hand
-  gesetztem `--server`.
-- ein Zertifikatsfehler: Das Gerät vertraut dem Zertifikat des Proxys nicht, weil es von einer
-  eigenen CA kommt (z. B. Caddys `tls internal`). Gib der Zentrale diese CA mit `--ca-cert` und
-  erzeuge einen neuen Code: Der Befehl enthält dann den Fingerabdruck der CA (siehe
-  [Hinter einer eigenen CA](installation.md#behind-a-private-ca)). Oder nimm ein Zertifikat einer
-  öffentlichen CA.
-- `the Zentrale turned the agent away`: Der Code ist verbraucht oder älter als 15 Minuten. Erzeuge
-  einen neuen und führe `join` damit noch einmal aus; das Gerät behält seinen Schlüssel.
+- `connection to the Zentrale failed`: the address in the command cannot be reached from the
+  device. The dialog takes the address from the browser's address bar; if you opened the UI as
+  `localhost` or through an address the device cannot reach, pair with `--server` set by hand.
+- a certificate error: the device does not trust the proxy's certificate because it comes from a
+  private CA (e.g. Caddy's `tls internal`). Give the server that CA with `--ca-cert` and create a
+  new code: the command then contains the CA's fingerprint (see
+  [Behind a private CA](installation.md#behind-a-private-ca)). Or use a certificate from a public
+  CA.
+- `the Zentrale turned the agent away`: the code has been used or is older than 15 minutes. Create
+  a new one and run `join` with it again; the device keeps its key.
 
-**`join` ohne `--server` findet keine Zentrale.**
-mDNS funktioniert nur im selben Netzsegment und nicht aus einem Container mit Port-Mapping (siehe
-[Koppeln im LAN aus einem Container](installation.md#lan-pairing-from-a-container)). Gastnetze und
-manche WLAN-Access-Points blockieren Multicast. Gib stattdessen `--server` an; das Freigeben
-funktioniert genauso.
+**`join` without `--server` finds no server.**
+mDNS only works in the same network segment and not from a container with port mapping (see
+[LAN pairing from a container](installation.md#lan-pairing-from-a-container)). Guest networks and
+some Wi-Fi access points block multicast. Give `--server` instead; approval works just the same.
 
-**Ein Gerät erscheint nicht unter Wartende Geräte.**
-Es erscheint nur, solange sein Agent läuft (`service install` nach `join`), und nur, wenn das
-Koppeln im LAN an ist (`--lan-pairing`). Ein abgelehntes Gerät bleibt abgelehnt, bis die Zentrale
-neu startet.
+**A device does not show up under Waiting devices.**
+It only shows up while its agent is running (`service install` after `join`), and only if LAN
+pairing is on (`--lan-pairing`). A rejected device stays rejected until the server restarts.
 
-## Abgleich
+## Syncing { #abgleich }
 
-**Eine Zelle zeigt lange „wartet“.**
-Das Gerät ist offline, oder sein Agent läuft nicht. Es wendet die Änderung an, sobald es wieder da
-ist. Auf dem Gerät: Läuft der Dienst (`systemctl --user status stellwerk-agent`, die
-Aufgabenplanung unter Windows, `launchctl print gui/$(id -u)/io.github.firsttris.stellwerk.agent`
-unter macOS)?
+**A cell shows “waiting” for a long time.**
+The device is offline, or its agent is not running. It applies the change as soon as it is back.
+On the device: is the service running (`systemctl --user status stellwerk-agent`, the Task
+Scheduler on Windows, `launchctl print gui/$(id -u)/io.github.firsttris.stellwerk.agent` on macOS)?
 
-**Das Gerät ist online, aber es kommen keine Dateien an.**
-Die Konfiguration ist angekommen, aber das Syncthing des Geräts erreicht den Hub nicht. Prüf vom
-Gerät aus, ob die Hub-Adresse erreichbar ist (`nc -vz sync.example.org 22001`, oder
-`Test-NetConnection sync.example.org -Port 22001` unter Windows):
+**The device is online, but no files arrive.**
+The configuration has arrived, but the device's Syncthing cannot reach the hub. Check from the
+device whether the hub address is reachable (`nc -vz sync.example.org 22001`, or
+`Test-NetConnection sync.example.org -Port 22001` on Windows):
 
-- Der Hub-Port 22001 ist in der Firewall des Servers nicht offen oder im Container nicht
-  abgebildet;
-- `STELLWERK_HUB_ADDRESS` ist nicht gesetzt, also versuchen die Geräte den Hostnamen des
-  Containers. Setz es auf den öffentlichen Namen und Port des Servers.
+- hub port 22001 is not open in the server's firewall or not mapped in the container;
+- `STELLWERK_HUB_ADDRESS` is not set, so the devices try the container's hostname. Set it to the
+  server's public name and port.
 
-**Unter Linux stoppt der Agent, wenn ich mich abmelde.**
-So funktionieren systemd-Benutzerdienste. `loginctl enable-linger $USER` hält ihn am Laufen.
+**On Linux the agent stops when I log out.**
+That is how systemd user services work. `loginctl enable-linger $USER` keeps it running.
 
-**„Fehler in … auf …“ unter Braucht Aufmerksamkeit.**
-Syncthing auf diesem Gerät konnte manche Dateien nicht abgleichen. Der Text sagt, warum; die
-häufigsten Gründe:
+**“Error in … on …” under Needs attention.**
+Syncthing on that device could not sync some files. The text says why; the most common reasons:
 
-- *path is not writable*: Der lokale Pfad des Ordners existiert nicht oder gehört einem anderen
-  Benutzer. Ändere ihn auf der Ordnerseite, Reiter **Geräte**.
-- *folder marker missing*: Das Verzeichnis des Ordners wurde gelöscht oder ein Laufwerk ist nicht
-  eingehängt. Syncthing stoppt den Ordner, statt alles als gelöscht zu behandeln. Häng das
-  Laufwerk ein oder setz den Pfad neu.
-- Dateien, die ein anderes Programm geöffnet oder gesperrt hat (häufig unter Windows); sie werden
-  erneut versucht.
+- *path is not writable*: the folder's local path does not exist or belongs to another user.
+  Change it on the folder page, **Devices** tab.
+- *folder marker missing*: the folder's directory was deleted or a drive is not mounted. Syncthing
+  stops the folder instead of treating everything as deleted. Mount the drive or set the path again.
+- files that another program has open or locked (common on Windows); they are retried.
 
-**Ein Ordner auf einem Gerät steht auf „Nur empfangen“, hat aber lokale Änderungen.**
-Im Modus Nur empfangen bleiben Änderungen auf dem Gerät dort und werden nicht gesendet. Das ist so
-gewollt. Stell den Modus auf Beides, oder entferne die lokalen Änderungen.
+**A folder on a device is set to “Receive only” but has local changes.**
+In mode Receive only, changes on the device stay there and are not sent. That is intended. Set the
+mode to Both, or remove the local changes.
 
-**Eine Datei, die ich gelöscht habe, ist wieder da.**
-Ein anderes Gerät im Modus Beides hatte sie noch und hat sie wieder gesendet, bevor es von der
-Löschung erfuhr, oder das Gerät, das sie gelöscht hat, steht auf Nur empfangen. Alte Versionen
-gelöschter Dateien liegen im Reiter **Versionen** des Ordners.
+**A file I deleted is back.**
+Another device in mode Both still had it and sent it again before it learned of the deletion, or
+the device that deleted it is set to Receive only. Old versions of deleted files are in the
+folder's **Versions** tab.
 
-## Konflikte
+## Conflicts { #konflikte }
 
-**Warum gibt es überhaupt Konfliktkopien?**
-Zwei Geräte haben dieselbe Datei geändert, bevor eines die Änderung des anderen bekommen hat,
-typischerweise ein Laptop, der offline war. Syncthing behält beide; Stellwerk zeigt sie unter
-**Konflikte**. Löse sie einmal auf dem Server; jedes Gerät bekommt das Ergebnis.
+**Why are there conflict copies at all?**
+Two devices changed the same file before one of them got the other's change, typically a laptop
+that was offline. Syncthing keeps both; Stellwerk shows them under **Conflicts**. Resolve them once
+on the server; every device gets the result.
 
-**Der Diff zeigt nichts.**
-Die Datei ist binär oder größer als 256 KB. Vergleiche Größe und Zeit, oder behalte beide und
-vergleiche auf einem Gerät.
+**The diff shows nothing.**
+The file is binary or larger than 256 KB. Compare size and time, or keep both and compare on a
+device.
 
-## Zentrale
+## Server { #zentrale }
 
-**Ich habe das Admin-Passwort vergessen.**
-`stellwerk set-password` auf dem Server setzt ein neues (im Container:
-`docker compose exec -T stellwerk stellwerk set-password <<< 'neues Passwort'`).
+**I forgot the admin password.**
+`stellwerk set-password` on the server sets a new one (in the container:
+`docker compose exec -T stellwerk stellwerk set-password <<< 'new password'`).
 
-**Die Anmeldung hält nicht / ich werde sofort abgemeldet.**
-Hinter HTTPS ist das Cookie `Secure`: Der Proxy muss `X-Forwarded-Proto: https` setzen, und du
-musst die Oberfläche über `https://` öffnen. Öffnest du sie über `http://` mit einem Proxy, der
-HTTPS behauptet, geht das Cookie verloren.
+**The login doesn't stick / I get logged out right away.**
+Behind HTTPS the cookie is `Secure`: the proxy must set `X-Forwarded-Proto: https`, and you must
+open the UI via `https://`. If you open it via `http://` with a proxy that claims HTTPS, the cookie
+gets lost.
 
-**Die Live-Aktualisierung funktioniert nicht, die Oberfläche aktualisiert sich nur alle
-30 Sekunden.**
-Der Proxy reicht WebSockets auf `/api/ws` nicht durch. Siehe die
-[Beispiele für den Proxy](installation.md#reverse-proxy-and-tls). Die Agenten brauchen dasselbe für
+**Live updates don't work, the UI only updates every 30 seconds.**
+The proxy does not pass WebSockets on `/api/ws` through. See the
+[proxy examples](installation.md#reverse-proxy-and-tls). The agents need the same for
 `/api/agent/ws`.
 
-**Die Zentrale startet nicht: Adresse belegt.**
-Ein anderes Programm benutzt 8080 oder 22001. Ändere `--listen` oder `--hub-listen` (und dann
+**The server does not start: address in use.**
+Another program is using 8080 or 22001. Change `--listen` or `--hub-listen` (and then
 `--hub-address`).
 
-## Auf einem Gerät neu anfangen
+## Starting over on a device { #auf-einem-gerat-neu-anfangen }
 
 ```bash
 stellwerk-agent service uninstall
-rm -rf ~/.local/share/stellwerk-agent     # das Datenverzeichnis; für macOS und Windows siehe die Referenz
+rm -rf ~/.local/share/stellwerk-agent     # the data directory; for macOS and Windows see the reference
 ```
 
-Entferne das Gerät in der Oberfläche und koppel es dann neu. Die abgeglichenen Ordner bleiben, wo
-sie sind; bekommt das Gerät sie wieder unter denselben Pfaden, gleicht Syncthing die vorhandenen
-Dateien ab, statt sie noch einmal herunterzuladen.
+Remove the device in the UI and then pair it again. The synced folders stay where they are; if the
+device gets them again under the same paths, Syncthing matches the existing files instead of
+downloading them again.
 
-## Einen Fehler melden
+## Reporting a bug { #einen-fehler-melden }
 
-Eröffne ein [Issue](https://github.com/Speicherstadt/stellwerk/issues/new) mit dem Betriebssystem,
-der Stellwerk-Version (`stellwerk --version`, `stellwerk-agent --version`), dem, was die Oberfläche
-gezeigt hat, und den passenden Zeilen aus den Logs oben.
+Open an [issue](https://github.com/Speicherstadt/stellwerk/issues/new) with the operating system,
+the Stellwerk version (`stellwerk --version`, `stellwerk-agent --version`), what the UI showed, and
+the relevant lines from the logs above.

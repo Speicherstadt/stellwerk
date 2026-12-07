@@ -1,163 +1,163 @@
-# Entwicklung
+# Development
 
-Wie das Repository aufgebaut ist, wie du Stellwerk aus dem Quellcode baust und startest, wie es
-getestet wird und wie ein Release entsteht. Wie ein Beitrag entsteht, steht in
-[Mitwirken](mitwirken.md), die Regeln für Code und Agenten in
-[AGENTS.md](https://github.com/Speicherstadt/stellwerk/blob/main/AGENTS.md); sie gelten auch für
-Menschen.
+How the repository is laid out, how you build and run Stellwerk from source, how it is tested and
+how a release is made. How a contribution comes together is described in
+[Contributing](mitwirken.md), the rules for code and agents in
+[AGENTS.md](https://github.com/Speicherstadt/stellwerk/blob/main/AGENTS.md); they apply to humans
+too.
 
-## Repository
+## Repository { #repository }
 
-| Pfad | Was |
+| Path | What |
 |---|---|
-| `crates/protocol` | die Nachrichten zwischen Agent und Zentrale und der Soll-Zustand; kennt Geräte, Ordner, Modi und Pfade, nicht Syncthing |
-| `crates/engine` | alles rund um Syncthing: die festgelegte Version, Download, Start, REST-Client, Reconciler, Monitor, Konflikt- und Versionsdateien |
-| `crates/agent` | `stellwerk-agent`: Koppeln, die Verbindung zur Zentrale, der Hintergrunddienst; `src/bin/background.rs` ist das Windows-Programm ohne Konsole |
-| `crates/zentrale` | `stellwerk`: axum-Server, SQLite-Speicher mit Migrationen, Ableitung des Soll-Zustands, Hub, Live-Status, Koppeln, mDNS, die eingebettete Oberfläche |
-| `web/` | die Weboberfläche: React (gebaut mit der TanStack-Redact-Runtime), TanStack Router und Query, Tailwind, Paraglide; `src/demo/` enthält die Demodaten |
-| `e2e/` | Playwright-Tests und die Screenshots, gegen die Oberfläche im Demomodus |
-| `docker/Dockerfile` | das Image der Zentrale |
-| `installer/windows/` | das NSIS-Skript des Windows-Installers |
-| `scripts/` | die Smoke-Tests für Dienst und Installer, die die CI auf echten Systemen ausführt |
-| `docs/` | diese Dokumentation (MkDocs Material) |
+| `crates/protocol` | the messages between agent and server and the desired state; knows devices, folders, modes and paths, not Syncthing |
+| `crates/engine` | everything around Syncthing: the pinned version, download, start, REST client, reconciler, monitor, conflict and version files |
+| `crates/agent` | `stellwerk-agent`: pairing, the connection to the server, the background service; `src/bin/background.rs` is the Windows program without a console |
+| `crates/zentrale` | `stellwerk`: the Stellwerk server — axum server, SQLite store with migrations, derivation of the desired state, hub, live status, pairing, mDNS, the embedded UI |
+| `web/` | the web UI: React (built with the TanStack Redact runtime), TanStack Router and Query, Tailwind, Paraglide; `src/demo/` contains the demo data |
+| `e2e/` | Playwright tests and the screenshots, against the UI in demo mode |
+| `docker/Dockerfile` | the server's image |
+| `installer/windows/` | the NSIS script of the Windows installer |
+| `scripts/` | the smoke tests for service and installer that CI runs on real systems |
+| `docs/` | this documentation (MkDocs Material) |
 
-## Voraussetzungen
+## Prerequisites { #voraussetzungen }
 
-- Rust stable (der Workspace braucht mindestens 1.94, Edition 2024)
-- [Bun](https://bun.com) (die Version in `packageManager` der `package.json`): installiert die
-  Pakete und führt die Skripte, Vite und den Playwright-Runner aus
-- für die Doku: Python und `pip install -r requirements-docs.txt`
+- Rust stable (the workspace needs at least 1.94, edition 2024)
+- [Bun](https://bun.com) (the version in `packageManager` of `package.json`): installs the packages
+  and runs the scripts, Vite and the Playwright runner
+- for the docs: Python and `pip install -r requirements-docs.txt`
 
-## Bauen { #building }
+## Building { #building }
 
 ```bash
 bun install
-bun run --filter web build       # web/dist, eingebettet in den Release-Build der Zentrale
-cargo build --release            # target/release/stellwerk und stellwerk-agent
-docker build -f docker/Dockerfile -t tristanteu/stellwerk .   # das Image, mit Oberfläche
+bun run --filter web build       # web/dist, embedded in the server's release build
+cargo build --release            # target/release/stellwerk and stellwerk-agent
+docker build -f docker/Dockerfile -t tristanteu/stellwerk .   # the image, with UI
 ```
 
-Ein Release-Build der Zentrale, der gebaut wurde, bevor es `web/dist` gab, beantwortet jede Seite
-mit dem Hinweis, zuerst die Oberfläche zu bauen. Debug-Builds lesen `web/dist` zur Laufzeit von
-der Platte.
+A release build of the server made before `web/dist` existed answers every page with a note to
+build the UI first. Debug builds read `web/dist` from disk at runtime.
 
-## Lokal starten
+## Running locally { #lokal-starten }
 
-**Nur die Oberfläche**, mit Demodaten, ohne Rust oder Syncthing:
+**Just the UI**, with demo data, without Rust or Syncthing:
 
 ```bash
 bun run dev:demo                 # http://localhost:5173
 ```
 
-**Eine echte Zentrale und ein Agent** auf einem Rechner, mit Ports, die einem Syncthing, das du
-selbst betreibst, nicht in die Quere kommen:
+**A real server and an agent** on one machine, with ports that don't get in the way of a
+Syncthing you run yourself:
 
 ```bash
-# einmal: das Admin-Passwort
+# once: the admin password
 cargo run -p stellwerk-zentrale -- --data-dir /tmp/stw/zentrale set-password <<< 'dev'
 
-# Terminal 1: die Zentrale (:8080) und die Oberfläche mit Hot Reload (:5173, /api an :8080 weitergeleitet)
+# terminal 1: the server (:8080) and the UI with hot reload (:5173, /api forwarded to :8080)
 bun run dev
 
-# Terminal 2: ein Agent, nach „Gerät koppeln“ in der Oberfläche
+# terminal 2: an agent, after “Pair device” in the UI
 cargo run -p stellwerk-agent -- --data-dir /tmp/stw/agent join --server http://127.0.0.1:8080 <CODE>
 cargo run -p stellwerk-agent -- --data-dir /tmp/stw/agent run --name dev-agent
 ```
 
-`bun run dev` führt `bun run --parallel dev:server dev:web` aus: `dev:server` ist
+`bun run dev` runs `bun run --parallel dev:server dev:web`: `dev:server` is
 `cargo run -p stellwerk-zentrale -- --data-dir /tmp/stw/zentrale --listen 127.0.0.1:8080
---hub-listen tcp://127.0.0.1:22101 --lan-pairing false`, `dev:web` der Vite-Dev-Server
-(`bun run --cwd web dev`; unter `bun run --filter` würde er nicht mit dem anderen stoppen). Beide
-laufen nebeneinander, jede Zeile mit dem Namen ihres Skripts davor, und beendet sich einer mit
-einem Fehler, wird der andere gestoppt. Strg+C, Strg+Z und das Schließen des Terminals erreichen
-beide, da das Terminal die ganze Vordergrund-Prozessgruppe benachrichtigt; `fg` setzt sie nach
-Strg+Z fort. In einem Terminal behalten beide ihre Farben (`FORCE_COLOR`, `CARGO_TERM_COLOR`).
+--hub-listen tcp://127.0.0.1:22101 --lan-pairing false`, `dev:web` the Vite dev server
+(`bun run --cwd web dev`; under `bun run --filter` it would not stop with the other). Both run side
+by side, each line prefixed with the name of its script, and if one exits with an error, the other
+is stopped. Ctrl+C, Ctrl+Z and closing the terminal reach both, since the terminal notifies the
+whole foreground process group; `fg` resumes them after Ctrl+Z. In a terminal both keep their
+colors (`FORCE_COLOR`, `CARGO_TERM_COLOR`).
 
-Zwei Agenten auf einem Rechner brauchen zwei Datenverzeichnisse. Starte nie ein Test-Syncthing auf
-8384 oder 22000, und fass nie ein Syncthing an, das du nicht selbst gestartet hast.
+Two agents on one machine need two data directories. Never start a test Syncthing on 8384 or
+22000, and never touch a Syncthing you didn't start yourself.
 
-## Tests
+## Tests { #tests }
 
-| Befehl | Was läuft |
+| Command | What runs |
 |---|---|
-| `cargo test` | die Unit-Tests jedes Crates und die Integrationstests in `crates/*/tests` gegen echte Syncthing-Instanzen (die festgelegte Version wird einmal nach `.syncthing-cache/` heruntergeladen) |
+| `cargo test` | each crate's unit tests and the integration tests in `crates/*/tests` against real Syncthing instances (the pinned version is downloaded once to `.syncthing-cache/`) |
 | `bun run --filter web check` | Biome, `tsc --noEmit`, Vitest, `vite build` |
-| `bun checks` | Dateien über 400 Zeilen, die Oberflächentexte und Import-Ringe zwischen Modulen (den Ordnern von `web/src`), mit den [Checks aus firsttris/workflows](https://github.com/firsttris/workflows#checks) und `checks.json`; ältere große Dateien und Texte stehen in `.checks/` und dürfen nur weniger werden. `bun checks pr` gibt Hinweise auf dem Branch, etwa zu einer Funktion, die neu oder über 80 Zeilen gewachsen ist |
-| `bun run e2e` | Playwright gegen den Demo-Build, Runner und Vite auf Bun (`bun --bun playwright test`); `PW_CHROMIUM=/pfad/zu/chrome` außerhalb des Playwright-Images, `PW_PORT`, wenn 4173 belegt ist |
-| `zensical build --strict` | die Doku, mit kaputten Links als Fehler |
+| `bun checks` | files over 400 lines, the UI texts and import cycles between modules (the folders of `web/src`), with the [checks from firsttris/workflows](https://github.com/firsttris/workflows#checks) and `checks.json`; older large files and texts are listed in `.checks/` and may only shrink. `bun checks pr` gives hints on the branch, such as a function that is new or has grown past 80 lines |
+| `bun run e2e` | Playwright against the demo build, runner and Vite on Bun (`bun --bun playwright test`); `PW_CHROMIUM=/path/to/chrome` outside the Playwright image, `PW_PORT` if 4173 is taken |
+| `zensical build --strict` | the docs, with broken links as errors |
 
-Die Integrationstests sind die Meilensteine der Roadmap:
+The integration tests are the roadmap's milestones:
 
-| Test | Zeigt |
+| Test | Shows |
 |---|---|
-| `engine/tests/phase0_gate.rs` | der Reconciler richtet zwei Syncthings ein und eine Datei kommt an |
-| `zentrale/tests/pairing.rs` | ein Gerät koppelt sich mit einem Code und gleicht mit dem Hub ab |
-| `zentrale/tests/lan_pairing.rs` | ein Gerät ohne Code wartet, wird freigegeben und gleicht ab |
-| `zentrale/tests/phase1_gate.rs` | drei Knoten; ein Gerät, das offline war, holt Dateien und Konfiguration nach |
-| `zentrale/tests/phase2_gate.rs` | ein Konflikt wird auf dem Hub gelöst und eine Version wiederhergestellt |
-| `zentrale/tests/api.rs` | Anmeldung, CSRF, Ordner, Entwürfe und Codes zum Koppeln über HTTP |
+| `engine/tests/phase0_gate.rs` | the reconciler sets up two Syncthings and a file arrives |
+| `zentrale/tests/pairing.rs` | a device pairs with a code and syncs with the hub |
+| `zentrale/tests/lan_pairing.rs` | a device without a code waits, gets approved and syncs |
+| `zentrale/tests/phase1_gate.rs` | three nodes; a device that was offline catches up on files and configuration |
+| `zentrale/tests/phase2_gate.rs` | a conflict is resolved on the hub and a version restored |
+| `zentrale/tests/api.rs` | login, CSRF, folders, drafts and pairing codes over HTTP |
 
-Jedes Syncthing in einem Test läuft mit `SpawnOptions::isolated`: zufällige Ports auf 127.0.0.1,
-keine Discovery, keine Relays.
+Every Syncthing in a test runs with `SpawnOptions::isolated`: random ports on 127.0.0.1, no
+discovery, no relays.
 
-## Continuous Integration
+## Continuous Integration { #continuous-integration }
 
-| Workflow | Wann | Tut |
+| Workflow | When | Does |
 |---|---|---|
-| `ci.yml` | jeder Push auf `main` und jeder Pull Request (nicht bei reinen Änderungen an Doku, Skills oder `.github/werkbank.json`) | Rust: fmt, clippy und Tests (`cargo nextest`, jeder Test in einem eigenen Prozess, alle gleichzeitig) unter Linux, Windows und macOS, danach der Smoke-Test des Dienstes mit dem Agenten, den die Tests gebaut haben; Web-Checks; `bun checks`; E2E im Playwright-Image; das Docker-Image wird gebaut und gestartet. Ein Pull Request führt nur aus, was er kaputt machen kann (`scripts/ci-changes.sh`): Eine Änderung nur in `web/` überspringt Rust, eine nur in `crates/` die Checks der Oberfläche, und das Image wird nur gebaut, wenn sich `docker/`, eine Lockfile oder eine `package.json` geändert hat |
-| `pr-regeln.yml` | jeder Pull Request, auch Entwürfe | die Regeln am Pull Request aus der [Werkbank](https://github.com/Speicherstadt/werkbank), eingestellt in `.github/werkbank.json`: Titel, Verweise auf Issues, neue Abhängigkeiten, Skills, Hinweise auf lange Funktionen, gewachsene Dateien, Code ohne Doku und Fix ohne Test ([Mitwirken](mitwirken.md#automatische-pruefungen)); `pr-regeln-kommentar.yml` schreibt das Ergebnis als Kommentar |
-| `board.yml`, `uebernehmen.yml` | Issues und Pull Requests | schieben die Karten im Board und verarbeiten `/übernehmen` und `/freigeben` ([Mitwirken](mitwirken.md#etwas-uebernehmen)); ohne Board in `.github/werkbank.json` tun sie nichts |
-| `agents.yml` | Pushes auf `main`, aus `release.yml` oder von Hand | der Agent für jede Plattform; unter Windows auch der Installer und sein Test für stilles Installieren und Deinstallieren; `SHA256SUMS` und die Installationsskripte. Auf `main` hält er den Cache der Release-Builds warm, und ein kaputter Release-Build fällt dort auf |
-| `docs.yml` | Pushes auf `main` und Pull Requests, die `docs/`, `overrides/`, `mkdocs.yml`, `requirements-docs.txt` oder `web/` ändern | baut die Doku mit [Zensical](https://zensical.org/), dem Nachfolger von MkDocs Material (`zensical build --strict`; das Datum unter jeder Seite schreibt `scripts/docs-revision-date` aus dem letzten Commit ihrer Datei, bis Zensical es selbst kann; das Plugin `privacy` lädt Schriften und das Mermaid-Skript beim Bauen herunter, so lädt die Seite nichts von Dritten) sowie die Demo ohne Server (`bun run build:demo` nach `site/demo`); auf `main` veröffentlicht er beides auf GitHub Pages |
-| `screenshots.yml` | von Hand: **Actions → Update screenshots** | erzeugt die Bilder in `docs/` aus den Demodaten und committet sie |
-| `bump.yml` | von Hand: **Actions → Bump version** | erhöht die Version und taggt sie, das startet `release.yml` |
-| `release.yml` | ein Tag `vX.Y.Z`, oder von Hand | CI, Agenten, das Multi-Arch-Image auf Docker Hub und GHCR, das GitHub-Release mit den Agenten; danach schließt es die Issues, die seit der vorigen Version mit `Umgesetzt #…` gemergt wurden |
+| `ci.yml` | every push to `main` and every pull request (not for changes only to docs, skills or `.github/werkbank.json`) | Rust: fmt, clippy and tests (`cargo nextest`, each test in its own process, all at once) on Linux, Windows and macOS, then the service smoke test with the agent the tests built; web checks; `bun checks`; E2E in the Playwright image; the Docker image is built and started. A pull request runs only what it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust, one only in `crates/` skips the UI checks, and the image is built only if `docker/`, a lockfile or a `package.json` changed |
+| `pr-regeln.yml` | every pull request, drafts too | the pull request rules from the [Werkbank](https://github.com/Speicherstadt/werkbank), configured in `.github/werkbank.json`: title, references to issues, new dependencies, skills, hints about long functions, grown files, code without docs and fix without test ([Contributing](mitwirken.md#automatische-pruefungen)); `pr-regeln-kommentar.yml` posts the result as a comment |
+| `board.yml`, `uebernehmen.yml` | issues and pull requests | move the cards on the board and handle `/übernehmen` and `/freigeben` ([Contributing](mitwirken.md#etwas-uebernehmen)); without a board in `.github/werkbank.json` they do nothing |
+| `agents.yml` | pushes to `main`, from `release.yml` or by hand | the agent for each platform; on Windows also the installer and its test for silent install and uninstall; `SHA256SUMS` and the install scripts. On `main` it keeps the release build cache warm, and a broken release build shows up there |
+| `docs.yml` | pushes to `main` and pull requests that change `docs/`, `overrides/`, `mkdocs.yml`, `requirements-docs.txt` or `web/` | builds the docs with [Zensical](https://zensical.org/), the successor of MkDocs Material (`zensical build --strict`; the date under each page is written by `scripts/docs-revision-date` from the last commit of its file, until Zensical can do it itself; the `privacy` plugin downloads fonts and the Mermaid script at build time, so the site loads nothing from third parties) as well as the demo without a server (`bun run build:demo` to `site/demo`); on `main` it publishes both to GitHub Pages |
+| `screenshots.yml` | by hand: **Actions → Update screenshots** | generates the images in `docs/` from the demo data and commits them |
+| `bump.yml` | by hand: **Actions → Bump version** | bumps the version and tags it, which starts `release.yml` |
+| `release.yml` | a tag `vX.Y.Z`, or by hand | CI, agents, the multi-arch image on Docker Hub and GHCR, the GitHub release with the agents; afterwards it closes the issues merged with `Umgesetzt #…` since the previous version |
 
-Die wiederverwendbaren Teile (Bump, „tested on main“, Docker-Release, Screenshots) kommen aus
+The reusable parts (bump, “tested on main”, Docker release, screenshots) come from
 [firsttris/workflows](https://github.com/firsttris/workflows).
 
-## Ein Release machen
+## Making a release { #ein-release-machen }
 
-1. **Actions → Bump version → patch/minor/major.** Das setzt die Version in `Cargo.toml`,
-   `web/package.json` und `e2e/package.json`, committet und taggt `vX.Y.Z`.
-2. Der Tag startet `release.yml`, das nichts doppelt ausführt. `tested-on-main.yml` aus
-   firsttris/workflows prüft, ob die CI auf `main` für den Commit vor dem Release-Commit grün war,
-   der nur die Version erhöht; nur wenn nicht, führt das Release die CI zuerst aus. Die Agenten
-   werden von Anfang an gebaut, neben dem Image `tristanteu/stellwerk` und
-   `ghcr.io/speicherstadt/stellwerk` für `linux/amd64` und `linux/arm64` (Tags `x.y.z`, `x.y`,
-   `latest`, die Beschreibung auf Docker Hub aus der README). Der Build-Cache des Images ist der,
-   den der Docker-Job der CI füllt, und `cargo-chef` hält darin die kompilierten Abhängigkeiten,
-   so werden nur die eigenen Crates von Stellwerk kompiliert. Zuletzt bekommt das GitHub-Release
-   die Agenten, den Windows-Installer, die Installationsskripte und `SHA256SUMS`.
+1. **Actions → Bump version → patch/minor/major.** This sets the version in `Cargo.toml`,
+   `web/package.json` and `e2e/package.json`, commits and tags `vX.Y.Z`.
+2. The tag starts `release.yml`, which runs nothing twice. `tested-on-main.yml` from
+   firsttris/workflows checks whether CI on `main` was green for the commit before the release
+   commit, which only bumps the version; only if not does the release run CI first. The agents are
+   built from the start, alongside the image `tristanteu/stellwerk` and
+   `ghcr.io/speicherstadt/stellwerk` for `linux/amd64` and `linux/arm64` (tags `x.y.z`, `x.y`,
+   `latest`, the description on Docker Hub from the README). The image's build cache is the one the
+   CI's Docker job fills, and `cargo-chef` keeps the compiled dependencies in it, so only
+   Stellwerk's own crates are compiled. Finally the GitHub release gets the agents, the Windows
+   installer, the install scripts and `SHA256SUMS`.
 
-Von Hand auf `main` gestartet, veröffentlicht `release.yml` das Image nur als `edge`, ohne
-Release: ein Probelauf des Veröffentlichens.
+Started by hand on `main`, `release.yml` publishes the image only as `edge`, without a release: a
+dry run of publishing.
 
-Secrets: `DOCKER_PAT` (Access Token für Docker Hub für `tristanteu`). GHCR nutzt das eigene Token
-des Workflows.
+Secrets: `DOCKER_PAT` (Docker Hub access token for `tristanteu`). GHCR uses the workflow's own
+token.
 
-## Die Syncthing-Version ändern
+## Changing the Syncthing version { #die-syncthing-version-andern }
 
-Die Version und der SHA-256 des Archivs jeder Plattform stehen in `crates/engine/src/pin.rs`.
-Renovate (`.github/renovate.json5`) öffnet für jedes neue Syncthing-Release einen Pull Request; auf
-dessen Branch trägt `syncthing-pin.yml` die Prüfsummen aus der `sha256sum.txt.asc` des Releases ein
-und startet die CI, deren Integrationstests mit der neuen Version grün sein müssen. Von Hand: Trag
-die Version und die Prüfsummen ein und führe `cargo test` aus. Die Quellen von Syncthing
-(`lib/config`, `lib/api`) sind die Referenz für alles, worauf sich die Engine verlässt.
+The version and the SHA-256 of each platform's archive are in `crates/engine/src/pin.rs`. Renovate
+(`.github/renovate.json5`) opens a pull request for every new Syncthing release; on its branch,
+`syncthing-pin.yml` fills in the checksums from the release's `sha256sum.txt.asc` and starts CI,
+whose integration tests must be green with the new version. By hand: enter the version and the
+checksums and run `cargo test`. Syncthing's sources (`lib/config`, `lib/api`) are the reference for
+everything the engine relies on.
 
-## Dokumentation
+## Documentation { #dokumentation }
 
 ```bash
 pip install -r requirements-docs.txt
-zensical serve                   # http://127.0.0.1:8000, lädt bei Änderungen neu
+zensical serve                   # http://127.0.0.1:8000, reloads on changes
 ```
 
-Die README und diese Dokumentation gibt es nur auf Deutsch, in einfachem Deutsch mit „du“. Eine
-übersetzte Überschrift behält ihren Anker mit `{ #id }`, wenn andere Seiten, die README oder Code
-auf sie verlinken.
+The README and this documentation are in plain English that addresses the reader as “you”; which
+language goes where is in [Contributing](mitwirken.md#language). Every section heading (`##` and
+below) carries a fixed anchor `{ #id }` that stays when the heading is reworded, so links from other
+pages, the README, the code and outside keep working.
 
-Die Bilder kommen aus `bun run screenshots` oder **Actions → Update screenshots**; bearbeite sie
-nie von Hand. Derselbe Befehl erzeugt `docs/social-preview.png` (1280 × 640) aus
-`scripts/social-preview/social-preview.html` und dem dunklen Screenshot; lade es unter
-**Settings → General → Social preview** hoch, wenn es sich geändert hat. Links zwischen den Seiten
-sind relativ (`installation.md#…`); Links aus der README gehen auf die veröffentlichte Seite.
+The images come from `bun run screenshots` or **Actions → Update screenshots**; never edit them by
+hand. The same command generates `docs/social-preview.png` (1280 × 640) from
+`scripts/social-preview/social-preview.html` and the dark screenshot; upload it under
+**Settings → General → Social preview** when it has changed. Links between pages are relative
+(`installation.md#…`); links from the README go to the published site.

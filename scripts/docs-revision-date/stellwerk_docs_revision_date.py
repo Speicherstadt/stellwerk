@@ -19,32 +19,32 @@ from markdown import Extension, Markdown
 from markdown.preprocessors import Preprocessor
 
 MONTHS = (
-    "Januar",
-    "Februar",
-    "März",
+    "January",
+    "February",
+    "March",
     "April",
-    "Mai",
-    "Juni",
-    "Juli",
+    "May",
+    "June",
+    "July",
     "August",
     "September",
-    "Oktober",
+    "October",
     "November",
-    "Dezember",
+    "December",
 )
 
 DateLookup = Callable[[Path], "str | None"]
 
 
 def format_date(iso: str) -> str | None:
-    """YYYY-MM-DD as a German date ("7. November 2026"), None for any other format."""
+    """YYYY-MM-DD as an English date ("7 November 2026"), None for any other format."""
     parts = iso.split("-")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
         return None
     year, month, day = (int(part) for part in parts)
     if not 1 <= month <= 12 or not 1 <= day <= 31:
         return None
-    return f"{day}. {MONTHS[month - 1]} {year}"
+    return f"{day} {MONTHS[month - 1]} {year}"
 
 
 def with_date(lines: list[str], iso: str | None) -> list[str]:
@@ -52,11 +52,11 @@ def with_date(lines: list[str], iso: str | None) -> list[str]:
     text = format_date(iso) if iso else None
     if text is None:
         return lines
-    # data-search-exclude: keeps the date out of the search index, else "Update" finds every page
+    # data-search-exclude: keeps the date out of the search index, else "updated" finds every page
     return [
         *lines,
         "",
-        f'<p class="revision-date" data-search-exclude><small>Letztes Update: <time datetime="{iso}">{text}</time></small></p>',
+        f'<p class="revision-date" data-search-exclude><small>Last updated: <time datetime="{iso}">{text}</time></small></p>',
     ]
 
 
