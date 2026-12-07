@@ -1,437 +1,410 @@
-# Architektur
+# Architecture
 
-Wie Stellwerk gebaut ist: seine Teile, wie sie miteinander sprechen, wie eine Änderung von einem
-Klick bis zu den Dateien auf einem Gerät gelangt und wo die Daten liegen. Für Bedienung und Betrieb
-fang mit der [Bedienung](user-guide.md) und der [Installation](installation.md) an.
+How Stellwerk is built: its parts, how they talk to each other, how a change travels from a click
+to the files on a device, and where the data lives. For using and running it, start with the
+[User guide](user-guide.md) and [Installation](installation.md).
 
 ```mermaid
 flowchart LR
     subgraph Server
-        Z["Zentrale<br/>axum · SQLite · Weboberfläche"]
-        H["Hub-Syncthing<br/>data/hub, data/folders"]
-        Z -- "engine: REST auf 127.0.0.1" --> H
+        Z["Stellwerk server (zentrale)<br/>axum · SQLite · web UI"]
+        H["Hub Syncthing<br/>data/hub, data/folders"]
+        Z -- "engine: REST on 127.0.0.1" --> H
     end
-    subgraph "Gerät (×n)"
+    subgraph "Device (×n)"
         A["Agent"]
         S["Syncthing"]
-        A -- "engine: REST auf 127.0.0.1" --> S
+        A -- "engine: REST on 127.0.0.1" --> S
     end
     B["Browser"] -- "/api, /api/ws" --> Z
     A -- "/api/agent/ws<br/>challenge · hello · desiredState · applied · status" --> Z
-    S -- "Sync-Port 22001, TLS" --> H
+    S -- "sync port 22001, TLS" --> H
 ```
 
-## Teile { #teile }
+## Parts { #teile }
 
-- **Zentrale** (`crates/zentrale`): eine Rust-Programmdatei mit Anmeldung, SQLite, dem
-  Soll-Zustand jedes Geräts mit einer Revisionsnummer, den Verbindungen zu allen Agenten und der
-  Weboberfläche.
-- **Hub-Syncthing** auf dem Server: von der Zentrale mit demselben Code gesteuert wie die Geräte,
-  Mitglied in jedem Ordner, hält Versionen.
-- **Agent** (`crates/agent`) auf jedem Gerät: startet sein eigenes Syncthing, bringt dessen
-  Konfiguration auf den Soll-Zustand, meldet den Status.
-- **`protocol`**: die Nachrichten und der Soll-Zustand. Beschreibt nur Geräte, Ordner, Modi und
-  Pfade.
-- **`engine`**: das einzige Crate, das Syncthing kennt.
+- **Server** (`crates/zentrale`): a single Rust binary with login, SQLite, the desired state of
+  every device with a revision number, the connections to all agents, and the web UI.
+- **Hub Syncthing** on the machine running the server: controlled by the Stellwerk server with the
+  same code as the devices, a member of every folder, keeps versions.
+- **Agent** (`crates/agent`) on every device: starts its own Syncthing, brings its configuration
+  to the desired state, reports status.
+- **`protocol`**: the messages and the desired state. Describes only devices, folders, modes and
+  paths.
+- **`engine`**: the only crate that knows about Syncthing.
 
-Die Zentrale schickt nie Befehle wie „leg Ordner X an“, sondern immer „so soll es aussehen,
-Revision 42“. Das Anwenden ist idempotent, ein Gerät, das offline war, bekommt also einfach den
-aktuellen Stand.
+The server never sends commands like “create folder X”, always “this is how it should look,
+revision 42”. Applying is idempotent, so a device that was offline simply gets the current state.
 
-## Vom Klick zu den Dateien { #vom-klick-zu-den-dateien }
+## From click to files { #vom-klick-zu-den-dateien }
 
-Was passiert, wenn du die Zelle *Fotos × Laptop* auf **Beides** stellst und auf **Anwenden**
-klickst:
+What happens when you set the cell *Photos × Laptop* to **Both** and click **Apply**:
 
 ```mermaid
 sequenceDiagram
-    participant UI as Weboberfläche
-    participant Z as Zentrale
-    participant H as Hub-Syncthing
-    participant A as Agent (Laptop)
-    participant S as Syncthing (Laptop)
-    UI->>Z: POST /api/shares (Entwurf)
-    Z->>Z: eine Transaktion: Freigaben schreiben, Revision 42 → 43
-    Z->>Z: Soll-Zustände für Hub und Geräte (reine Funktionen)
-    Z->>H: Reconcile: Fotos mit Laptop teilen
-    Z->>A: desiredState, Revision 43
-    A->>S: Reconcile: Ordner Fotos unter ~/Stellwerk/Fotos anlegen, Gegenstelle Hub
+    participant UI as Web UI
+    participant Z as Server (zentrale)
+    participant H as Hub Syncthing
+    participant A as Agent (laptop)
+    participant S as Syncthing (laptop)
+    UI->>Z: POST /api/shares (draft)
+    Z->>Z: one transaction: write shares, revision 42 → 43
+    Z->>Z: desired states for hub and devices (pure functions)
+    Z->>H: Reconcile: share Photos with laptop
+    Z->>A: desiredState, revision 43
+    A->>S: Reconcile: create folder Photos at ~/Stellwerk/Photos, peer hub
     A->>Z: applied 43
-    S->>H: verbinden, Index austauschen, Dateien übertragen
-    Z-->>UI: Aktualisierung über /api/ws (Revision, Live-Status)
+    S->>H: connect, exchange index, transfer files
+    Z-->>UI: update via /api/ws (revision, live status)
 ```
 
-1. Die Oberfläche schickt den ganzen Entwurf in einer Anfrage. Die Zentrale schreibt ihn und
-   erhöht die Revision in derselben SQLite-Transaktion, so ist eine Revision immer eine
-   vollständige Konfiguration.
-2. Aus der gespeicherten Konfiguration leitet sie einen Soll-Zustand pro Gerät und einen für den
-   Hub ab (`desired.rs`). Nichts wird gegen die vorige Revision verglichen.
-3. Der Hub wird direkt abgeglichen; jeder verbundene Agent bekommt seinen neuen Soll-Zustand. Ein
-   Agent, der offline ist, bekommt beim Verbinden den neuesten, egal was dazwischen passiert ist.
-4. Der Reconciler jedes Agenten vergleicht die Konfiguration seines Syncthing mit dem Soll-Zustand
-   und macht nur die nötigen API-Aufrufe, dann meldet er `applied` mit der Revision und etwaigen
-   Fehlern je Ordner. Die Übersicht zeigt **wartet** für Geräte, die die aktuelle Revision noch
-   nicht angewendet haben.
-5. Syncthing auf dem Gerät und auf dem Hub erledigen den Rest: verbinden, Indexe austauschen,
-   Dateien übertragen. Die Monitore auf beiden Seiten melden den Fortschritt, der als Live-Status
-   in der Oberfläche ankommt.
+1. The UI sends the whole draft in one request. The server writes it and bumps the revision in the
+   same SQLite transaction, so a revision is always a complete configuration.
+2. From the stored configuration it derives one desired state per device and one for the hub
+   (`desired.rs`). Nothing is diffed against the previous revision.
+3. The hub is synced directly; every connected agent gets its new desired state. An agent that is
+   offline gets the latest one when it connects, no matter what happened in between.
+4. Each agent's reconciler compares its Syncthing's configuration with the desired state and makes
+   only the API calls needed, then reports `applied` with the revision and any per-folder errors.
+   The overview shows **waiting** for devices that have not yet applied the current revision.
+5. Syncthing on the device and on the hub do the rest: connect, exchange indexes, transfer files.
+   The monitors on both sides report progress, which arrives in the UI as live status.
 
-## Protokoll { #protokoll }
+## Protocol { #protokoll }
 
-Der Agent öffnet einen WebSocket zur Zentrale (`/api/agent/ws`); die Nachrichten sind JSON mit
-einem Feld `type` (`crates/protocol/src/messages.rs`).
+The agent opens a WebSocket to the server (`/api/agent/ws`); the messages are JSON with a `type`
+field (`crates/protocol/src/messages.rs`).
 
-| Richtung | Nachricht | Inhalt |
+| Direction | Message | Content |
 |---|---|---|
-| Zentrale → Agent | `challenge` | eine neue Nonce |
-| Agent → Zentrale | `hello` | öffentlicher Schlüssel, beim ersten Kontakt der Einmal-Code; Hostname, Betriebssystem, Version von Agent und Syncthing, Syncthing-Geräte-ID; eine Signatur über die Nonce und all diese Felder (`hello_payload`) |
-| Zentrale → Agent | `welcome` | die ID des Geräts in der Zentrale |
-| Zentrale → Agent | `desiredState` | Revision, Gegenstellen (Geräte-IDs und Adressen), Ordner mit ID, Bezeichnung, Modus, Pfad, Versionierung, Ignoriermustern, Gegenstellen |
-| Agent → Zentrale | `applied` | Revision, Fehler je Ordner |
-| Agent → Zentrale | `status` | je Ordner: Zustand, Dateien und Bytes insgesamt und noch benötigt, Fehler; bei Änderung, höchstens etwa einmal pro Sekunde |
-| Zentrale → Agent | `waiting` | Koppeln im LAN: Der Agent ist unbekannt und kam ohne Code; der Fingerabdruck seines Schlüssels. Der Socket bleibt offen, bis die Oberfläche entscheidet |
-| Zentrale → Agent | `browse` | die Ordnerauswahl: eine Anfrage-ID und ein Pfad (leer für das Home-Verzeichnis) |
-| Agent → Zentrale | `listing` | die Antwort unter derselben ID: das Verzeichnis, sein übergeordnetes Verzeichnis, seine Unterverzeichnisse mit Name und Pfad, das Home-Verzeichnis und die Wurzeln der Dateisysteme; oder warum es sich nicht lesen ließ |
-| Zentrale → Agent | `search` | eine Anfrage-ID, ein Startpfad (leer für das Home-Verzeichnis) und ein gesuchter Name |
-| Agent → Zentrale | `matches` | die Antwort unter derselben ID: das Startverzeichnis, die Verzeichnisse, deren Name jedes Wort der Suche enthält (flachere zuerst, nichts unterhalb eines Treffers), und ob die Suche früher aufgehört hat; oder warum sie nicht starten konnte |
-| Zentrale → Agent | `rejected` | warum; der Socket schließt |
+| Server → agent | `challenge` | a fresh nonce |
+| Agent → server | `hello` | public key, the one-time code on first contact; hostname, operating system, agent and Syncthing versions, Syncthing device ID; a signature over the nonce and all these fields (`hello_payload`) |
+| Server → agent | `welcome` | the device's ID on the server |
+| Server → agent | `desiredState` | revision, peers (device IDs and addresses), folders with ID, label, mode, path, versioning, ignore patterns, peers |
+| Agent → server | `applied` | revision, per-folder errors |
+| Agent → server | `status` | per folder: state, total files and bytes and those still needed, errors; on change, at most about once per second |
+| Server → agent | `waiting` | LAN pairing: the agent is unknown and came without a code; the fingerprint of its key. The socket stays open until the UI decides |
+| Server → agent | `browse` | the folder picker: a request ID and a path (empty for the home directory) |
+| Agent → server | `listing` | the answer under the same ID: the directory, its parent, its subdirectories with name and path, the home directory and the file system roots; or why it could not be read |
+| Server → agent | `search` | a request ID, a start path (empty for the home directory) and a name to search for |
+| Agent → server | `matches` | the answer under the same ID: the start directory, the directories whose name contains every word of the search (shallower first, nothing below a match), and whether the search stopped early; or why it could not start |
+| Server → agent | `rejected` | why; the socket closes |
 
-Der Soll-Zustand ist immer vollständig, nie ein Diff: Ein Agent, der drei Tage offline war,
-bekommt beim Verbinden einfach den aktuellen Stand.
+The desired state is always complete, never a diff: an agent that was offline for three days
+simply gets the current state when it connects.
 
-Die Zentrale schickt jedem verbundenen Agenten alle 30 Sekunden einen WebSocket-Ping, auch während
-er auf Freigabe wartet, und beendet die Sitzung, wenn 90 Sekunden lang nichts (nicht einmal ein
-Pong) angekommen ist, so hält eine still abgerissene Verbindung (Standby, NAT-Timeout) ein Gerät
-nicht „online“. Die WebSocket-Bibliothek des Agenten beantwortet Pings von selbst.
+The server sends every connected agent a WebSocket ping every 30 seconds, also while it is waiting
+for approval, and ends the session when nothing (not even a pong) has arrived for 90 seconds, so a
+connection that silently dropped (standby, NAT timeout) doesn't keep a device “online”. The agent's
+WebSocket library answers pings on its own.
 
-## Koppeln { #koppeln }
+## Pairing { #koppeln }
 
-1. „Gerät koppeln“ in der Oberfläche: Die Zentrale erzeugt einen Einmal-Code (15 Minuten gültig)
-   und speichert nur seinen Hash.
-2. Auf dem Gerät: Der Befehl aus dem Dialog holt das Installationsskript der Version der Zentrale
-   aus dem GitHub-Release (`installer/install.sh`, `install.ps1`), das den Agenten dieses Releases
-   herunterlädt und `stellwerk-agent join --server https://… <code>` ausführt. Das erzeugt einen
-   Ed25519-Schlüssel und speichert Server, Schlüssel und Code; `stellwerk-agent service install`
-   startet den Agenten im Hintergrund. Hinter einer eigenen CA enthält der Befehl auch den
-   Fingerabdruck der CA (`--ca-sha256`): `join` holt die CA von `/ca.crt` der Zentrale, behält sie
-   nur, wenn der Fingerabdruck stimmt, und vertraut ihr von da an für die Verbindung, so wie ein
-   Join-Token von k3s die CA seines Servers festlegt.
-3. Der Agent beantwortet die Challenge der Zentrale mit einem Hello, das mit seinem Schlüssel
-   signiert ist und den Code enthält. Die Zentrale verbraucht den Code und legt das Gerät an; der
-   Agent verwirft den Code.
-4. Von da an meldet sich der Agent nur mit seinem Schlüssel an. Ein gesperrtes Gerät wird
-   abgewiesen. Ein erneutes `join` mit einem neuen Code behält den Schlüssel: Die Zentrale erkennt
-   das Gerät, lässt es als sich selbst herein und markiert den Code als benutzt, so geht der
-   Dialog zum Koppeln weiter.
+1. “Pair device” in the UI: the server creates a one-time code (valid for 15 minutes) and stores
+   only its hash.
+2. On the device: the command from the dialog fetches the install script for the server's version
+   from the GitHub release (`installer/install.sh`, `install.ps1`), which downloads that release's
+   agent and runs `stellwerk-agent join --server https://… <code>`. This creates an Ed25519 key and
+   stores the server, key and code; `stellwerk-agent service install` starts the agent in the
+   background. Behind your own CA, the command also contains the CA's fingerprint
+   (`--ca-sha256`): `join` fetches the CA from the server's `/ca.crt`, keeps it only if the
+   fingerprint matches, and trusts it for the connection from then on, the way a k3s join token
+   pins its server's CA.
+3. The agent answers the server's challenge with a hello signed with its key and containing the
+   code. The server consumes the code and creates the device; the agent discards the code.
+4. From then on, the agent signs in with its key alone. A blocked device is rejected. Running
+   `join` again with a new code keeps the key: the server recognizes the device, lets it in as
+   itself and marks the code as used, so the pairing dialog moves on.
 
-**Koppeln im LAN, ohne Code.** Die Zentrale kündigt sich über mDNS als `_stellwerk._tcp` an
-(`crates/zentrale/src/discovery.rs`), mit dem TXT-Eintrag `url`, wenn `--public-url` gesetzt ist.
-`stellwerk-agent join` ohne `--server` lauscht vier Sekunden und nimmt die eine Zentrale, die es
-findet (`crates/agent/src/discover.rs`); ohne Code zeigt es den Fingerabdruck seines Schlüssels,
-die ersten 8 Bytes des SHA-256 des öffentlichen Schlüssels (`3F2A-91BC-04DE-77A1`). Sein Hello
-enthält keinen Code, also antwortet die Zentrale mit `waiting` und listet es unter **Geräte →
-Wartende Geräte** (`crates/zentrale/src/waiting.rs`). Freigeben legt das Gerät an, und die
-Verbindung geht weiter wie nach einem Code; Ablehnen weist den Schlüssel ab, bis die Zentrale neu
-startet. Die Liste lebt im Speicher, hält höchstens 20 Agenten und vergisst einen Agenten, der die
-Verbindung trennt. `--lan-pairing false` schaltet Ankündigen und Warten aus; Agenten ohne Code
-werden dann abgewiesen.
+**LAN pairing, without a code.** The server announces itself via mDNS as `_stellwerk._tcp`
+(`crates/zentrale/src/discovery.rs`), with the TXT record `url` when `--public-url` is set.
+`stellwerk-agent join` without `--server` listens for four seconds and takes the one server it
+finds (`crates/agent/src/discover.rs`); without a code it shows the fingerprint of its key, the
+first 8 bytes of the SHA-256 of the public key (`3F2A-91BC-04DE-77A1`). Its hello contains no code,
+so the server answers with `waiting` and lists it under **Devices → Waiting devices**
+(`crates/zentrale/src/waiting.rs`). Approve creates the device, and the connection continues as
+after a code; Reject turns the key away until the server restarts. The list lives in memory, holds
+at most 20 agents and forgets an agent that disconnects. `--lan-pairing false` turns announcing and
+waiting off; agents without a code are then rejected.
 
-Das Hub-Syncthing lauscht auf einem eigenen Port (standardmäßig 22001, `--hub-listen`), so behält
-ein Syncthing, das schon auf dem Server läuft, die 22000. Die Geräte wählen den Hub unter
-`--hub-address` an; der Hub muss die Geräte nie erreichen.
+The hub Syncthing listens on its own port (22001 by default, `--hub-listen`), so a Syncthing that
+already runs on the machine keeps 22000. The devices dial the hub at `--hub-address`; the hub never
+needs to reach the devices.
 
-## Zentrale { #zentrale }
+## Server { #zentrale }
 
-### Datenmodell { #datenmodell }
+### Data model { #datenmodell }
 
-SQLite mit Migrationen, die in die Programmdatei eingebettet sind (`crates/zentrale/migrations`).
+SQLite with migrations embedded in the binary (`crates/zentrale/migrations`).
 
-| Tabelle | Spalten |
+| Table | Columns |
 |---|---|
 | `devices` | id, name, kind, os, public_key, syncthing_id, agent_version, syncthing_version, approved, created_at, last_seen, applied_rev |
 | `folders` | id, label, syncthing_folder_id, ignore_patterns, versioning, encrypted_on_hub, created_at |
-| `shares` | folder_id, device_id, mode, path (keine Zeile = „aus“) |
+| `shares` | folder_id, device_id, mode, path (no row = “off”) |
 | `enrollments` | code_hash, expires_at, used_at, device_id |
-| `config_rev` | eine Revisionsnummer, erhöht in derselben Transaktion wie jede Änderung |
-| `events` | at, device, folder, kind, text (Aktivitätsverlauf) |
-| `admin`, `sessions` | Anmeldung |
+| `config_rev` | a revision number, bumped in the same transaction as every change |
+| `events` | at, device, folder, kind, text (activity log) |
+| `admin`, `sessions` | login |
 | `api_tokens` | id, name, scope, token_hash, created_at, last_used_at |
 
-### Anmeldung und API { #login-and-api }
+### Login and API { #login-and-api }
 
-Ein Admin mit einem Passwort (argon2id), gesetzt mit `stellwerk set-password` auf dem Server. Eine
-Anmeldung setzt ein Sitzungs-Cookie mit HttpOnly und SameSite=Strict (Secure hinter HTTPS) und
-gibt ein CSRF-Token zurück, das die Oberfläche bei jeder Änderung in `X-CSRF-Token` zurückschickt.
-Gespeichert werden nur Hashes der Sitzungstokens und der Codes zum Koppeln.
+One admin with a password (argon2id), set with `stellwerk set-password` on the machine running the
+server. Signing in sets a session cookie with HttpOnly and SameSite=Strict (Secure behind HTTPS)
+and returns a CSRF token that the UI sends back in `X-CSRF-Token` with every change. Only hashes
+of session tokens and pairing codes are stored.
 
-Skripte und KI-Assistenten benutzen stattdessen ein API-Token (`Authorization: Bearer stw_…`,
-kein CSRF-Token; `crates/zentrale/src/api/access.rs`). Sein Umfang entscheidet, was es aufrufen
-darf: **Lesen** die unten mit R markierten Endpunkte, **Verwalten** auch die mit M markierten.
-Alles andere braucht die Anmeldung im Browser, und eine Anfrage mit einem Token bekommt dort
-`403`. Ein neues Passwort widerruft jedes Token.
+Scripts and AI assistants use an API token instead (`Authorization: Bearer stw_…`, no CSRF token;
+`crates/zentrale/src/api/access.rs`). Its scope decides what it may call: **Read** the endpoints
+marked R below, **Manage** also those marked M. Everything else needs the login in the browser,
+and a request with a token gets `403` there. A new password revokes every token.
 
-| Endpunkt | Tut | Token |
+| Endpoint | Does | Token |
 |---|---|---|
-| `GET /api/session`, `POST /api/login`, `POST /api/logout` | Anmeldestatus, anmelden, abmelden | |
-| `GET /api/overview` | Revision, Hub, Geräte (mit Online-Zustand), Ordner, Freigaben | R |
-| `POST /api/folders`, `PATCH /api/folders/{id}` | anlegen; umbenennen oder Ignoriermuster setzen | M |
-| `DELETE /api/folders/{id}` | einen Ordner entfernen | |
-| `POST /api/shares` | einen Entwurf aus Modi und Pfaden als eine Revision anwenden | M |
-| `PATCH`/`DELETE /api/devices/{id}` | ein Gerät umbenennen, sperren, entsperren, entfernen | |
-| `GET /api/devices/{id}/browse?path=` | die Ordnerauswahl: ein Verzeichnis auf einem Gerät, das online ist, erfragt bei seinem Agenten (409 offline, 504 keine Antwort) | R |
-| `GET /api/devices/{id}/search?q=&path=` | Verzeichnisse auf einem Gerät, das online ist, deren Name zu `q` passt, unterhalb von `path` (leer: das Home-Verzeichnis); erfragt bei seinem Agenten wie `browse` | R |
-| `POST /api/enrollments`, `POST /api/enrollments/status` | neuer Code zum Koppeln, hat ein Gerät ihn schon benutzt | |
-| `POST /api/waiting/{fingerprint}/approve`, `…/reject` | über ein Gerät entscheiden, das im LAN wartet | |
-| `GET /api/folders/{id}/conflicts/content`, `POST …/conflicts/resolve` | beide Seiten eines Konflikts, ihn lösen | |
-| `GET /api/folders/{id}/versions`, `POST …/versions/restore` | Versionen auf dem Hub, eine wiederherstellen | |
-| `GET /api/events` | Aktivitätsverlauf | R |
-| `GET /api/status` | Live-Status von Geräten und Hub | R |
-| `GET /api/ws` | WebSocket mit einem `update` je Änderung: Revision, Geräte online, Live-Status | |
-| `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}` | API-Tokens auflisten, erstellen (das Token steht dieses eine Mal in der Antwort), widerrufen | |
-| `POST /mcp` | der MCP-Server (siehe unten) | R/M |
+| `GET /api/session`, `POST /api/login`, `POST /api/logout` | login status, sign in, sign out | |
+| `GET /api/overview` | revision, hub, devices (with online state), folders, shares | R |
+| `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename or set ignore patterns | M |
+| `DELETE /api/folders/{id}` | remove a folder | |
+| `POST /api/shares` | apply a draft of modes and paths as one revision | M |
+| `PATCH`/`DELETE /api/devices/{id}` | rename, block, unblock, remove a device | |
+| `GET /api/devices/{id}/browse?path=` | the folder picker: a directory on a device that is online, asked of its agent (409 offline, 504 no answer) | R |
+| `GET /api/devices/{id}/search?q=&path=` | directories on a device that is online whose name matches `q`, below `path` (empty: the home directory); asked of its agent like `browse` | R |
+| `POST /api/enrollments`, `POST /api/enrollments/status` | new pairing code, has a device used it yet | |
+| `POST /api/waiting/{fingerprint}/approve`, `…/reject` | decide on a device waiting in the LAN | |
+| `GET /api/folders/{id}/conflicts/content`, `POST …/conflicts/resolve` | both sides of a conflict, resolve it | |
+| `GET /api/folders/{id}/versions`, `POST …/versions/restore` | versions on the hub, restore one | |
+| `GET /api/events` | activity log | R |
+| `GET /api/status` | live status of devices and hub | R |
+| `GET /api/ws` | WebSocket with one `update` per change: revision, devices online, live status | |
+| `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}` | list, create (the token appears in the response this one time), revoke API tokens | |
+| `POST /mcp` | the MCP server (see below) | R/M |
 
-Jede Änderung erhöht die Revision und schickt den verbundenen Agenten und dem Hub ihren neuen
-Soll-Zustand. Ein fehlgeschlagener Abgleich des Hubs (Hub-API kurz nicht erreichbar, ein
-abgelehnter Aufruf) wird nach 1 Sekunde erneut versucht, verdoppelt bis zu einer Minute, bis er
-klappt oder eine neue Revision kommt.
+Every change bumps the revision and sends the connected agents and the hub their new desired
+state. A failed hub sync (hub API briefly unreachable, a rejected call) is retried after 1 second,
+doubling up to a minute, until it works or a new revision arrives.
 
-### Soll-Zustände { #soll-zustande }
+### Desired states { #soll-zustande }
 
-`crates/zentrale/src/desired.rs` macht aus der gespeicherten Konfiguration einen Soll-Zustand pro
-Gerät und einen für den Hub, als reine Funktionen. Die Topologie ist ein Stern:
+`crates/zentrale/src/desired.rs` turns the stored configuration into one desired state per device
+and one for the hub, as pure functions. The topology is a star:
 
-- Ein Gerät hat den Hub als einzige Gegenstelle und teilt jeden seiner Ordner mit dem Hub;
-- der Hub hat jedes freigegebene Gerät als Gegenstelle und hält jeden Ordner unter
-  `<data>/folders/<Syncthing-Ordner-ID>`, im Modus „Beides“, mit gestaffelter Versionierung
-  (standardmäßig ein Jahr), geteilt mit jedem Gerät, das den Ordner hat;
-- ein gesperrtes Gerät bekommt keinen Soll-Zustand und verschwindet aus den Gegenstellen und
-  Ordnern des Hubs;
-- eine Syncthing-Geräte-ID ist eine Gegenstelle, auch wenn zwei Geräte sie melden; der Speicher
-  weist ein Gerät ab, dessen Syncthing-ID schon einem anderen gehört.
+- A device has the hub as its only peer and shares each of its folders with the hub;
+- the hub has every approved device as a peer and keeps every folder under
+  `<data>/folders/<Syncthing folder ID>`, in mode “Both”, with staggered versioning (one year by
+  default), shared with every device that has the folder;
+- a blocked device gets no desired state and disappears from the hub's peers and folders;
+- a Syncthing device ID is one peer, even if two devices report it; the store rejects a device
+  whose Syncthing ID already belongs to another.
 
-## MCP-Server { #mcp-server }
+## MCP server { #mcp-server }
 
-`crates/zentrale/src/mcp`: Die Zentrale beantwortet das [Model Context
-Protocol](https://modelcontextprotocol.io/specification) unter `POST /mcp`, so können Assistenten
-wie Claude Code sie steuern. Streamable HTTP in seiner einfachsten Form: Jeder POST trägt eine
-JSON-RPC-Nachricht und bekommt eine JSON-Antwort (`202` für eine Notification); es gibt keine
-Sitzungen und keine Server-Sent Events, also sind `GET` und `DELETE` `405`. Er spricht die
-Protokollversionen 2025-11-25 bis zurück zu 2024-11-05 und beantwortet `initialize`, `ping`,
-`tools/list` und `tools/call`.
+`crates/zentrale/src/mcp`: the Stellwerk server answers the [Model Context
+Protocol](https://modelcontextprotocol.io/specification) at `POST /mcp`, so assistants like Claude
+Code can control it. Streamable HTTP in its simplest form: each POST carries one JSON-RPC message
+and gets a JSON response (`202` for a notification); there are no sessions and no Server-Sent
+Events, so `GET` and `DELETE` are `405`. It speaks protocol versions 2025-11-25 back to 2024-11-05
+and answers `initialize`, `ping`, `tools/list` and `tools/call`.
 
-Herein kommen nur API-Tokens (sonst `401` mit `WWW-Authenticate: Bearer`); `tools/list` zeigt
-einem Token die Werkzeuge seines Umfangs. Eine Anfrage mit einem `Origin` eines anderen Hosts wird
-abgelehnt.
+Only API tokens get in (otherwise `401` with `WWW-Authenticate: Bearer`); `tools/list` shows a
+token the tools of its scope. A request with an `Origin` from another host is rejected.
 
-| Modul | Tut |
+| Module | Does |
 |---|---|
-| `rpc` | JSON-RPC-Nachrichten, Fehler, Aushandeln der Version, die Antwort auf `initialize` |
-| `tools` | die sieben Werkzeuge mit ihren Annotationen (`readOnlyHint`, `destructiveHint`) und was jedes in der Zentrale aufruft |
-| `schemas` | die JSON-Schemas der Argumente der Werkzeuge |
-| `views` | reine Funktionen: Geräte und Ordner nach ID oder Name, und ein Entwurf, geprüft gegen die Konfiguration, mit den Pfaden, die er bekommt (der Standard des Speichers für eine neue Freigabe), und einer Beschreibung mit der Größe des Ordners |
+| `rpc` | JSON-RPC messages, errors, version negotiation, the answer to `initialize` |
+| `tools` | the seven tools with their annotations (`readOnlyHint`, `destructiveHint`) and what each calls on the server |
+| `schemas` | the JSON schemas of the tools' arguments |
+| `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share), and a description with the folder's size |
 
-`preview_shares` und `apply_shares` nehmen denselben Entwurf: Zellen aus Ordner, Gerät, Modus
-(`sendReceive`, `sendOnly`, `receiveOnly`, `off`) und einem optionalen Pfad. Die Vorschau führt
-dieselbe Prüfung aus und ändert nichts; Anwenden schreibt die Zellen, die sich ändern, in einer
-Revision über dieselbe Funktion des Speichers wie `POST /api/shares`. Die Anweisungen, die bei
-`initialize` mitgehen, sagen dem Assistenten die Reihenfolge: finden, anlegen, Vorschau, fragen,
-anwenden.
+`preview_shares` and `apply_shares` take the same draft: cells of folder, device, mode
+(`sendReceive`, `sendOnly`, `receiveOnly`, `off`) and an optional path. The preview runs the same
+checks and changes nothing; apply writes the cells that change in one revision through the same
+store function as `POST /api/shares`. The instructions sent with `initialize` tell the assistant
+the order: find, create, preview, ask, apply.
 
-## Weboberfläche { #weboberflache }
+## Web UI { #weboberflache }
 
-`web/`: React mit TanStack Router (dateibasierte Routen), Query und Table, Tailwind 4 mit Design
-Tokens für hell und dunkel, Komponenten im shadcn-Stil auf Radix, Icons von lucide. Der Build
-tauscht die React-Runtime gegen [TanStack Redact](https://github.com/TanStack/redact) (ein
-Vite-Plugin; der Code importiert weiter aus `react`), das synchron rendert und das anfängliche
-JavaScript um etwa ein Drittel kleiner macht; Vitest bleibt bei React, die E2E-Tests laufen gegen
-den Build mit Redact. Der Release-Build der Zentrale bettet `web/dist` ein; Pfade außerhalb von
-`/api` fallen auf `index.html` zurück.
+`web/`: React with TanStack Router (file-based routes), Query and Table, Tailwind 4 with design
+tokens for light and dark, shadcn-style components on Radix, icons from lucide. The build swaps
+the React runtime for [TanStack Redact](https://github.com/TanStack/redact) (a Vite plugin; the
+code still imports from `react`), which renders synchronously and makes the initial JavaScript
+about a third smaller; Vitest stays on React, the E2E tests run against the build with Redact. The
+server's release build embeds `web/dist`; paths outside `/api` fall back to `index.html`.
 
-- **Übersicht**: Geräte online, Ordner, Revision; die Matrix aus Ordnern × Geräten. Klicks sammeln
-  sich in einem Entwurf („3 ungespeicherte Änderungen.“), und **Anwenden** schickt ihn als eine
-  Revision. Die Spalte des Servers ist fest: Der Hub hält jeden Ordner. Zellen eines Geräts, das
-  offline ist und die aktuelle Revision noch nicht angewendet hat, zeigen **wartet**.
-- **Geräte**: Liste mit Suche und Filter, umbenennen, sperren, entfernen; wartende Geräte aus dem
-  LAN; **Gerät koppeln** erzeugt einen Code, zeigt den Befehl je Betriebssystem und wartet, bis das
-  Gerät auftaucht, dann fragt es nach seinen Ordnern.
-- **Ordner**: Modus und lokaler Pfad je Gerät; Versionen je Datei mit Wiederherstellen; Konflikte
-  nebeneinander; umbenennen, Ignoriermuster (eines pro Zeile, auf jedem Gerät und dem Hub),
-  entfernen.
-- **Konflikte**: jeder Konflikt jedes Ordners in einer Liste.
-- **API-Tokens**: ein Token für ein Skript oder einen Assistenten erstellen (einmal gezeigt, mit
-  dem Befehl, der den MCP-Server zu Claude Code hinzufügt), sehen, wann jedes zuletzt benutzt
-  wurde, es widerrufen.
+- **Overview**: devices online, folders, revision; the matrix of folders × devices. Clicks collect
+  in a draft (“3 unsaved changes.”), and **Apply** sends it as one revision. The server's column
+  is fixed: the hub keeps every folder. Cells of a device that is offline and has not yet applied
+  the current revision show **waiting**.
+- **Devices**: list with search and filter, rename, block, remove; waiting devices from the LAN;
+  **Pair device** creates a code, shows the command per operating system and waits until the
+  device shows up, then asks for its folders.
+- **Folders**: mode and local path per device; versions per file with restore; conflicts side by
+  side; rename, ignore patterns (one per line, on every device and the hub), remove.
+- **Conflicts**: every conflict of every folder in one list.
+- **API tokens**: create a token for a script or an assistant (shown once, with the command that
+  adds the MCP server to Claude Code), see when each was last used, revoke it.
 
-Die [Bedienung](user-guide.md) beschreibt jede Seite im Detail.
+The [User guide](user-guide.md) describes each page in detail.
 
-Deutsch und Englisch mit Paraglide: Texte in `web/messages/{de,en}.json`, kompiliert zu typisierten
-Funktionen; die Sprache folgt dem Browser und lässt sich in der Seitenleiste umschalten (gemerkt im
-Local Storage).
+German and English with Paraglide: texts in `web/messages/{de,en}.json`, compiled to typed
+functions; the language follows the browser and can be switched in the sidebar (remembered in
+local storage).
 
-Hell und dunkel: Die Farb-Tokens in `src/styles.css` sind `light-dark()`-Paare, so wählt sie das
-`color-scheme` des Browsers. Der Schalter für die Darstellung in der Seitenleiste
-(`src/lib/theme.ts`) legt sie mit `data-theme="light"` oder `"dark"` auf `<html>` fest und merkt
-sich die Wahl im Local Storage; ohne ihn entscheidet das System. Die Variante `dark:` von Tailwind
-folgt derselben Wahl. `/api/overview` liefert die `version` der Zentrale für die Seitenleiste.
+Light and dark: the color tokens in `src/styles.css` are `light-dark()` pairs, so the browser's
+`color-scheme` picks them. The appearance switch in the sidebar (`src/lib/theme.ts`) pins them
+with `data-theme="light"` or `"dark"` on `<html>` and remembers the choice in local storage;
+without it, the system decides. Tailwind's `dark:` variant follows the same choice.
+`/api/overview` returns the server's `version` for the sidebar.
 
-Die Live-Aktualisierung kommt über `/api/ws` (siehe oben); Abfragen alle 30 Sekunden sind nur der
-Rückfall. `src/api/types.ts` prüft jede Antwort mit Zod. `bun run dev:demo` startet die Oberfläche
-mit Fixtures (`src/demo/`) ohne Zentrale. Die Playwright-Tests in `e2e/` und die Screenshots
-(`bun run screenshots` oder **Actions → Update screenshots**) nutzen denselben Demomodus, sie
-brauchen also weder Rust noch Syncthing.
+Live updates come via `/api/ws` (see above); polling every 30 seconds is only the fallback.
+`src/api/types.ts` checks every response with Zod. `bun run dev:demo` starts the UI with fixtures
+(`src/demo/`) without a server. The Playwright tests in `e2e/` and the screenshots
+(`bun run screenshots` or **Actions → Update screenshots**) use the same demo mode, so they need
+neither Rust nor Syncthing.
 
-## Live-Status und Aktivität { #live-status-und-aktivitat }
+## Live status and activity { #live-status-und-aktivitat }
 
-Der Monitor der Engine (`crates/engine/src/monitor.rs`) fragt `/rest/events` von Syncthing per Long
-Polling ab und liest `/rest/db/status` für jeden Ordner, sobald etwas passiert ist, höchstens
-einmal pro Sekunde.
+The engine's monitor (`crates/engine/src/monitor.rs`) long-polls Syncthing's `/rest/events` and
+reads `/rest/db/status` for each folder as soon as something has happened, at most once per
+second.
 
-- Jeder Agent schickt das Ergebnis als `status` über seinen WebSocket.
-- Die Zentrale beobachtet den Hub genauso und liest außerdem `/rest/db/completion` für jeden
-  Ordner und jedes Gerät: wie viel von einem Ordner ein Gerät hat, bekannt aus seinem Index, auch
-  während es offline ist („214 Änderungen warten auf dem Server“). Elemente, die in einem Ordner
-  mit Nur empfangen lokal geändert wurden, zählen dort auch als fehlend, weil Syncthing sie als
-  ungültig mit leerer Version ankündigt. Nur das Gerät selbst kann sie unterscheiden, deshalb
-  enthält sein `status` auch `need_items` und `local_changes`, und die Oberfläche zeigt „Synchron,
-  1.903 lokale Änderungen“ statt „Lädt“. Ältere Agenten lassen beides weg; die Oberfläche behält
-  dann die Zahlen des Hubs.
-- Änderungen, die am Hub ankommen (`RemoteChangeDetected`, mit der kurzen ID des Geräts, das sie
-  gemacht hat), werden je Gerät und Ordner über 30 Sekunden gezählt und in den Aktivitätsverlauf
-  geschrieben („Laptop hat 18 Dateien in Projekte geändert“), ebenso Kopplungen, Verbindungen und
-  Trennungen.
-- Die Oberfläche bekommt alles über `/api/ws`: ein `update` mit Revision, Geräten online und dem
-  Live-Zustand je Änderung (gedrosselt auf 300 ms). Der Status geht direkt in den Query-Cache;
-  eine neue Revision oder ein neuer Online-Zustand lädt die Übersicht neu.
+- Each agent sends the result as `status` over its WebSocket.
+- The server watches the hub the same way and also reads `/rest/db/completion` for each folder and
+  each device: how much of a folder a device has, known from its index, even while it is offline
+  (“214 changes wait on the server”). Items changed locally in a Receive only folder also count as
+  missing there, because Syncthing announces them as invalid with an empty version. Only the
+  device itself can tell them apart, so its `status` also contains `need_items` and
+  `local_changes`, and the UI shows “In sync, 1,903 local changes” instead of “Receiving”. Older
+  agents leave both out; the UI then keeps the hub's numbers.
+- Changes arriving at the hub (`RemoteChangeDetected`, with the short ID of the device that made
+  them) are counted per device and folder over 30 seconds and written to the activity log
+  (“Laptop changed 18 files in Projects”), as are pairings, connections and disconnections.
+- The UI gets everything via `/api/ws`: an `update` with revision, devices online and the live
+  state per change (throttled to 300 ms). The status goes straight into the Query cache; a new
+  revision or a new online state reloads the overview.
 
-Syncthing hält Events für eine Maske erst ab ihrer ersten Anfrage (lib/api/api.go,
-`getEventSub`), deshalb startet der Monitor zusammen mit Syncthing.
+Syncthing keeps events for a mask only from its first request (lib/api/api.go, `getEventSub`),
+which is why the monitor starts together with Syncthing.
 
-## Konflikte und Versionen { #konflikte-und-versionen }
+## Conflicts and versions { #konflikte-und-versionen }
 
-Der Hub hält jeden Ordner vollständig, also werden beide dort behandelt, und Syncthing trägt das
-Ergebnis zu jedem Gerät (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
+The hub keeps every folder in full, so both are handled there, and Syncthing carries the result to
+every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
 
-- **Konflikte.** Syncthing benennt eine Konfliktkopie
-  `name.sync-conflict-YYYYMMDD-HHMMSS-<short ID>.ext` (lib/model/folder_sendrecv.go). Die
-  Zentrale durchsucht die Ordner des Hubs alle 30 Sekunden, vermerkt neue Konflikte im
-  Aktivitätsverlauf und zeigt beide Seiten, mit einem zeilenweisen Diff für Text bis 256 KB. Die
-  temporären Dateien von Syncthing sind keine Konflikte, und symbolische Links werden weder
-  gelistet noch gelesen, da ein Gerät einen abgleichen könnte, der irgendwohin auf dem Server
-  zeigt. Gelöst wird auf der Platte des Hubs, gefolgt von einem Rescan:
-  - die aktuelle Datei behalten: Die Kopie kommt in die Versionen;
-  - die Kopie behalten: Die aktuelle Datei kommt in die Versionen, die Kopie bekommt ihren Namen;
-  - beide behalten: Die Kopie wird zu `name.<gerät>.ext` neben dem Original.
+- **Conflicts.** Syncthing names a conflict copy
+  `name.sync-conflict-YYYYMMDD-HHMMSS-<short ID>.ext` (lib/model/folder_sendrecv.go). The server
+  scans the hub's folders every 30 seconds, notes new conflicts in the activity log and shows both
+  sides, with a line-by-line diff for text up to 256 KB. Syncthing's temporary files are not
+  conflicts, and symbolic links are neither listed nor read, since a device could sync one that
+  points anywhere on the machine. Conflicts are resolved on the hub's disk, followed by a rescan:
+  - keep the current file: the copy goes into the versions;
+  - keep the copy: the current file goes into the versions, the copy gets its name;
+  - keep both: the copy becomes `name.<device>.ext` next to the original.
 
-  Die verworfene Seite wird mit der eigenen Benennung von Syncthing nach `.stversions`
-  verschoben (`name~YYYYMMDD-HHMMSS.ext`, lib/versioner/util.go), so erscheint sie unter den
-  Versionen.
+  The discarded side is moved to `.stversions` with Syncthing's own naming
+  (`name~YYYYMMDD-HHMMSS.ext`, lib/versioner/util.go), so it appears among the versions.
 
-  Beide Namen tragen eine Zeit ohne Zone. Syncthing schreibt und liest sie als Ortszeit
-  (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), Stellwerk als UTC.
-  Im Docker-Image ist beides UTC; auf einem Server in einer anderen Zeitzone weichen die
-  angezeigte Zeit des Konflikts und die Zeit einer beim Lösen archivierten Version um den Versatz
-  der Zone ab, und das gestaffelte Aufräumen altert eine solche Version um genau so viel.
-- **Versionen.** Der Hub hält gestaffelte Versionen (standardmäßig ein Jahr). Die Oberfläche listet
-  sie über `GET /rest/folder/versions` und stellt eine mit `POST /rest/folder/versions` wieder
-  her, das die aktuelle Datei vorher archiviert.
+  Both names carry a time without a zone. Syncthing writes and reads it as local time
+  (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), Stellwerk as UTC.
+  In the Docker image both are UTC; on a machine in another time zone, the displayed time of the
+  conflict and the time of a version archived while resolving it are off by the zone's offset,
+  and staggered cleanup ages such a version by exactly that much.
+- **Versions.** The hub keeps staggered versions (one year by default). The UI lists them via
+  `GET /rest/folder/versions` and restores one with `POST /rest/folder/versions`, which archives
+  the current file first.
 
 ## Agent { #agent }
 
-`stellwerk-agent run` lädt `agent.json`, startet sein Syncthing (beim ersten Start lädt es das
-festgelegte Release herunter), startet den Monitor und verbindet sich mit der Zentrale. Er pingt
-die Zentrale alle 30 Sekunden und betrachtet die Verbindung als verloren, wenn 90 Sekunden lang gar
-nichts zurückkam, so fällt eine still abgerissene Verbindung (Standby, NAT-Timeout) auf. Eine
-verlorene Verbindung wird nach 1 Sekunde erneut versucht, verdoppelt bis 30 Sekunden; nach
-`rejected` wartet er eine Minute. Syncthing läuft weiter, während die Zentrale nicht erreichbar
-ist, so geht der Abgleich mit dem Hub mit dem zuletzt angewendeten Stand weiter. Syncthing läuft
-mit `--no-restart`: Beendet es sich (ein Absturz oder ein Neustart, der über seine API angefordert
-wurde), beendet sich der Agent mit einem Fehler, und der Dienstmanager startet beide neu. Die
-Zentrale macht es mit dem Hub-Syncthing genauso und überlässt den Neustart Docker oder systemd.
+`stellwerk-agent run` loads `agent.json`, starts its Syncthing (on first start it downloads the
+pinned release), starts the monitor and connects to the server. It pings the server every 30
+seconds and considers the connection lost when nothing at all has come back for 90 seconds, so a
+connection that silently dropped (standby, NAT timeout) gets noticed. A lost connection is retried
+after 1 second, doubling up to 30 seconds; after `rejected` it waits a minute. Syncthing keeps
+running while the server is unreachable, so syncing with the hub continues with the last applied
+state. Syncthing runs with `--no-restart`: if it exits (a crash or a restart requested through its
+API), the agent exits with an error and the service manager restarts both. The server does the
+same with the hub Syncthing and leaves the restart to Docker or systemd.
 
-Bevor er einen Soll-Zustand anwendet, fügt der Agent die Ausnahmen hinzu, die andere Programme auf
-dem Gerät in `ignore.d/` aufgelistet haben (`crates/agent/src/local_ignores.rs`, ein Merge mit
-Unit-Tests, dem die Funktion übergeben wird, die Links auflöst): Jeder gelistete Pfad in einem
-Ordner wird zu einem verankerten, maskierten Muster für genau diesen Pfad, platziert vor jeder
-Zeile, die die Datei behalten könnte (`engine::ignore::anchored_pattern`, geprüft gegen das
-festgelegte Syncthing in `crates/engine/tests/anchored_ignores.rs`). Die Listen werden alle
-10 Sekunden neu gelesen; eine geänderte Liste wird sofort auf den letzten Soll-Zustand angewendet.
+Before applying a desired state, the agent adds the exclusions that other programs on the device
+have listed in `ignore.d/` (`crates/agent/src/local_ignores.rs`, a merge with unit tests that is
+passed the function that resolves links): each listed path in a folder becomes an anchored,
+escaped pattern for exactly that path, placed before any line that could keep the file
+(`engine::ignore::anchored_pattern`, tested against the pinned Syncthing in
+`crates/engine/tests/anchored_ignores.rs`). The lists are reread every 10 seconds; a changed list
+is applied to the last desired state right away.
 
-**Verzeichnisse auf Anfrage** (`crates/agent/src/browse.rs`, `search.rs`): `browse` listet die
-Unterverzeichnisse eines Verzeichnisses für die Ordnerauswahl auf; `search` geht von einem
-Startverzeichnis aus in die Breite und liefert die Verzeichnisse, deren Name jedes Wort der Suche
-als Wortanfang enthält, in dieser Reihenfolge („game of thrones“ findet `Game.of.Thrones.S01`),
-ohne unterhalb eines Treffers zu suchen. Sie überspringt versteckte Verzeichnisse, folgt keinen
-symbolischen Links und hört nach 8 Ebenen, 50 Treffern oder 10 Sekunden auf und sagt das
-(`truncated`). Beide laufen außerhalb der Async-Runtime und nebeneinander, so hält eine Suche weder
-die Ordnerauswahl noch einen neuen Soll-Zustand auf; ein Agent, der eine Anfrage nicht kennt, lässt
-sie unbeantwortet, und die Zentrale meldet nach ihrem Timeout, dass das Gerät nicht geantwortet hat
-und sein Agent aktualisiert werden sollte.
+**Directories on request** (`crates/agent/src/browse.rs`, `search.rs`): `browse` lists a
+directory's subdirectories for the folder picker; `search` goes breadth-first from a start
+directory and returns the directories whose name contains every word of the search as a word
+start, in that order (“game of thrones” finds `Game.of.Thrones.S01`), without searching below a
+match. It skips hidden directories, follows no symbolic links and stops after 8 levels, 50 matches
+or 10 seconds, and says so (`truncated`). Both run outside the async runtime and side by side, so
+a search holds up neither the folder picker nor a new desired state; an agent that doesn't know a
+request leaves it unanswered, and after its timeout the server reports that the device did not
+answer and its agent should be updated.
 
-Sein Syncthing lauscht auf einem zufälligen Port auf allen Schnittstellen, mit Discovery, Relays
-und NAT-Traversal aus: Das Gerät wählt den Hub unter der Adresse aus dem Soll-Zustand an, und der
-Hub, der keine Adresse für Geräte hat (`dynamic`), nimmt nur ihre Verbindungen an.
+Its Syncthing listens on a random port on all interfaces, with discovery, relays and NAT traversal
+off: the device dials the hub at the address from the desired state, and the hub, which has no
+address for devices (`dynamic`), only accepts their connections.
 
-**Dienst** (`crates/agent/src/service`): `service install` schreibt eine Definition für die
-Programmdatei, aus der es läuft, und für ihr Datenverzeichnis und startet sie, oder startet einen
-Agenten neu, der schon läuft, so übernimmt eine ersetzte Programmdatei. Die Definitionen sind
-reine Funktionen mit Unit-Tests (`definitions.rs`); `linux.rs`, `macos.rs` und `windows.rs`
-installieren sie:
+**Service** (`crates/agent/src/service`): `service install` writes a definition for the binary it
+runs from and for its data directory and starts it, or restarts an agent that is already running,
+so a replaced binary takes over. The definitions are pure functions with unit tests
+(`definitions.rs`); `linux.rs`, `macos.rs` and `windows.rs` install them:
 
-| System | Definition | Gestartet mit |
+| System | Definition | Started with |
 |---|---|---|
-| Linux | systemd-Benutzer-Unit, `Restart=on-failure` | `systemctl --user enable`, `restart` |
-| macOS | launchd-Agent mit `RunAtLoad`, `KeepAlive` | `launchctl bootout`, `bootstrap gui/<uid>` |
-| Windows | Aufgabe in der Aufgabenplanung bei der Anmeldung, Neustart bei Fehler, startet `stellwerk-agent-background.exe` | Stop-Datei (unten), `schtasks /Create /XML`, `/Run` |
+| Linux | systemd user unit, `Restart=on-failure` | `systemctl --user enable`, `restart` |
+| macOS | launchd agent with `RunAtLoad`, `KeepAlive` | `launchctl bootout`, `bootstrap gui/<uid>` |
+| Windows | Task Scheduler task at logon, restart on failure, starts `stellwerk-agent-background.exe` | stop file (below), `schtasks /Create /XML`, `/Run` |
 
-systemd und launchd stoppen den Agenten mit `SIGTERM`, worauf er sein Syncthing sauber
-herunterfährt. Eine Windows-Aufgabe lässt sich nicht mit einem Signal beenden, deshalb schreiben
-`service uninstall`, und `service install`, wenn ein Agent läuft, eine Datei `stop` in das
-Datenverzeichnis, nach der der laufende Agent jede Sekunde schaut, und warten, bis sich der Agent
-beendet hat, bevor sie die Aufgabe entfernen oder ersetzen. Eine Stop-Datei, die älter ist als der
-Start des Agenten, wird ignoriert, so kann ein Rest aus einer unterbrochenen Deinstallation keinen
-neuen Agenten stoppen.
+systemd and launchd stop the agent with `SIGTERM`, on which it shuts down its Syncthing cleanly. A
+Windows task cannot be ended with a signal, so `service uninstall`, and `service install` when an
+agent is running, write a file `stop` into the data directory, which the running agent checks for
+every second, and wait until the agent has exited before they remove or replace the task. A stop
+file older than the agent's start is ignored, so a leftover from an interrupted uninstall cannot
+stop a new agent.
 
 ## Engine { #engine }
 
-| Modul | Tut |
+| Module | Does |
 |---|---|
-| `pin` | die festgelegte Syncthing-Version und der SHA-256 des Release-Archivs jeder Plattform |
-| `download` | holt das Archiv einmal in ein Cache-Verzeichnis, prüft es, entpackt Programmdatei und Lizenz |
-| `process` | startet Syncthing mit eigenem `--home`, GUI/API auf 127.0.0.1 mit zufälligem Port und neuem API-Schlüssel; kein Auto-Upgrade, keine Nutzungsstatistik |
-| `client` | REST-API von Syncthing: `/rest/config`, `/rest/config/{devices,folders}/{id}`, `/rest/db/scan`, … |
-| `reconcile` | reine Funktion: Ist-Konfiguration + Soll-Zustand → Liste von API-Aufrufen |
-| `apply` | führt diese Aufrufe aus; die einzigen Seiteneffekte des Abgleichs |
-| `monitor` | Event-Strom, Ordnerstatus, Vollständigkeit anderer Geräte, angekommene Änderungen |
-| `files` | Konfliktkopien und Versionen in einem Ordner auf der Platte: finden, parsen, lösen, archivieren |
+| `pin` | the pinned Syncthing version and the SHA-256 of each platform's release archive |
+| `download` | fetches the archive once into a cache directory, verifies it, extracts binary and license |
+| `process` | starts Syncthing with its own `--home`, GUI/API on 127.0.0.1 with a random port and a new API key; no auto-upgrade, no usage reporting |
+| `client` | Syncthing's REST API: `/rest/config`, `/rest/config/{devices,folders}/{id}`, `/rest/db/scan`, … |
+| `reconcile` | pure function: actual configuration + desired state → list of API calls |
+| `apply` | runs those calls; the only side effects of reconciling |
+| `monitor` | event stream, folder status, completion of other devices, incoming changes |
+| `files` | conflict copies and versions in a folder on disk: find, parse, resolve, archive |
 
 ### Reconciler { #reconciler }
 
-1. `GET /rest/config` und die eigene Geräte-ID lesen.
-2. Mit dem Soll-Zustand vergleichen: fehlende Geräte und Ordner hinzufügen, abweichende ändern,
-   nicht mehr gewollte entfernen. Das eigene Gerät wird nie entfernt.
-3. Die Änderungen mit `PUT`/`DELETE` auf `/rest/config/devices/{id}` und
-   `/rest/config/folders/{id}` schreiben, Geräte vor den Ordnern, die sie nennen; dann die
-   Ignoriermuster mit `POST /rest/db/ignores?folder={id}`, wo sie von `GET` abweichen (leere Zeilen
-   und Leerzeichen drumherum zählen nicht, da Syncthing sie auch trimmt). Ein neuer Ordner bekommt
-   seine Muster immer geschrieben, auch keine, so bleibt eine `.stignore`, die in seinem
-   Verzeichnis liegt, nicht in Kraft.
+1. Read `GET /rest/config` and the own device ID.
+2. Compare with the desired state: add missing devices and folders, change differing ones, remove
+   those no longer wanted. The own device is never removed.
+3. Write the changes with `PUT`/`DELETE` to `/rest/config/devices/{id}` and
+   `/rest/config/folders/{id}`, devices before the folders that name them; then the ignore patterns
+   with `POST /rest/db/ignores?folder={id}` where they differ from `GET` (blank lines and
+   surrounding whitespace don't count, since Syncthing trims them too). A new folder always gets
+   its patterns written, even none, so a `.stignore` lying in its directory doesn't stay in effect.
 
-Ein Ordner mit neuem Pfad wird entfernt und neu hinzugefügt, so beginnt Syncthing mit einem
-frischen Index, statt die Dateien am alten Pfad als gelöscht zu behandeln. Der Reconciler ändert
-nur Konfiguration; einen Ordner zu entfernen lässt seine Dateien in Ruhe.
+A folder with a new path is removed and added again, so Syncthing starts with a fresh index instead
+of treating the files at the old path as deleted. The reconciler changes only configuration;
+removing a folder leaves its files alone.
 
-| Modus | Syncthing-Ordnertyp |
+| Mode | Syncthing folder type |
 |---|---|
-| Beides | `sendreceive` |
-| Nur senden | `sendonly` |
-| Nur empfangen | `receiveonly` |
-| Aus | Ordner nicht auf dem Gerät vorhanden |
+| Both | `sendreceive` |
+| Send only | `sendonly` |
+| Receive only | `receiveonly` |
+| Off | folder not present on the device |
 
 ## Roadmap { #roadmap }
 
-| Phase | Inhalt | Meilenstein |
+| Phase | Content | Milestone |
 |---|---|---|
-| 0 · Spike ✅ | Engine startet Syncthing, Reconciler wendet einen festen Soll-Zustand an | Integrationstest „Datei von A kommt auf B an“ ist grün |
-| 1 · MVP ✅ | Zentrale mit SQLite, Agent über WebSocket, Koppeln mit Einmal-Code, Hub-Syncthing, Matrix und Geräteliste in der Oberfläche | Test mit 3 Knoten und einem Gerät, das offline ist, grün (`crates/zentrale/tests/phase1_gate.rs`), eigene Geräte eine Woche im Alltag (offen) |
-| 2 · Komfort ✅ | Live-Status, Aktivität, Konflikte auf dem Hub, Versionen, Ignoriermuster, Deutsch und Englisch | E2E grün, Konflikt und Wiederherstellen im Integrationstest (`crates/zentrale/tests/phase2_gate.rs`) |
-| 3 · Verteilung | Docker-Image und Quadlet ✅, Erkennung im LAN ✅, Agent als Dienst und Windows-Installer ✅, CI unter Linux, Windows und macOS ✅; Selbst-Update des Agenten unter Linux und macOS ✅, unter Windows (offen) | v1.0 veröffentlicht über `release.yml` |
+| 0 · Spike ✅ | Engine starts Syncthing, reconciler applies a fixed desired state | Integration test “file from A arrives on B” is green |
+| 1 · MVP ✅ | Server with SQLite, agent over WebSocket, pairing with one-time code, hub Syncthing, matrix and device list in the UI | Test with 3 nodes and a device that is offline green (`crates/zentrale/tests/phase1_gate.rs`), own devices in daily use for a week (open) |
+| 2 · Comfort ✅ | Live status, activity, conflicts on the hub, versions, ignore patterns, German and English | E2E green, conflict and restore in the integration test (`crates/zentrale/tests/phase2_gate.rs`) |
+| 3 · Distribution | Docker image and Quadlet ✅, LAN discovery ✅, agent as a service and Windows installer ✅, CI on Linux, Windows and macOS ✅; agent self-update on Linux and macOS ✅, on Windows (open) | v1.0 released via `release.yml` |
