@@ -1,72 +1,70 @@
 ---
-title: Überblick
+title: Overview
 description: >-
-  Wie Stellwerk in einer Minute funktioniert: Zentrale, Hub-Syncthing und Agenten auf Linux,
-  Windows und macOS. Übersicht aller Seiten der Dokumentation.
+  How Stellwerk works in one minute: server, hub Syncthing and agents on Linux, Windows and
+  macOS. Overview of all pages of the documentation.
 ---
 
-# Überblick
+# Overview
 
-**Dateien auf allen Rechnern im Betrieb aktuell halten, ohne Cloud und ohne Fileserver.**
-Projektordner, Vorlagen und Pläne kommen auf den Büro-PC, den Laptop des Chefs und das Notebook an
-der Baustelle; ein ausgeschalteter PC holt auf, sobald er wieder an ist.
+**Keep files up to date on every computer in your business, without a cloud and without a file server.**
+Project folders, templates and plans get to the office PC, the boss's laptop and the notebook at
+the construction site; a PC that was switched off catches up as soon as it's back on.
 
-Stellwerk ist eine zentrale Weboberfläche für Syncthing auf deinem eigenen Server. Du koppelst ein
-Gerät einmal und legst dann an einer Stelle fest, welche Ordner es bekommt, in welche Richtung und
-unter welchem Pfad. Jedes Gerät wird automatisch eingerichtet; niemand klickt auf jedem PC auf
-„annehmen“.
+Stellwerk is a central web UI for Syncthing on your own server. You pair a device once and then
+decide in one place which folders it gets, in which direction and under which path. Every device is
+set up automatically; nobody clicks “accept” on every PC.
 
-![Stellwerk-Übersicht: eine Matrix aus Ordnern und Geräten mit der Spalte des Servers, Live-Status und einem Entwurf aus zwei Änderungen](screenshot.png)
+![Stellwerk overview: a matrix of folders and devices with the server's column, live status and a draft of two changes](screenshot.png)
 
-**Ausprobieren:** Die <a href="demo/">Demo</a> zeigt die Oberfläche mit Beispieldaten im Browser,
-ohne Server.
+**Try it:** the <a href="demo/">demo</a> shows the UI with sample data in your browser, without a
+server.
 
-## So funktioniert es in einer Minute { #so-funktioniert-es-in-einer-minute }
+## How it works in one minute { #so-funktioniert-es-in-einer-minute }
 
 ```mermaid
 flowchart LR
-    UI["Weboberfläche<br/>(dein Browser)"] -- HTTPS --> Z
+    UI["Web UI<br/>(your browser)"] -- HTTPS --> Z
     subgraph Server
-        Z["Zentrale<br/>Weboberfläche, Datenbank,<br/>Soll-Zustand"] -- REST-API --> H["Hub-Syncthing<br/>vollständige Kopie jedes Ordners"]
+        Z["Stellwerk server<br/>web UI, database,<br/>desired state"] -- REST API --> H["Hub Syncthing<br/>full copy of every folder"]
     end
-    subgraph "Jedes Gerät"
-        A["stellwerk-agent"] -- REST-API --> S["eigenes Syncthing"]
+    subgraph "Every device"
+        A["stellwerk-agent"] -- REST API --> S["own Syncthing"]
     end
-    A -- "WebSocket (HTTPS)<br/>Soll-Zustand, Status" --> Z
-    S -- "Syncthing-Protokoll (TLS)<br/>Dateien" --> H
+    A -- "WebSocket (HTTPS)<br/>desired state, status" --> Z
+    S -- "Syncthing protocol (TLS)<br/>files" --> H
 ```
 
-- Die **Zentrale** läuft auf deinem Server. Sie speichert, welcher Ordner auf welches Gerät geht,
-  und macht daraus für jedes Gerät einen *Soll-Zustand*.
-- Auf jedem Gerät (Linux, Windows, macOS) läuft ein kleiner **Agent**. Er bringt sein eigenes
-  Syncthing mit, bekommt seinen Soll-Zustand von der Zentrale und richtet sein Syncthing danach
-  ein.
-- Ein **Hub-Syncthing** auf dem Server ist Mitglied in jedem Ordner und hält eine vollständige
-  Kopie mit Versionen. Die Geräte gleichen mit dem Hub ab, so bekommen auch zwei PCs, die nie
-  gleichzeitig an sind, die Änderungen des anderen.
-- **Syncthing überträgt die Dateien**, verschlüsselt und direkt zwischen Gerät und Server.
-  Stellwerk steuert Syncthing nur; deine Dateien fasst es nie an, außer wenn du einen Konflikt
-  löst oder eine Version wiederherstellst.
+- The **Stellwerk server** runs on your server. It stores which folder goes to which device and
+  turns that into a *desired state* for each device.
+- A small **agent** runs on every device (Linux, Windows, macOS). It brings its own Syncthing, gets
+  its desired state from the server and sets up its Syncthing accordingly.
+- A **hub Syncthing** on the server is a member of every folder and keeps a full copy with
+  versions. The devices sync with the hub, so even two PCs that are never on at the same time get
+  each other's changes.
+- **Syncthing transfers the files**, encrypted and directly between device and server.
+  Stellwerk only controls Syncthing; it never touches your files, except when you resolve a
+  conflict or restore a version.
 
-## Wie geht es weiter? { #wie-geht-es-weiter }
+## Where to go next? { #wie-geht-es-weiter }
 
-| Wenn du … willst | Lies |
+| If you want to … | Read |
 |---|---|
-| es direkt im Browser ansehen, ohne Server | <a href="demo/">Demo ohne Server</a> |
-| es ausprobieren und einen ersten Ordner abgleichen | [Erste Schritte](getting-started.md) |
-| wissen, was jeder Teil der Oberfläche tut | [Bedienung](user-guide.md) |
-| den Server richtig betreiben: Container, Reverse Proxy, Backups, Updates | [Installation](installation.md) |
-| eine Option, einen Port oder eine Datei nachschlagen | [Referenz](reference.md) |
-| wissen, wer worauf zugreifen kann | [Sicherheit](security.md) |
-| etwas reparieren, das nicht funktioniert | [Fehlersuche](troubleshooting.md) |
-| den Aufbau verstehen: Protokoll, Reconciler, Datenmodell | [Architektur](architecture.md) |
-| Stellwerk bauen, testen oder ändern | [Entwicklung](development.md) |
+| see it right in your browser, without a server | <a href="demo/">Demo without a server</a> |
+| try it out and sync a first folder | [Getting started](getting-started.md) |
+| know what each part of the UI does | [User guide](user-guide.md) |
+| run the server properly: container, reverse proxy, backups, updates | [Installation](installation.md) |
+| look up an option, a port or a file | [Reference](reference.md) |
+| know who can access what | [Security](security.md) |
+| fix something that doesn't work | [Troubleshooting](troubleshooting.md) |
+| understand the design: protocol, reconciler, data model | [Architecture](architecture.md) |
+| build, test or change Stellwerk | [Development](development.md) |
 
-## Stand { #stand }
+## Status { #stand }
 
-Stellwerk ist vor v1.0. Die Zentrale, der Agent mit seinem Dienst und dem Windows-Installer, das
-Koppeln mit Code oder im LAN, die Matrix, der Live-Status, Konflikte, Versionen und
-Ignoriermuster funktionieren und sind gegen echte Syncthing-Instanzen unter Linux, Windows und
-macOS getestet. Jedes Release veröffentlicht das Image `tristanteu/stellwerk` und die Agenten auf
-[GitHub](https://github.com/Speicherstadt/stellwerk/releases). Offen vor v1.0: das Selbst-Update
-des Agenten unter Windows. Siehe die [Roadmap](architecture.md#roadmap).
+Stellwerk is before v1.0. The server, the agent with its service and the Windows installer,
+pairing with a code or on the LAN, the matrix, the live status, conflicts, versions and
+ignore patterns work and are tested against real Syncthing instances on Linux, Windows and
+macOS. Every release publishes the image `tristanteu/stellwerk` and the agents on
+[GitHub](https://github.com/Speicherstadt/stellwerk/releases). Still open before v1.0: the agent's
+self-update on Windows. See the [roadmap](architecture.md#roadmap).

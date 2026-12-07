@@ -1,188 +1,191 @@
 <div align="center">
 
-<h1>Stellwerk: Dateien auf allen Rechnern aktuell halten, gesteuert von einer Stelle</h1>
+<h1>Stellwerk: central web UI for Syncthing – keep files up to date on every computer, managed from one place</h1>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot.png" alt="Stellwerk-Übersicht: eine Matrix aus Ordnern und Geräten, die zeigt, welches Gerät jeden Syncthing-Ordner sendet, empfängt oder nicht hat, mit einem Entwurf aus zwei Änderungen, die noch angewendet werden" width="900">
+  <img src="docs/screenshot.png" alt="Stellwerk overview: a matrix of folders and devices showing which device sends, receives or doesn't have each Syncthing folder, with a draft of two changes still to be applied" width="900">
 </picture>
 
-**Zentrale Weboberfläche für Syncthing auf deinem Server: Open Source, ohne Cloud und ohne Fileserver.**
+**Central web UI for Syncthing on your server: open source, no cloud and no file server.**
 
-Projektordner, Vorlagen und Pläne im Büro wie auf dem Laptop an der Baustelle. Du legst einmal fest, wer welchen
-Ordner bekommt, ohne auf jedem Rechner „annehmen“ zu klicken.
+Project folders, templates and plans in the office and on the laptop at the construction site. You decide once who
+gets which folder, without clicking “accept” on every computer.
 
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
 [![CI](https://github.com/Speicherstadt/stellwerk/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/stellwerk/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speicherstadt/stellwerk?logo=github&label=release)](https://github.com/Speicherstadt/stellwerk/releases/latest)
-[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Doku](https://img.shields.io/badge/Doku-speicherstadt.org%2Fstellwerk-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/stellwerk/)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
+[![Docs](https://img.shields.io/badge/Docs-speicherstadt.org%2Fstellwerk-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/stellwerk/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/stellwerk?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/stellwerk)
 
-[Warum?](#warum-stellwerk) •
-[Funktionen](#funktionen) •
-[Schnellstart](#schnellstart) •
+[Why?](#why-stellwerk) •
+[Features](#features) •
+[Quick start](#quick-start) •
 [FAQ](#faq) •
-[Dokumentation](https://speicherstadt.org/stellwerk/) •
-[Entwicklung](#entwicklung)
+[Documentation](https://speicherstadt.org/stellwerk/) •
+[Development](#development)
 
-🖱️ **[Demo ausprobieren](https://speicherstadt.org/stellwerk/demo/)**: mit Beispieldaten, im Browser, ohne Installation •
-🖼️ **[Rundgang in Bildern](https://speicherstadt.org/stellwerk/)**
+🖱️ **[Try the demo](https://speicherstadt.org/stellwerk/demo/)**: with sample data, in your browser, no installation •
+🖼️ **[Tour in pictures](https://speicherstadt.org/stellwerk/)**
 
-<sub>English: keep files up to date on every computer in a small business, without a cloud or a file server. A central web UI for Syncthing on your own server decides which device gets which folder and sets up both sides automatically, so nobody has to click "accept" on each machine; the server keeps a full, versioned copy of every folder. The app is in German and English; the [documentation](https://speicherstadt.org/stellwerk/) is in German.</sub>
+<sub>Deutsch: Dateien auf allen Rechnern im Betrieb aktuell halten, ohne Cloud und ohne Fileserver. Eine zentrale Weboberfläche für Syncthing auf deinem eigenen Server legt fest, welches Gerät welchen Ordner bekommt, und richtet beide Seiten automatisch ein, ohne auf jedem Rechner „annehmen“ zu klicken; der Server hält eine vollständige Kopie jedes Ordners mit Versionen. Die App gibt es auf Deutsch und Englisch, die [Dokumentation](https://speicherstadt.org/stellwerk/) ist auf Englisch.</sub>
 
 </div>
 
 > [!WARNING]
-> **Beta:** Stellwerk wird noch stark weiterentwickelt. Vor jedem Update ein Backup machen
-> ([Sichern und wiederherstellen](https://speicherstadt.org/stellwerk/installation.html#sichern-und-wiederherstellen)).
+> **Beta:** Stellwerk is still under heavy development. Make a backup before every update
+> ([Backup and restore](https://speicherstadt.org/stellwerk/installation.html#sichern-und-wiederherstellen)).
 
-## Warum Stellwerk?
+## Why Stellwerk?
 
-**Alle Ordner. Alle Geräte. Eine Stelle.**
+*Stellwerk* is German for a railway signal box (interlocking): the one place from which all the points and
+signals of a station are set. Stellwerk does that for your Syncthing folders and devices.
 
-Der Büro-PC, der Laptop des Chefs und das Notebook auf der Baustelle brauchen dieselben Pläne,
-Vorlagen und Projektordner. [Syncthing](https://syncthing.net) gleicht Ordner direkt zwischen den
-Rechnern ab, hat aber keine zentrale Verwaltung: Jedes Gerät wird in seiner eigenen Weboberfläche
-eingerichtet, und jede neue Freigabe muss auf der Gegenseite angenommen werden.
+**All folders. All devices. One place.**
 
-**Für wen?** Kleine Betriebe und Teams, die dafür weder ein Cloud-Abo noch einen Fileserver mit VPN
-wollen, und alle, die mehrere Rechner verwalten, auch die eigenen.
+The office PC, the boss's laptop and the notebook at the construction site need the same plans,
+templates and project folders. [Syncthing](https://syncthing.net) syncs folders directly between
+computers, but has no central management: every device is set up in its own web UI, and every new
+share has to be accepted on the other side.
 
-- **Einmal einrichten, auf dem Server**: Gerät koppeln, Ordner, Modus und Pfad wählen; beide
-  Seiten werden automatisch eingerichtet.
-- **Kein Stillstand, wenn ein PC aus ist**: Der Server ist Mitglied in jedem Ordner und hält eine
-  vollständige Kopie, so erreichen Änderungen ein Gerät, sobald es wieder an ist.
-- **Klare Übersicht**: Ordner × Geräte als eine Matrix, der Sync-Status auf einen Blick.
-- **Syncthing überträgt**: bewährt und verschlüsselt; Stellwerk steuert es nur.
+**Who is it for?** Small businesses and teams who want neither a cloud subscription nor a file server
+with VPN for this, and anyone who manages several computers, including their own.
 
-## Funktionen
+- **Set up once, on the server**: pair a device, choose the folder, mode and path; both sides are
+  set up automatically.
+- **No standstill when a PC is off**: the server is a member of every folder and keeps a full copy,
+  so changes reach a device as soon as it's back on.
+- **Clear overview**: folders × devices as one matrix, the sync status at a glance.
+- **Syncthing does the transfer**: proven and encrypted; Stellwerk only controls it.
 
-Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation](https://speicherstadt.org/stellwerk/).
+## Features
 
-| Bereich | Was Stellwerk kann |
+Briefly by area; the details are on the linked page of the [documentation](https://speicherstadt.org/stellwerk/).
+
+| Area | What Stellwerk does |
 |---|---|
-| 🗺️ [Eine Matrix für alles](https://speicherstadt.org/stellwerk/user-guide.html#the-matrix) | Ordner × Geräte, ein Klick pro Zelle für beide Richtungen, nur senden, nur empfangen oder aus; den Ordner auf einem PC wählst du per Klick durch seine Verzeichnisse; Änderungen sammeln sich als Entwurf und gehen als eine nummerierte Revision hinaus; ein ausgeschaltetes Gerät holt auf, sobald es wieder an ist |
-| 🔗 [Koppeln, ohne auf jedem PC zu klicken](https://speicherstadt.org/stellwerk/user-guide.html#pair-device) | Ein Befehl pro Gerät mit einem Code, der 15 Minuten gilt, auch hinter eigener CA; im LAN ohne Code über mDNS; der Agent startet bei der Anmeldung ohne Administratorrechte unter Linux, macOS und Windows und meldet sich mit seinem eigenen Ed25519-Schlüssel an; API-Tokens für Skripte, nur lesend oder mit dem Recht, Ordner und Freigaben zu verwalten |
-| 🤖 [Claude und andere Assistenten (MCP)](https://speicherstadt.org/stellwerk/user-guide.html#claude-code-and-other-assistants-mcp) | MCP-Server unter `/mcp` eingebaut: Der Assistent sucht auf dem Gerät nach dem Namen, legt den Ordner an und zeigt eine Vorschau mit der Größe; nur ein Token mit Verwaltungsrecht wendet an, Geräte, Koppeln und Löschen bleiben der Anmeldung im Browser vorbehalten |
-| 🗄️ [Der Server hat alles](https://speicherstadt.org/stellwerk/user-guide.html#overview) | Vollständige Kopie jedes Ordners mit Versionen für ein Jahr; Live-Status je Ordner und Gerät und ein Aktivitätsverlauf; [Konflikte](https://speicherstadt.org/stellwerk/user-guide.html#conflicts) nebeneinander mit Diff, jede ältere Version wiederherstellbar; Deutsch und Englisch, hell und dunkel; das eigene Syncthing des Agenten fasst eines, das du schon betreibst, nie an |
+| 🗺️ [One matrix for everything](https://speicherstadt.org/stellwerk/user-guide.html#the-matrix) | Folders × devices, one click per cell for both directions, send only, receive only or off; you pick the folder on a PC by clicking through its directories; changes collect in a draft and go out as one numbered revision; a device that was off catches up as soon as it's back on |
+| 🔗 [Pair without clicking on every PC](https://speicherstadt.org/stellwerk/user-guide.html#pair-device) | One command per device with a code that's valid for 15 minutes, also behind your own CA; on the LAN without a code via mDNS; the agent starts at login without admin rights on Linux, macOS and Windows and signs in with its own Ed25519 key; API tokens for scripts, read-only or with the permission to manage folders and shares |
+| 🤖 [Claude and other assistants (MCP)](https://speicherstadt.org/stellwerk/user-guide.html#claude-code-and-other-assistants-mcp) | Built-in MCP server at `/mcp`: the assistant searches the device by name, creates the folder and shows a preview with its size; only a token with manage permission can apply, devices, pairing and deleting stay reserved for login in the browser |
+| 🗄️ [The server has everything](https://speicherstadt.org/stellwerk/user-guide.html#overview) | Full copy of every folder with versions for one year; live status per folder and device and an activity log; [conflicts](https://speicherstadt.org/stellwerk/user-guide.html#conflicts) side by side with a diff, every older version can be restored; German and English, light and dark; the agent's own Syncthing never touches one you already run |
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/screenshot-devices.png?raw=true"><img src="docs/screenshot-devices.png" alt="Geräteliste mit Geräten online und offline, den Ordnern auf jedem Gerät und der Version des Agenten"></a><br><sub><b>Geräte</b>: online oder offline, ihre Ordner und die Version des Agenten</sub></td>
-    <td width="50%"><a href="docs/screenshot-pairing.png?raw=true"><img src="docs/screenshot-pairing.png" alt="Dialog zum Koppeln mit dem Befehl für den Agenten und einem Einmal-Code, wartend auf das neue Gerät"></a><br><sub><b>Gerät koppeln</b>: ein Befehl mit einem Einmal-Code</sub></td>
+    <td width="50%"><a href="docs/screenshot-devices.png?raw=true"><img src="docs/screenshot-devices.png" alt="Device list with devices online and offline, the folders on each device and the agent version"></a><br><sub><b>Devices</b>: online or offline, their folders and the agent version</sub></td>
+    <td width="50%"><a href="docs/screenshot-pairing.png?raw=true"><img src="docs/screenshot-pairing.png" alt="Pairing dialog with the command for the agent and a one-time code, waiting for the new device"></a><br><sub><b>Pair device</b>: one command with a one-time code</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/screenshot-folder.png?raw=true"><img src="docs/screenshot-folder.png" alt="Ordnerseite mit dem Modus und dem lokalen Pfad des Ordners auf jedem Gerät"></a><br><sub><b>Ordner</b>: Modus und lokaler Pfad auf jedem Gerät</sub></td>
-    <td width="50%"><a href="docs/screenshot-conflict.png?raw=true"><img src="docs/screenshot-conflict.png" alt="Ein Syncthing-Konflikt nebeneinander mit einem zeilenweisen Diff und der Wahl, eine oder beide Fassungen zu behalten"></a><br><sub><b>Konflikt</b>: beide Fassungen nebeneinander, eine oder beide behalten</sub></td>
+    <td width="50%"><a href="docs/screenshot-folder.png?raw=true"><img src="docs/screenshot-folder.png" alt="Folder page with the mode and the local path of the folder on each device"></a><br><sub><b>Folder</b>: mode and local path on each device</sub></td>
+    <td width="50%"><a href="docs/screenshot-conflict.png?raw=true"><img src="docs/screenshot-conflict.png" alt="A Syncthing conflict side by side with a line-by-line diff and the choice to keep one or both versions"></a><br><sub><b>Conflict</b>: both versions side by side, keep one or both</sub></td>
   </tr>
 </table>
 
-## Stellwerk und die Alternativen
+## Stellwerk and the alternatives
 
-Stellwerk ist für einen Admin gemacht, der alle Geräte, ob im Betrieb oder die eigenen, über den
-eigenen Server abgleichen will.
+Stellwerk is made for an admin who wants to sync all devices, whether at work or their own, through
+their own server.
 
-| | Was es ist | Worin Stellwerk sich unterscheidet |
+| | What it is | How Stellwerk differs |
 |---|---|---|
-| [Syncthing](https://syncthing.net) allein | Peer-to-Peer-Sync, auf jedem Gerät eingerichtet | eine Stelle, um alle Geräte einzurichten, ein Server, der immer in jedem Ordner ist |
-| [Resilio Sync](https://www.resilio.com) mit Management Console | Sync mit zentraler Verwaltung | Open Source und kostenlos; keine kommerzielle Lizenz nötig |
-| [Seafile](https://www.seafile.com) | selbst gehosteter Server für Sync und Freigaben mit eigenen Clients | nutzt Syncthing; normale Ordner auf jedem Gerät, kein eigenes Speicherformat |
-| [Nextcloud](https://nextcloud.com) | selbst gehostete Cloud-Suite mit Datei-Sync | macht nur Sync; direkte Übertragung im LAN über Syncthing |
-| [SyncWings](https://forum.syncthing.net/t/syncwings-web-ui-for-syncthing-filestash-single-or-multi-user-easy-file-management-looking-for-testers/25202) | Web-Dateimanager auf Syncthing-Instanzen | verwaltet das Syncthing auf jedem Gerät, nicht nur auf dem Server |
+| [Syncthing](https://syncthing.net) alone | Peer-to-peer sync, set up on every device | one place to set up all devices, a server that is always in every folder |
+| [Resilio Sync](https://www.resilio.com) with Management Console | Sync with central management | open source and free; no commercial license needed |
+| [Seafile](https://www.seafile.com) | self-hosted server for sync and sharing with its own clients | uses Syncthing; normal folders on every device, no storage format of its own |
+| [Nextcloud](https://nextcloud.com) | self-hosted cloud suite with file sync | only does sync; direct transfer on the LAN via Syncthing |
+| [SyncWings](https://forum.syncthing.net/t/syncwings-web-ui-for-syncthing-filestash-single-or-multi-user-easy-file-management-looking-for-testers/25202) | web file manager on Syncthing instances | manages the Syncthing on every device, not just on the server |
 
-## Schnellstart
+## Quick start
 
-Stellwerk läuft als ein Container (`tristanteu/stellwerk`, amd64 und arm64) auf einem Linux-Server mit Docker oder Podman:
-ein NAS, ein Mini-PC, ein Raspberry Pi 4/5, ein VPS. Geräte: Linux, Windows und macOS.
+Stellwerk runs as one container (`tristanteu/stellwerk`, amd64 and arm64) on a Linux server with Docker or Podman:
+a NAS, a mini PC, a Raspberry Pi 4/5, a VPS. Devices: Linux, Windows and macOS.
 
-Keinen eigenen Server oder keine eigene IT? Stellwerk gibt es auf Anfrage [gehostet](https://speicherstadt.org/stellwerk/hosted.html) oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
+No server or IT of your own? Stellwerk is available [hosted](https://speicherstadt.org/stellwerk/hosted.html) on request or through an IT service provider from the [partner program](https://speicherstadt.org/partner/).
 
-Such dir den Weg aus, der zu deinem Server passt:
+Pick the way that suits your server:
 
-- **Docker Compose:** eine `compose.yaml` mit dem Image, den Ports 8080 (Weboberfläche und Agenten) und 22001
-  (Sync-Port des Hubs) und `STELLWERK_HUB_ADDRESS`, der Adresse, unter der deine Geräte den Server erreichen; dann
-  `docker compose up -d` und das Passwort mit `stellwerk set-password` setzen. Datei und Befehle stehen unter
-  [Erste Schritte](https://speicherstadt.org/stellwerk/getting-started.html), für den Betrieb hinter HTTPS unter
+- **Docker Compose:** a `compose.yaml` with the image, ports 8080 (web UI and agents) and 22001
+  (the hub's sync port) and `STELLWERK_HUB_ADDRESS`, the address at which your devices reach the server; then
+  `docker compose up -d` and set the password with `stellwerk set-password`. The file and commands are in
+  [Getting started](https://speicherstadt.org/stellwerk/getting-started.html), running behind HTTPS in
   [Docker Compose](https://speicherstadt.org/stellwerk/installation.html#docker-compose).
-- **Podman Quadlet oder Programmdatei:** [Podman Quadlet](https://speicherstadt.org/stellwerk/installation.html#podman-quadlet)
-  und [Zentrale als Programmdatei](https://speicherstadt.org/stellwerk/installation.html#zentrale-als-programmdatei).
-- **Von einem Agenten:** Gib Claude Code oder einem anderen Coding-Agenten dieses Repository und SSH-Zugang zu deinem
-  Server und sag: „Setz Stellwerk auf meinem Server auf, nach der [Installationsanleitung](https://speicherstadt.org/stellwerk/installation.html).“
-  Läuft es, füge den MCP-Server der Zentrale mit dem Befehl, der beim Anlegen eines Tokens erscheint,
-  zu Claude Code hinzu und sag dann „Synchronisiere Game of Thrones vom NAS auf meinen Laptop“.
+- **Podman Quadlet or binary:** [Podman Quadlet](https://speicherstadt.org/stellwerk/installation.html#podman-quadlet)
+  and [Server as a binary](https://speicherstadt.org/stellwerk/installation.html#zentrale-als-programmdatei).
+- **From an agent:** give Claude Code or another coding agent this repository and SSH access to your
+  server and say: “Set up Stellwerk on my server, following the [installation guide](https://speicherstadt.org/stellwerk/installation.html).”
+  Once it's running, add the server's MCP server to Claude Code with the command shown when you create a token,
+  and then say “Sync Game of Thrones from the NAS to my laptop”.
 
-Danach öffnest du die Weboberfläche (etwa `http://nas.local:8080`), klickst auf **Gerät koppeln** und führst den
-einen angezeigten Befehl auf jedem Gerät in einem Terminal aus, als normaler Benutzer. Er lädt den Agenten
-herunter, koppelt ihn und startet ihn. Unter Windows zeigt der Dialog dasselbe als PowerShell-Befehl; außerdem gibt
-es einen Installer, der nach Adresse und Code fragt. Reverse Proxy mit HTTPS, Backups und Updates stehen in der
-[Installationsanleitung](https://speicherstadt.org/stellwerk/installation.html).
+Then open the web UI (e.g. `http://nas.local:8080`), click **Pair device** and run the one command shown
+on each device in a terminal, as a normal user. It downloads the agent, pairs it and starts it. On Windows
+the dialog shows the same as a PowerShell command; there is also an installer that asks for the address and
+code. Reverse proxy with HTTPS, backups and updates are in the
+[installation guide](https://speicherstadt.org/stellwerk/installation.html).
 
-> **Vor v1.0**: Jedes [Release](https://github.com/Speicherstadt/stellwerk/releases) veröffentlicht
-> das Image `tristanteu/stellwerk` und enthält die Agenten. Alles funktioniert und ist unter Linux,
-> Windows und macOS getestet; das Selbst-Update des Agenten unter Windows ist das letzte Stück vor v1.0
+> **Before v1.0**: every [release](https://github.com/Speicherstadt/stellwerk/releases) publishes
+> the image `tristanteu/stellwerk` and includes the agents. Everything works and is tested on Linux,
+> Windows and macOS; the agent's self-update on Windows is the last piece before v1.0
 > ([Roadmap](https://speicherstadt.org/stellwerk/architecture.html#roadmap)).
 
 ## FAQ
 
 <details>
-<summary><b>Ändert es mein bestehendes Syncthing?</b></summary>
+<summary><b>Does it change my existing Syncthing?</b></summary>
 
-Nein. Der Agent bringt sein eigenes Syncthing mit eigener Konfiguration und eigenen Ports mit und
-lässt ein Syncthing, das du schon betreibst, in Ruhe.
+No. The agent brings its own Syncthing with its own configuration and its own ports and
+leaves a Syncthing you already run alone.
 </details>
 
 <details>
-<summary><b>Kann ich Geräte mit normalem Syncthing einbinden, etwa ein Handy?</b></summary>
+<summary><b>Can I include devices with plain Syncthing, such as a phone?</b></summary>
 
-Noch nicht. Jedes Gerät braucht den Agenten, und der läuft unter Linux, Windows und macOS. Android
-und iOS werden nicht unterstützt.
+Not yet. Every device needs the agent, and it runs on Linux, Windows and macOS. Android
+and iOS are not supported.
 </details>
 
 <details>
-<summary><b>Läuft es auf einer Synology, unter Unraid oder auf einem Raspberry Pi?</b></summary>
+<summary><b>Does it run on a Synology, on Unraid or on a Raspberry Pi?</b></summary>
 
-Überall, wo Docker oder Podman unter Linux mit amd64 oder arm64 läuft: ein Raspberry Pi 4 oder 5 mit
-64-Bit-System, Unraid, eine Synology mit Container Manager. Der Server braucht Platz für eine
-vollständige Kopie jedes Ordners.
+Anywhere Docker or Podman runs on Linux with amd64 or arm64: a Raspberry Pi 4 or 5 with a
+64-bit system, Unraid, a Synology with Container Manager. The server needs space for a
+full copy of every folder.
 </details>
 
 <details>
-<summary><b>Brauchen die Geräte Administratorrechte oder offene Ports?</b></summary>
+<summary><b>Do the devices need admin rights or open ports?</b></summary>
 
-Nein. Der Agent läuft als normaler Benutzer und startet bei der Anmeldung; die Geräte verbinden sich
-nur nach außen zum Server. Nur der Server braucht zwei offene Ports: den Webport (hinter HTTPS) und
-den Sync-Port des Hubs.
+No. The agent runs as a normal user and starts at login; the devices only connect
+outward to the server. Only the server needs two open ports: the web port (behind HTTPS) and
+the hub's sync port.
 </details>
 
 <details>
-<summary><b>Sind meine Daten verschlüsselt?</b></summary>
+<summary><b>Is my data encrypted?</b></summary>
 
-Bei der Übertragung ja: Syncthing verschlüsselt jede Übertragung mit TLS und nimmt nur bekannte
-Geräte an; die Weboberfläche und die Verbindung der Agenten laufen über deinen HTTPS-Proxy. Auf dem
-Server hält der Hub eine normale Kopie jedes Ordners, schütze den Server also wie die Geräte.
-Details unter [Sicherheit](https://speicherstadt.org/stellwerk/security.html).
+In transit, yes: Syncthing encrypts every transfer with TLS and only accepts known
+devices; the web UI and the agents' connection go through your HTTPS proxy. On the
+server, the hub keeps a normal copy of every folder, so protect the server like the devices.
+Details in [Security](https://speicherstadt.org/stellwerk/security.html).
 </details>
 
 <details>
-<summary><b>Was passiert, wenn der Server ausfällt?</b></summary>
+<summary><b>What happens if the server goes down?</b></summary>
 
-Die Geräte behalten ihre Dateien und ihre letzte Konfiguration. Änderungen warten auf jedem Gerät
-und werden abgeglichen, sobald der Server wieder da ist.
+The devices keep their files and their last configuration. Changes wait on each device
+and are synced as soon as the server is back.
 </details>
 
-## Dokumentation
+## Documentation
 
-Alles im Detail, mit Suche: **[speicherstadt.org/stellwerk](https://speicherstadt.org/stellwerk/)**. Zum Einstieg
-[Erste Schritte](https://speicherstadt.org/stellwerk/getting-started.html), zum Nachschlagen die
-[Referenz](https://speicherstadt.org/stellwerk/reference.html) (jede Option, jeder Port, jede Datei und jede Grenze)
-und die [Fehlersuche](https://speicherstadt.org/stellwerk/troubleshooting.html), zum Hintergrund
-[Sicherheit](https://speicherstadt.org/stellwerk/security.html) und
-[Architektur](https://speicherstadt.org/stellwerk/architecture.html).
+Everything in detail, with search: **[speicherstadt.org/stellwerk](https://speicherstadt.org/stellwerk/)**. To start,
+[Getting started](https://speicherstadt.org/stellwerk/getting-started.html); to look things up, the
+[Reference](https://speicherstadt.org/stellwerk/reference.html) (every option, every port, every file and every limit)
+and [Troubleshooting](https://speicherstadt.org/stellwerk/troubleshooting.html); for background,
+[Security](https://speicherstadt.org/stellwerk/security.html) and
+[Architecture](https://speicherstadt.org/stellwerk/architecture.html).
 
-## Entwicklung
+## Development
 
 [![Rust](https://img.shields.io/badge/Rust-axum-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -192,46 +195,46 @@ und die [Fehlersuche](https://speicherstadt.org/stellwerk/troubleshooting.html),
 [![Vite](https://img.shields.io/badge/Vite-646cff?logo=vite&logoColor=white)](https://vite.dev)
 [![SQLite](https://img.shields.io/badge/SQLite-sqlx-003b57?logo=sqlite&logoColor=white)](https://github.com/launchbadge/sqlx)
 
-Braucht Rust (stable) und Bun.
+Requires Rust (stable) and Bun.
 
 ```bash
 git clone https://github.com/Speicherstadt/stellwerk && cd stellwerk
-bun install && bun run dev:demo   # die Oberfläche mit Demodaten, ohne Server
-cargo test                        # lädt einmal das festgelegte Syncthing und startet echte Instanzen
-bun run e2e                       # Playwright gegen die Oberfläche im Demomodus
+bun install && bun run dev:demo   # the UI with demo data, no server
+cargo test                        # downloads the pinned Syncthing once and starts real instances
+bun run e2e                       # Playwright against the UI in demo mode
 ```
 
-Eine echte Zentrale und einen Agenten lokal betreiben, die Tests und Releases:
-[Entwicklung](https://speicherstadt.org/stellwerk/development.html).
+Running a real server and an agent locally, the tests and releases:
+[Development](https://speicherstadt.org/stellwerk/development.html).
 
-| Paket | Inhalt |
+| Package | Contents |
 |---|---|
-| `crates/protocol` | Nachrichten zwischen Agent und Zentrale, Soll-Zustand |
-| `crates/engine` | Steuerung von Syncthing und Reconciler |
-| `crates/agent` | `stellwerk-agent` auf jedem Gerät |
-| `crates/zentrale` | `stellwerk`: axum-Server, SQLite, die eingebettete Oberfläche |
-| `web` | React-Oberfläche, eingebettet in die Zentrale; `src/demo/` enthält die Demodaten |
-| `e2e` | Playwright-Tests gegen die Oberfläche im Demomodus |
+| `crates/protocol` | Messages between agent and server, desired state |
+| `crates/engine` | Syncthing control and reconciler |
+| `crates/agent` | `stellwerk-agent` on every device |
+| `crates/zentrale` | `stellwerk`: axum server, SQLite, the embedded UI |
+| `web` | React UI, embedded in the server; `src/demo/` contains the demo data |
+| `e2e` | Playwright tests against the UI in demo mode |
 
-## Mitwirken
+## Contributing
 
-Issues und Pull Requests sind willkommen. Ein guter Fehlerbericht nennt das Betriebssystem, die
-Versionen von Stellwerk und Syncthing und was die Zentrale angezeigt hat. Wie ein Beitrag entsteht
-und welche Prüfungen vorher laufen: [Mitwirken](https://speicherstadt.org/stellwerk/mitwirken.html).
+Issues and pull requests are welcome. A good bug report names the operating system, the
+versions of Stellwerk and Syncthing and what the server showed. How a contribution comes about
+and which checks run first: [Contributing](https://speicherstadt.org/stellwerk/mitwirken.html).
 
 ---
 
 <div align="center">
 
-⭐ **Gefällt dir Stellwerk?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/stellwerk) hilft anderen, es zu finden.
+⭐ **Like Stellwerk?** A [star on GitHub](https://github.com/Speicherstadt/stellwerk) helps others find it.
 
-[Fehler melden oder Funktion vorschlagen](https://github.com/Speicherstadt/stellwerk/issues/new)
+[Report a bug or suggest a feature](https://github.com/Speicherstadt/stellwerk/issues/new)
 
-Weitere Open-Source-Apps für deinen eigenen Server, etwa für Buchhaltung, Mail, Office-Dokumente und mehr: **[speicherstadt.org](https://speicherstadt.org)**
+More open source apps for your own server, e.g. for accounting, mail, office documents and more: **[speicherstadt.org](https://speicherstadt.org)**
 
-<sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende · Spiegel: <a href="https://git.speicherstadt.org/speicherstadt/stellwerk">git.speicherstadt.org</a><br>
-Geänderte Fassungen, die du weitergibst oder für andere betreibst, müssen ihren Quellcode unter der AGPL anbieten.<br>
-Für IT-Dienstleister und Hoster: <a href="https://speicherstadt.org/partner/">Partnerprogramm</a>.<br>
-Stellwerk steht in keiner Verbindung zur Syncthing Foundation, zu Resilio, Seafile, Nextcloud oder SyncWings; die Namen sind Marken ihrer Inhaber.</sub>
+<sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/stellwerk">git.speicherstadt.org</a><br>
+Modified versions that you distribute or run for others must offer their source code under the AGPL.<br>
+For IT service providers and hosting companies: <a href="https://speicherstadt.org/partner/">Partner program</a>.<br>
+Stellwerk is not affiliated with the Syncthing Foundation, Resilio, Seafile, Nextcloud or SyncWings; the names are trademarks of their owners.</sub>
 
 </div>
