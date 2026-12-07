@@ -17,7 +17,8 @@ More detail: set `RUST_LOG=debug` for the server (an entry under `environment:`)
 ## Pairing { #koppeln }
 
 **The pairing dialog keeps waiting.**
-The agent has not reached the server. Look at its log on the device:
+The agent has not reached the server. Look at its log on the device (“Zentrale” is the server's
+internal name):
 
 - `connection to the Zentrale failed`: the address in the command cannot be reached from the
   device. The dialog takes the address from the browser's address bar; if you opened the UI as

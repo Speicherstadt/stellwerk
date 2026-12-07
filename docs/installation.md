@@ -79,7 +79,7 @@ outside, that port goes in the address.
 
 ```ini
 [Unit]
-Description=Stellwerk Zentrale
+Description=Stellwerk server
 
 [Container]
 Image=docker.io/tristanteu/stellwerk:latest
@@ -131,7 +131,7 @@ As a systemd service, `/etc/systemd/system/stellwerk.service`:
 
 ```ini
 [Unit]
-Description=Stellwerk Zentrale
+Description=Stellwerk server
 After=network-online.target
 Wants=network-online.target
 

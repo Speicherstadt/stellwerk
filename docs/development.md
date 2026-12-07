@@ -82,7 +82,7 @@ Two agents on one machine need two data directories. Never start a test Syncthin
 | `cargo test` | each crate's unit tests and the integration tests in `crates/*/tests` against real Syncthing instances (the pinned version is downloaded once to `.syncthing-cache/`) |
 | `bun run --filter web check` | Biome, `tsc --noEmit`, Vitest, `vite build` |
 | `bun checks` | files over 400 lines, the UI texts and import cycles between modules (the folders of `web/src`), with the [checks from firsttris/workflows](https://github.com/firsttris/workflows#checks) and `checks.json`; older large files and texts are listed in `.checks/` and may only shrink. `bun checks pr` gives hints on the branch, such as a function that is new or has grown past 80 lines |
-| `bun run e2e` | Playwright against the demo build, runner and Vite on Bun (`bun --bun playwright test`); `PW_CHROMIUM=/pfad/zu/chrome` outside the Playwright image, `PW_PORT` if 4173 is taken |
+| `bun run e2e` | Playwright against the demo build, runner and Vite on Bun (`bun --bun playwright test`); `PW_CHROMIUM=/path/to/chrome` outside the Playwright image, `PW_PORT` if 4173 is taken |
 | `zensical build --strict` | the docs, with broken links as errors |
 
 The integration tests are the roadmap's milestones:
@@ -152,9 +152,9 @@ zensical serve                   # http://127.0.0.1:8000, reloads on changes
 ```
 
 The README and this documentation are in plain English that addresses the reader as “you”; which
-language goes where is in [Contributing](mitwirken.md#language). Every heading carries a fixed anchor
-`{ #id }` that stays when the heading is reworded, so links from other pages, the README, the code and
-outside keep working.
+language goes where is in [Contributing](mitwirken.md#language). Every section heading (`##` and
+below) carries a fixed anchor `{ #id }` that stays when the heading is reworded, so links from other
+pages, the README, the code and outside keep working.
 
 The images come from `bun run screenshots` or **Actions → Update screenshots**; never edit them by
 hand. The same command generates `docs/social-preview.png` (1280 × 640) from
