@@ -5,7 +5,7 @@ Stellwerk: eine zentrale Weboberfläche, die Syncthing auf allen Geräten verwal
 in die Zentrale, Playwright in `e2e/`.
 
 Die Regeln stehen einmal: Beitragen in [`docs/mitwirken.md`](docs/mitwirken.md), Bauen in
-[`docs/development.md`](docs/development.md), beides auf Deutsch, für Menschen und Agenten. Diese Datei sagt, wo was
+[`docs/development.md`](docs/development.md), beides auf Englisch, für Menschen und Agenten. Diese Datei sagt, wo was
 steht und was nie passieren darf. Sie gilt für jeden Agenten; `CLAUDE.md` verweist nur hierher. Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
@@ -67,9 +67,9 @@ auschecken und die Quelldatei in Kommentaren und Commit-Nachrichten nennen, wo s
 
 ## Arbeitsweise
 
-- Deutsch für Kommentare, Doku, Commits, Pull Requests und alles, was Nutzer lesen; Bezeichner englisch. Ältere
-  Kommentare und Commits sind englisch; was man anfasst, darf deutsch werden. Die Oberfläche auf Deutsch und
-  Englisch (`docs/mitwirken.md`, Texte der Oberfläche).
+- Englisch für die Doku (`docs/`, README); Deutsch für Kommentare, Commits, Issues, Pull Requests und Skills;
+  Bezeichner englisch. Ältere Kommentare und Commits sind englisch; was man anfasst, darf deutsch werden. Die
+  Oberfläche auf Deutsch und Englisch (`docs/mitwirken.md`, UI texts).
 - Technik nach `tech-stack.md` in firsttris/workflows, mit einer Abweichung: Die Zentrale ist in **Rust (axum)**
   geschrieben, nicht in TanStack Start, weil Agent und Zentrale die Crates `protocol` (Nachrichten, Soll-Zustand) und
   `engine` (Steuerung von Syncthing; die Zentrale steuert ihr Hub-Syncthing mit demselben Code wie die Agenten)
