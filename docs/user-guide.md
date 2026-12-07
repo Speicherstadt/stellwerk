@@ -6,7 +6,7 @@ unten in der Seitenleiste wechselt sie (die Wahl merkt sich der Browser). Darunt
 **System**, **Hell** und **Dunkel** die Darstellung auf dieselbe Weise: **System** folgt dem
 Betriebssystem. Die unterste Zeile der Seitenleiste zeigt die Version der installierten Zentrale.
 
-## Begriffe
+## Begriffe { #begriffe }
 
 **Ordner.** Eine Menge von Dateien, die Stellwerk abgleicht, etwa `Dokumente` oder `Fotos`. Jeder
 Ordner ist ein Syncthing-Ordner mit einer festen ID. Auf jedem Gerät kann er unter einem anderen
@@ -41,7 +41,7 @@ Konfiguration, die es haben soll: seine Ordner, deren Modi und Pfade, den Hub al
 Agent bringt sein Syncthing auf diesen Stand. Ein Gerät, das offline war, bekommt einfach den
 neuesten Soll-Zustand; nichts wird Schritt für Schritt nachgespielt.
 
-## Anmelden
+## Anmelden { #anmelden }
 
 Es gibt ein Admin-Konto. Sein Passwort wird auf dem Server mit `stellwerk set-password` gesetzt
 (siehe [Installation](installation.md)); die Anmeldeseite erinnert dich daran, wenn noch keins
@@ -54,7 +54,7 @@ Anmeldung. Der Kasten über der Sprachauswahl zeigt, ob die Live-Verbindung zum 
 
 ![Die Übersicht](screenshot.png)
 
-### Die Karten oben
+### Die Karten oben { #die-karten-oben }
 
 | Karte | Zeigt |
 |---|---|
@@ -88,7 +88,7 @@ soll es auf dem Gerät liegen?**: Wähle den Ordner dort mit dem Ordner-Knopf od
 ein. Bleibt das Feld leer, ist der Pfad `~/Stellwerk/<Ordnername>`. Ändern kannst du ihn später
 auf der Ordnerseite.
 
-### Braucht Aufmerksamkeit
+### Braucht Aufmerksamkeit { #braucht-aufmerksamkeit }
 
 Dinge, die dich brauchen könnten, das Wichtigste zuerst, jeweils mit einem Knopf zu der Stelle, an
 der du es erledigst:
@@ -103,19 +103,19 @@ der du es erledigst:
   ist nur eine Information; sie werden gesendet, sobald es wieder da ist.
 - **… noch nie verbunden**: Ein Gerät wurde angelegt, aber sein Agent hat sich nie angemeldet.
 
-### Aktivität
+### Aktivität { #aktivitat }
 
 Was zuletzt passiert ist: Geräte gekoppelt, online und offline gegangen, Dateien geändert
 („Laptop hat 18 Dateien in Projekte geändert“, gezählt über 30 Sekunden), Konflikte gefunden und
 gelöst, Versionen wiederhergestellt, und Fehler.
 
-### Live-Aktualisierung
+### Live-Aktualisierung { #live-aktualisierung }
 
 Die Oberfläche hält eine Verbindung zur Zentrale und aktualisiert sich innerhalb einer Sekunde,
 wenn sich etwas ändert; neu laden ist nicht nötig. Der Kasten unten in der Seitenleiste zeigt, ob
 der Server online ist und welche Revision er hat.
 
-## Geräte
+## Geräte { #gerate }
 
 ![Die Geräteliste](screenshot-devices.png)
 
@@ -165,7 +165,7 @@ Jeder in deinem Netz kann darum bitten, gekoppelt zu werden. **Ablehnen** weist 
 Zentrale neu startet. Wartende Geräte werden nur im Speicher gehalten, höchstens 20, und fallen
 aus der Liste, wenn ihr Agent stoppt.
 
-## Ordner
+## Ordner { #ordner }
 
 Die Liste aller Ordner mit ihrer Größe, ihrem Zustand und wie viele Geräte sie halten. **Neuer
 Ordner** legt einen an: Er ist sofort auf dem Server. Wähle ein **Gerät** und seinen Ordner mit
@@ -310,7 +310,7 @@ man einen Ordner auf einem Gerät auf **Aus**, bleiben seine Dateien, wo sie sin
 online sein, damit es durchsucht oder durchblättert werden kann; ein Agent älter als v0.1.10
 antwortet nicht auf eine Suche.
 
-## Was auf einem Gerät passiert
+## Was auf einem Gerät passiert { #was-auf-einem-gerat-passiert }
 
 - Der Agent läuft im Hintergrund als der Benutzer, der ihn installiert hat, ohne
   Administratorrechte ([Installation](installation.md#running-in-the-background)).

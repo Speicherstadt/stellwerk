@@ -14,7 +14,7 @@ Agenten. Releases von vor dem Umzug in die Organisation Speicherstadt bleiben un
 `ghcr.io/firsttris/stellwerk`, das keine neuen Versionen mehr bekommt; wechsle zu Docker Hub oder
 zum neuen Namen. Wie du sie selbst baust, steht unter [Entwicklung](development.md#building).
 
-## Voraussetzungen
+## Voraussetzungen { #voraussetzungen }
 
 **Server**
 
@@ -40,13 +40,13 @@ schon auf dem Server läuft, seinen Port.
   offenen Port; der Hub wählt sie nie an.
 - Keine Administratorrechte: Der Agent läuft als normaler Benutzer.
 
-## Zentrale als Container
+## Zentrale als Container { #zentrale-als-container }
 
 Das Image enthält die Zentrale mit der Weboberfläche und das festgelegte Syncthing. Es läuft als
 Benutzer ohne Rechte (UID 65532), legt alles unter `/data` ab und fährt bei `SIGTERM` sauber
 herunter, das Hub-Syncthing mit.
 
-### Docker Compose
+### Docker Compose { #docker-compose }
 
 ```yaml
 services:
@@ -74,7 +74,7 @@ docker compose exec -T stellwerk stellwerk set-password <<< 'ein langes Passwort
 Hostname der des Containers, setz die Adresse also immer. Bildest du den Hub auf einen anderen
 Port nach außen ab, gehört dieser Port in die Adresse.
 
-### Podman Quadlet
+### Podman Quadlet { #podman-quadlet }
 
 `/etc/containers/systemd/stellwerk.container`:
 
@@ -114,7 +114,7 @@ Ankündigung den Container nicht; nimm dafür das Host-Netzwerk (`network_mode: 
 `Network=host` in Quadlet, und lass die Port-Mappings weg). Ohne das gib `--server` an
 `stellwerk-agent join` mit; ein Gerät ohne Code freigeben funktioniert genauso.
 
-## Zentrale als Programmdatei
+## Zentrale als Programmdatei { #zentrale-als-programmdatei }
 
 Die Zentrale ist eine Datei, `stellwerk`, mit eingebauter Oberfläche. Sie lädt das festgelegte
 Syncthing beim ersten Start in ihr Datenverzeichnis herunter oder nimmt eines, das du ihr mit
@@ -220,7 +220,7 @@ Koppeln nimmt die Adresse aus dem Browser, öffne die Oberfläche also über den
 Zertifikat von einer eigenen CA braucht `--ca-cert`, siehe
 [Hinter einer eigenen CA](#behind-a-private-ca).
 
-## Firewall
+## Firewall { #firewall }
 
 Öffne auf dem Server:
 
@@ -363,7 +363,7 @@ Der Dienst merkt sich den Pfad der Programmdatei und das Datenverzeichnis, mit d
 installiert wurde. Hast du die Programmdatei verschoben, führe `service install` vom neuen Ort aus
 noch einmal aus.
 
-### Den Agenten von einem Gerät entfernen
+### Den Agenten von einem Gerät entfernen { #den-agenten-von-einem-gerat-entfernen }
 
 1. `stellwerk-agent service uninstall` (oder die Windows-App deinstallieren).
 2. Lösch die Programmdatei und, um die Kopplung zu vergessen, das Datenverzeichnis
@@ -393,7 +393,7 @@ Geräteliste zeigt die Version jedes Agenten.
 wird zusammen mit Stellwerk aktualisiert, nie für sich allein; das eigene Auto-Upgrade von
 Syncthing ist aus.
 
-## Sichern und wiederherstellen
+## Sichern und wiederherstellen { #sichern-und-wiederherstellen }
 
 Alles, was die Zentrale weiß, liegt in ihrem Datenverzeichnis (`/data` im Container):
 
@@ -427,7 +427,7 @@ bekommen es mit ihrem nächsten Soll-Zustand. Ändert sich die Webadresse, benut
 weiter die alte aus `agent.json`: Koppel sie neu, oder ändere `server` in `agent.json` und starte
 den Agenten neu.
 
-## Das Admin-Passwort zurücksetzen
+## Das Admin-Passwort zurücksetzen { #das-admin-passwort-zurucksetzen }
 
 Auf dem Server: `stellwerk set-password` (im Container: `docker compose exec -T stellwerk
 stellwerk set-password <<< 'neues Passwort'`). Es meldet jede Sitzung ab.

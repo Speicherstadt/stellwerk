@@ -1,6 +1,6 @@
 # Fehlersuche
 
-## Wo die Logs liegen
+## Wo die Logs liegen { #wo-die-logs-liegen }
 
 | Was | Wo |
 |---|---|
@@ -15,7 +15,7 @@ Mehr Details: Setz `RUST_LOG=debug` für die Zentrale (ein Eintrag unter `enviro
 den Agenten nach `service uninstall` mit `RUST_LOG=debug stellwerk-agent run` im Vordergrund
 laufen.
 
-## Koppeln
+## Koppeln { #koppeln }
 
 **Der Dialog zum Koppeln wartet und wartet.**
 Der Agent hat die Zentrale nicht erreicht. Schau auf dem Gerät in sein Log:
@@ -43,7 +43,7 @@ Es erscheint nur, solange sein Agent läuft (`service install` nach `join`), und
 Koppeln im LAN an ist (`--lan-pairing`). Ein abgelehntes Gerät bleibt abgelehnt, bis die Zentrale
 neu startet.
 
-## Abgleich
+## Abgleich { #abgleich }
 
 **Eine Zelle zeigt lange „wartet“.**
 Das Gerät ist offline, oder sein Agent läuft nicht. Es wendet die Änderung an, sobald es wieder da
@@ -85,7 +85,7 @@ Ein anderes Gerät im Modus Beides hatte sie noch und hat sie wieder gesendet, b
 Löschung erfuhr, oder das Gerät, das sie gelöscht hat, steht auf Nur empfangen. Alte Versionen
 gelöschter Dateien liegen im Reiter **Versionen** des Ordners.
 
-## Konflikte
+## Konflikte { #konflikte }
 
 **Warum gibt es überhaupt Konfliktkopien?**
 Zwei Geräte haben dieselbe Datei geändert, bevor eines die Änderung des anderen bekommen hat,
@@ -96,7 +96,7 @@ typischerweise ein Laptop, der offline war. Syncthing behält beide; Stellwerk z
 Die Datei ist binär oder größer als 256 KB. Vergleiche Größe und Zeit, oder behalte beide und
 vergleiche auf einem Gerät.
 
-## Zentrale
+## Zentrale { #zentrale }
 
 **Ich habe das Admin-Passwort vergessen.**
 `stellwerk set-password` auf dem Server setzt ein neues (im Container:
@@ -117,7 +117,7 @@ Der Proxy reicht WebSockets auf `/api/ws` nicht durch. Siehe die
 Ein anderes Programm benutzt 8080 oder 22001. Ändere `--listen` oder `--hub-listen` (und dann
 `--hub-address`).
 
-## Auf einem Gerät neu anfangen
+## Auf einem Gerät neu anfangen { #auf-einem-gerat-neu-anfangen }
 
 ```bash
 stellwerk-agent service uninstall
@@ -128,7 +128,7 @@ Entferne das Gerät in der Oberfläche und koppel es dann neu. Die abgeglichenen
 sie sind; bekommt das Gerät sie wieder unter denselben Pfaden, gleicht Syncthing die vorhandenen
 Dateien ab, statt sie noch einmal herunterzuladen.
 
-## Einen Fehler melden
+## Einen Fehler melden { #einen-fehler-melden }
 
 Eröffne ein [Issue](https://github.com/Speicherstadt/stellwerk/issues/new) mit dem Betriebssystem,
 der Stellwerk-Version (`stellwerk --version`, `stellwerk-agent --version`), dem, was die Oberfläche

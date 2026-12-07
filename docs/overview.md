@@ -21,7 +21,7 @@ unter welchem Pfad. Jedes Gerät wird automatisch eingerichtet; niemand klickt a
 **Ausprobieren:** Die <a href="demo/">Demo</a> zeigt die Oberfläche mit Beispieldaten im Browser,
 ohne Server.
 
-## So funktioniert es in einer Minute
+## So funktioniert es in einer Minute { #so-funktioniert-es-in-einer-minute }
 
 ```mermaid
 flowchart LR
@@ -48,7 +48,7 @@ flowchart LR
   Stellwerk steuert Syncthing nur; deine Dateien fasst es nie an, außer wenn du einen Konflikt
   löst oder eine Version wiederherstellst.
 
-## Wie geht es weiter?
+## Wie geht es weiter? { #wie-geht-es-weiter }
 
 | Wenn du … willst | Lies |
 |---|---|
@@ -62,7 +62,7 @@ flowchart LR
 | den Aufbau verstehen: Protokoll, Reconciler, Datenmodell | [Architektur](architecture.md) |
 | Stellwerk bauen, testen oder ändern | [Entwicklung](development.md) |
 
-## Stand
+## Stand { #stand }
 
 Stellwerk ist vor v1.0. Die Zentrale, der Agent mit seinem Dienst und dem Windows-Installer, das
 Koppeln mit Code oder im LAN, die Matrix, der Live-Status, Konflikte, Versionen und

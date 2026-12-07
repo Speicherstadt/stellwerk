@@ -13,7 +13,7 @@ Backups und Updates.
 - die Geräte müssen den Server auf zwei Ports erreichen: dem Webport (8080, oder 443 hinter einem
   Proxy) und dem Sync-Port des Hubs (22001).
 
-## 1. Die Zentrale starten
+## 1. Die Zentrale starten { #1-die-zentrale-starten }
 
 Leg auf dem Server in einem neuen Verzeichnis eine `compose.yaml` an. Ersetze `nas.local` durch
 den Namen oder die IP-Adresse, unter der deine Geräte den Server erreichen:
@@ -47,14 +47,14 @@ keine Geräte, noch keine Ordner.
     öffnest, stell einen Reverse Proxy mit HTTPS davor: Das Passwort und die Anmeldung der Geräte
     laufen über diesen Port. Siehe [Reverse Proxy](installation.md#reverse-proxy-and-tls).
 
-## 2. Einen Ordner anlegen
+## 2. Einen Ordner anlegen { #2-einen-ordner-anlegen }
 
 Klicke auf **Neuer Ordner** und gib ihm einen Namen wie `Dokumente`. Der Server hält jetzt einen
 leeren Ordner mit Versionen; noch hat ihn kein Gerät. Ist ein Gerät gekoppelt, kann **Neuer
 Ordner** auch gleich einen vorhandenen Ordner darauf auswählen (siehe [Einen Ordner auf einem
 Gerät auswählen](user-guide.md#picking-a-folder-on-a-device)).
 
-## 3. Ein Gerät koppeln
+## 3. Ein Gerät koppeln { #3-ein-gerat-koppeln }
 
 Klicke in der Oberfläche auf **Gerät koppeln**, wähle das Betriebssystem des Geräts und kopiere
 den Befehl. Er sieht so aus, mit einem Einmal-Code, der 15 Minuten gilt:
@@ -81,7 +81,7 @@ bekommen soll. Hake **Dokumente** an und klicke auf **Gerät mit 1 Ordner einric
     Agent zeigt einen Fingerabdruck wie `3F2A-91BC-04DE-77A1`, und das Gerät erscheint unter
     **Geräte → Wartende Geräte**; gib es dort frei, wenn der Fingerabdruck übereinstimmt.
 
-## 4. Beim Abgleichen zusehen
+## 4. Beim Abgleichen zusehen { #4-beim-abgleichen-zusehen }
 
 Zurück in der **Übersicht** hat die Zeile *Dokumente* eine Zelle für das neue Gerät im Modus
 **Beides**. Der Ordner liegt auf dem Gerät unter `~/Stellwerk/Dokumente`
@@ -92,7 +92,7 @@ liegt auch auf dem Server.
 Koppel ein zweites Gerät genauso und gib ihm den Ordner auch: Dateien fließen jetzt
 Gerät → Server → Gerät, auch wenn die beiden Geräte nie gleichzeitig an sind.
 
-## Nächste Schritte
+## Nächste Schritte { #nachste-schritte }
 
 - **Pfad** oder **Modus** eines Ordners je Gerät ändern: Ordner öffnen, Reiter **Geräte**
   ([Bedienung](user-guide.md#folder-page)).

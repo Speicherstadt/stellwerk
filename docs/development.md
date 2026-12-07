@@ -6,7 +6,7 @@ getestet wird und wie ein Release entsteht. Wie ein Beitrag entsteht, steht in
 [AGENTS.md](https://github.com/Speicherstadt/stellwerk/blob/main/AGENTS.md); sie gelten auch für
 Menschen.
 
-## Repository
+## Repository { #repository }
 
 | Pfad | Was |
 |---|---|
@@ -21,7 +21,7 @@ Menschen.
 | `scripts/` | die Smoke-Tests für Dienst und Installer, die die CI auf echten Systemen ausführt |
 | `docs/` | diese Dokumentation (MkDocs Material) |
 
-## Voraussetzungen
+## Voraussetzungen { #voraussetzungen }
 
 - Rust stable (der Workspace braucht mindestens 1.94, Edition 2024)
 - [Bun](https://bun.com) (die Version in `packageManager` der `package.json`): installiert die
@@ -41,7 +41,7 @@ Ein Release-Build der Zentrale, der gebaut wurde, bevor es `web/dist` gab, beant
 mit dem Hinweis, zuerst die Oberfläche zu bauen. Debug-Builds lesen `web/dist` zur Laufzeit von
 der Platte.
 
-## Lokal starten
+## Lokal starten { #lokal-starten }
 
 **Nur die Oberfläche**, mit Demodaten, ohne Rust oder Syncthing:
 
@@ -76,7 +76,7 @@ Strg+Z fort. In einem Terminal behalten beide ihre Farben (`FORCE_COLOR`, `CARGO
 Zwei Agenten auf einem Rechner brauchen zwei Datenverzeichnisse. Starte nie ein Test-Syncthing auf
 8384 oder 22000, und fass nie ein Syncthing an, das du nicht selbst gestartet hast.
 
-## Tests
+## Tests { #tests }
 
 | Befehl | Was läuft |
 |---|---|
@@ -100,7 +100,7 @@ Die Integrationstests sind die Meilensteine der Roadmap:
 Jedes Syncthing in einem Test läuft mit `SpawnOptions::isolated`: zufällige Ports auf 127.0.0.1,
 keine Discovery, keine Relays.
 
-## Continuous Integration
+## Continuous Integration { #continuous-integration }
 
 | Workflow | Wann | Tut |
 |---|---|---|
@@ -116,7 +116,7 @@ keine Discovery, keine Relays.
 Die wiederverwendbaren Teile (Bump, „tested on main“, Docker-Release, Screenshots) kommen aus
 [firsttris/workflows](https://github.com/firsttris/workflows).
 
-## Ein Release machen
+## Ein Release machen { #ein-release-machen }
 
 1. **Actions → Bump version → patch/minor/major.** Das setzt die Version in `Cargo.toml`,
    `web/package.json` und `e2e/package.json`, committet und taggt `vX.Y.Z`.
@@ -136,7 +136,7 @@ Release: ein Probelauf des Veröffentlichens.
 Secrets: `DOCKER_PAT` (Access Token für Docker Hub für `tristanteu`). GHCR nutzt das eigene Token
 des Workflows.
 
-## Die Syncthing-Version ändern
+## Die Syncthing-Version ändern { #die-syncthing-version-andern }
 
 Die Version und der SHA-256 des Archivs jeder Plattform stehen in `crates/engine/src/pin.rs`.
 Renovate (`.github/renovate.json5`) öffnet für jedes neue Syncthing-Release einen Pull Request; auf
@@ -145,7 +145,7 @@ und startet die CI, deren Integrationstests mit der neuen Version grün sein mü
 die Version und die Prüfsummen ein und führe `cargo test` aus. Die Quellen von Syncthing
 (`lib/config`, `lib/api`) sind die Referenz für alles, worauf sich die Engine verlässt.
 
-## Dokumentation
+## Dokumentation { #dokumentation }
 
 ```bash
 pip install -r requirements-docs.txt

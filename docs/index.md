@@ -39,7 +39,7 @@ Baustelle – aktuell auf allen Rechnern, ohne Cloud-Abo, ohne Fileserver und oh
 <div markdown>
 <span class="showcase-kicker">Matrix · Ordner und Pfade</span>
 
-## Einmal festlegen, wer welchen Ordner bekommt
+## Einmal festlegen, wer welchen Ordner bekommt { #einmal-festlegen-wer-welchen-ordner-bekommt }
 
 Ein Klick pro Zelle für beide Richtungen, nur senden, nur empfangen oder aus. Den lokalen Pfad
 auf einem Gerät wählst du per Klick durch seine Verzeichnisse. Änderungen sammeln sich als Entwurf
@@ -56,7 +56,7 @@ und gehen als eine nummerierte Revision an alle Geräte hinaus.
 <div markdown>
 <span class="showcase-kicker">Gerät koppeln</span>
 
-## Ein Befehl pro Gerät. Fertig.
+## Ein Befehl pro Gerät. Fertig. { #ein-befehl-pro-gerat-fertig }
 
 Einen Einmal-Code erzeugen, den angezeigten Befehl auf Linux, Windows oder macOS ausführen – oder
 das Gerät im lokalen Netz ohne Code über mDNS freigeben. Der Agent läuft als normaler Benutzer,
@@ -73,7 +73,7 @@ bringt sein eigenes Syncthing mit und fasst eines, das du schon betreibst, nie a
 <div markdown>
 <span class="showcase-kicker">Server als Hub · Live-Status</span>
 
-## Kein Stillstand, wenn ein PC aus ist
+## Kein Stillstand, wenn ein PC aus ist { #kein-stillstand-wenn-ein-pc-aus-ist }
 
 Der Server ist Mitglied in jedem Ordner und hält eine vollständige Kopie mit Versionen für ein
 Jahr. Ist ein Laptop unterwegs ausgeschaltet, wartet seine Revision – sobald er wieder online ist,
@@ -90,7 +90,7 @@ holt er Änderungen und Konfiguration von selbst nach.
 <div markdown>
 <span class="showcase-kicker">Konflikte und Versionen</span>
 
-## Konflikte lösen, ohne Dateien zu verlieren
+## Konflikte lösen, ohne Dateien zu verlieren { #konflikte-losen-ohne-dateien-zu-verlieren }
 
 Haben zwei Rechner dieselbe Datei geändert, bevor sie voneinander wussten, hebt der Server beide
 Fassungen auf. Du siehst den zeilenweisen Diff nebeneinander und entscheidest, welche bleibt –
@@ -105,7 +105,7 @@ oder behältst beide. Ältere Fassungen lassen sich jederzeit wiederherstellen.
 
 <div class="showcase-center" markdown>
 
-## Für wen?
+## Für wen? { #fur-wen }
 
 </div>
 
@@ -138,7 +138,7 @@ damit Assistenten wie Claude Code Ordner suchen und anlegen können.
 
 <div class="showcase-center" markdown>
 
-## In drei Schritten installiert
+## In drei Schritten installiert { #in-drei-schritten-installiert }
 
 </div>
 
@@ -179,7 +179,7 @@ volumes:
 
 <div class="showcase-hero" markdown>
 
-## Deine Dateien. <span class="showcase-accent">Dein Server.</span>
+## Deine Dateien. <span class="showcase-accent">Dein Server.</span> { #deine-dateien-dein-server }
 
 <p class="showcase-claim">Open Source unter AGPL-3.0, kostenlos. Du brauchst nur einen Server.</p>
 

@@ -21,7 +21,7 @@ flowchart LR
     S -- "Sync-Port 22001, TLS" --> H
 ```
 
-## Teile
+## Teile { #teile }
 
 - **Zentrale** (`crates/zentrale`): eine Rust-Programmdatei mit Anmeldung, SQLite, dem
   Soll-Zustand jedes Geräts mit einer Revisionsnummer, den Verbindungen zu allen Agenten und der
@@ -38,7 +38,7 @@ Die Zentrale schickt nie Befehle wie „leg Ordner X an“, sondern immer „so 
 Revision 42“. Das Anwenden ist idempotent, ein Gerät, das offline war, bekommt also einfach den
 aktuellen Stand.
 
-## Vom Klick zu den Dateien
+## Vom Klick zu den Dateien { #vom-klick-zu-den-dateien }
 
 Was passiert, wenn du die Zelle *Fotos × Laptop* auf **Beides** stellst und auf **Anwenden**
 klickst:
@@ -76,7 +76,7 @@ sequenceDiagram
    Dateien übertragen. Die Monitore auf beiden Seiten melden den Fortschritt, der als Live-Status
    in der Oberfläche ankommt.
 
-## Protokoll
+## Protokoll { #protokoll }
 
 Der Agent öffnet einen WebSocket zur Zentrale (`/api/agent/ws`); die Nachrichten sind JSON mit
 einem Feld `type` (`crates/protocol/src/messages.rs`).
@@ -104,7 +104,7 @@ er auf Freigabe wartet, und beendet die Sitzung, wenn 90 Sekunden lang nichts (n
 Pong) angekommen ist, so hält eine still abgerissene Verbindung (Standby, NAT-Timeout) ein Gerät
 nicht „online“. Die WebSocket-Bibliothek des Agenten beantwortet Pings von selbst.
 
-## Koppeln
+## Koppeln { #koppeln }
 
 1. „Gerät koppeln“ in der Oberfläche: Die Zentrale erzeugt einen Einmal-Code (15 Minuten gültig)
    und speichert nur seinen Hash.
@@ -140,9 +140,9 @@ Das Hub-Syncthing lauscht auf einem eigenen Port (standardmäßig 22001, `--hub-
 ein Syncthing, das schon auf dem Server läuft, die 22000. Die Geräte wählen den Hub unter
 `--hub-address` an; der Hub muss die Geräte nie erreichen.
 
-## Zentrale
+## Zentrale { #zentrale }
 
-### Datenmodell
+### Datenmodell { #datenmodell }
 
 SQLite mit Migrationen, die in die Programmdatei eingebettet sind (`crates/zentrale/migrations`).
 
@@ -195,7 +195,7 @@ Soll-Zustand. Ein fehlgeschlagener Abgleich des Hubs (Hub-API kurz nicht erreich
 abgelehnter Aufruf) wird nach 1 Sekunde erneut versucht, verdoppelt bis zu einer Minute, bis er
 klappt oder eine neue Revision kommt.
 
-### Soll-Zustände
+### Soll-Zustände { #soll-zustande }
 
 `crates/zentrale/src/desired.rs` macht aus der gespeicherten Konfiguration einen Soll-Zustand pro
 Gerät und einen für den Hub, als reine Funktionen. Die Topologie ist ein Stern:
@@ -209,7 +209,7 @@ Gerät und einen für den Hub, als reine Funktionen. Die Topologie ist ein Stern
 - eine Syncthing-Geräte-ID ist eine Gegenstelle, auch wenn zwei Geräte sie melden; der Speicher
   weist ein Gerät ab, dessen Syncthing-ID schon einem anderen gehört.
 
-## MCP-Server
+## MCP-Server { #mcp-server }
 
 `crates/zentrale/src/mcp`: Die Zentrale beantwortet das [Model Context
 Protocol](https://modelcontextprotocol.io/specification) unter `POST /mcp`, so können Assistenten
@@ -237,7 +237,7 @@ Revision über dieselbe Funktion des Speichers wie `POST /api/shares`. Die Anwei
 `initialize` mitgehen, sagen dem Assistenten die Reihenfolge: finden, anlegen, Vorschau, fragen,
 anwenden.
 
-## Weboberfläche
+## Weboberfläche { #weboberflache }
 
 `web/`: React mit TanStack Router (dateibasierte Routen), Query und Table, Tailwind 4 mit Design
 Tokens für hell und dunkel, Komponenten im shadcn-Stil auf Radix, Icons von lucide. Der Build
@@ -280,7 +280,7 @@ mit Fixtures (`src/demo/`) ohne Zentrale. Die Playwright-Tests in `e2e/` und die
 (`bun run screenshots` oder **Actions → Update screenshots**) nutzen denselben Demomodus, sie
 brauchen also weder Rust noch Syncthing.
 
-## Live-Status und Aktivität
+## Live-Status und Aktivität { #live-status-und-aktivitat }
 
 Der Monitor der Engine (`crates/engine/src/monitor.rs`) fragt `/rest/events` von Syncthing per Long
 Polling ab und liest `/rest/db/status` für jeden Ordner, sobald etwas passiert ist, höchstens
@@ -306,7 +306,7 @@ einmal pro Sekunde.
 Syncthing hält Events für eine Maske erst ab ihrer ersten Anfrage (lib/api/api.go,
 `getEventSub`), deshalb startet der Monitor zusammen mit Syncthing.
 
-## Konflikte und Versionen
+## Konflikte und Versionen { #konflikte-und-versionen }
 
 Der Hub hält jeden Ordner vollständig, also werden beide dort behandelt, und Syncthing trägt das
 Ergebnis zu jedem Gerät (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
@@ -335,7 +335,7 @@ Ergebnis zu jedem Gerät (`crates/engine/src/files.rs`, `crates/zentrale/src/fil
   sie über `GET /rest/folder/versions` und stellt eine mit `POST /rest/folder/versions` wieder
   her, das die aktuelle Datei vorher archiviert.
 
-## Agent
+## Agent { #agent }
 
 `stellwerk-agent run` lädt `agent.json`, startet sein Syncthing (beim ersten Start lädt es das
 festgelegte Release herunter), startet den Monitor und verbindet sich mit der Zentrale. Er pingt
@@ -391,7 +391,7 @@ beendet hat, bevor sie die Aufgabe entfernen oder ersetzen. Eine Stop-Datei, die
 Start des Agenten, wird ignoriert, so kann ein Rest aus einer unterbrochenen Deinstallation keinen
 neuen Agenten stoppen.
 
-## Engine
+## Engine { #engine }
 
 | Modul | Tut |
 |---|---|
@@ -404,7 +404,7 @@ neuen Agenten stoppen.
 | `monitor` | Event-Strom, Ordnerstatus, Vollständigkeit anderer Geräte, angekommene Änderungen |
 | `files` | Konfliktkopien und Versionen in einem Ordner auf der Platte: finden, parsen, lösen, archivieren |
 
-### Reconciler
+### Reconciler { #reconciler }
 
 1. `GET /rest/config` und die eigene Geräte-ID lesen.
 2. Mit dem Soll-Zustand vergleichen: fehlende Geräte und Ordner hinzufügen, abweichende ändern,

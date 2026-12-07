@@ -4,7 +4,7 @@ Was in Stellwerk was schützt, und wem du vertrauen musst. Kurz: **Wer die Zentr
 bestimmt, welche Ordner jedes Gerät abgleicht, und wo.** Schütze das Admin-Passwort und den Server
 so, wie du die Geräte selbst schützen würdest.
 
-## Vertrauensmodell
+## Vertrauensmodell { #vertrauensmodell }
 
 | Beteiligter | Kann |
 |---|---|
@@ -27,7 +27,7 @@ bekommt.
 Versionen. Ordner auf dem Hub zu verschlüsseln (die Untrusted Devices von Syncthing) wird noch
 nicht unterstützt.
 
-## Verbindungen
+## Verbindungen { #verbindungen }
 
 ```text
 Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
@@ -57,7 +57,7 @@ Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
   könnte (`ps`). Andere Benutzer auf dem Rechner könnten den Port erreichen, aber nicht ohne den
   Schlüssel.
 
-## Admin-Anmeldung
+## Admin-Anmeldung { #admin-anmeldung }
 
 - Ein Admin, mit einem Passwort, das als **argon2id**-Hash gespeichert ist. Es wird nur auf dem
   Server gesetzt (`stellwerk set-password`), nie über das Web.
@@ -78,7 +78,7 @@ Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
   `X-Forwarded-Proto: https` setzt (die Beispiele in der
   [Installation](installation.md#reverse-proxy-and-tls) tun das).
 
-## API-Tokens
+## API-Tokens { #api-tokens }
 
 - Für Skripte und KI-Assistenten erstellt der Admin API-Tokens in der Weboberfläche
   (**API-Tokens**). Ein Token besteht aus 32 zufälligen Bytes mit dem Präfix `stw_`; die
@@ -103,7 +103,7 @@ Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
   einrichten könnte; Claude Code fragt vor jedem Werkzeug, das etwas ändert, lass diese Rückfrage
   für `apply_shares` also an.
 
-## Koppeln und Anmeldung der Geräte
+## Koppeln und Anmeldung der Geräte { #koppeln-und-anmeldung-der-gerate }
 
 - **Einmal-Code.** Zufällig, 15 Minuten gültig, einmal benutzbar; die Datenbank speichert nur
   seinen Hash. Er beweist der Zentrale, dass die Person, die `join` ausführt, koppeln durfte.
@@ -127,7 +127,7 @@ Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
   keinen Soll-Zustand, und der Hub streicht es als Gegenstelle, so kann es nicht mehr abgleichen.
   Entfernen löscht es; sein Schlüssel ist dann unbekannt, und es müsste neu gekoppelt werden.
 
-## Auf den Geräten
+## Auf den Geräten { #auf-den-geraten }
 
 - Der Agent läuft als normaler Benutzer, ohne Administratorrechte, er kann also nur erreichen,
   was dieser Benutzer erreichen kann.
@@ -142,7 +142,7 @@ Browser ──HTTPS (Proxy)──▶ Zentrale ◀──WSS (Proxy)── Agent
   Verzeichnisse, folgt keinen symbolischen Links und hört nach 8 Ebenen, 50 Treffern oder
   10 Sekunden auf.
 
-## Updates und Releases
+## Updates und Releases { #updates-und-releases }
 
 Release-Images und Agenten baut GitHub Actions aus dem getaggten Quellcode, nach der vollständigen
 Testsuite. Jedes Release listet die SHA-256-Summen der Agenten in `SHA256SUMS`.
@@ -155,7 +155,7 @@ bringen oder zu einem älteren zurückgehen. Eine Signatur obendrauf gibt es nic
 GitHub-Releases des Projekts kontrolliert, könnte eine schädliche Version veröffentlichen, und die
 Agenten würden ihr vertrauen.
 
-## Checkliste
+## Checkliste { #checkliste }
 
 - [ ] Der Webport ist von außen nur über HTTPS erreichbar.
 - [ ] Das Admin-Passwort ist lang und wird nirgends sonst benutzt.
@@ -165,7 +165,7 @@ Agenten würden ihr vertrauen.
 - [ ] Wartende Geräte werden erst nach dem Vergleich des Fingerabdrucks freigegeben.
 - [ ] Ein verlorenes oder verkauftes Gerät wird in der Oberfläche **gesperrt** oder **entfernt**.
 
-## Eine Schwachstelle melden
+## Eine Schwachstelle melden { #eine-schwachstelle-melden }
 
 Bitte eröffne kein öffentliches Issue. Nutze stattdessen das private
 [Security Advisory](https://github.com/Speicherstadt/stellwerk/security/advisories/new) von GitHub.

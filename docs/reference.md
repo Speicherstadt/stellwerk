@@ -27,7 +27,7 @@ stellwerk fetch-syncthing <DIR>           das festgelegte Syncthing nach DIR her
 `set-password` liest eine Zeile von der Standardeingabe, speichert ihren argon2id-Hash und meldet
 jede Sitzung ab.
 
-### Datenverzeichnis der Zentrale
+### Datenverzeichnis der Zentrale { #datenverzeichnis-der-zentrale }
 
 | Pfad | Inhalt |
 |---|---|
@@ -36,7 +36,7 @@ jede Sitzung ab.
 | `folders/<Syncthing-Ordner-ID>/` | die Kopie jedes Ordners auf dem Hub; alte Versionen in `.stversions/` darin |
 | `syncthing-bin/` | das heruntergeladene und geprüfte Syncthing-Release |
 
-## Agent
+## Agent { #agent }
 
 ```text
 stellwerk-agent join [--server URL] [--ca-sha256 FINGERPRINT] [CODE]
@@ -112,7 +112,7 @@ die Zentrale; schlägt das Anwenden fehl, versucht er es nach einer Pause wieder
 Stunde wächst. Die Listen bleiben auf dem Gerät: Die Muster von der Zentrale sind unverändert, und
 jedes andere Gerät bekommt dieselben Ausnahmen aus seiner eigenen Liste.
 
-## Logs
+## Logs { #logs }
 
 Beide Programme loggen auf die Standardfehlerausgabe, standardmäßig auf Stufe `info`. `RUST_LOG`
 ändert das, z. B. `RUST_LOG=debug` oder `RUST_LOG=stellwerk_engine=debug,info`. Die
@@ -121,7 +121,7 @@ vorigen Starts bleibt als `stellwerk-syncthing.log.1`. Der Agent warnt einmal vo
 Verbindungsproblem; solange sich dasselbe Problem wiederholt, loggt er jeden weiteren Versuch nur
 auf Stufe `debug`, so wächst `agent.log` nicht, während die Zentrale nicht erreichbar ist.
 
-## Ports
+## Ports { #ports }
 
 | Port | Wo | Was |
 |---|---|---|
@@ -131,7 +131,7 @@ auf Stufe `debug`, so wächst `agent.log` nicht, während die Zentrale nicht err
 | zufällig, 127.0.0.1 | Server und Geräte | die GUI/REST-API jedes Syncthing, mit einem neuen API-Schlüssel bei jedem Start; nur lokal erreichbar |
 | zufällig, alle Schnittstellen | Geräte | der Listen-Port des Syncthing des Agenten; nie angewählt, da die Geräte den Hub anwählen |
 
-## Zeiten und Grenzen
+## Zeiten und Grenzen { #zeiten-und-grenzen }
 
 | Was | Wert |
 |---|---|
@@ -151,7 +151,7 @@ auf Stufe `debug`, so wächst `agent.log` nicht, während die Zentrale nicht err
 | Suche auf einem Gerät | 8 Ebenen tief, 50 Treffer, 10 s auf dem Gerät; die Zentrale wartet 15 s |
 | Antwort der Ordnerauswahl | die Zentrale wartet 5 s |
 
-## REST-API
+## REST-API { #rest-api }
 
 Die Weboberfläche benutzt die API unter `/api`; sie ist noch keine stabile öffentliche
 Schnittstelle. Jede Anfrage außer `/api/session` und `/api/login` braucht das Sitzungs-Cookie, und
