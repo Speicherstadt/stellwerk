@@ -1,5 +1,15 @@
 {
   "fileSize": { "include": ["web/src/**/*.{ts,tsx}", "crates/*/src/**/*.rs"] },
   "i18n": { "project": "web/project.inlang", "include": ["web/src/**/*.{ts,tsx}"] },
-  "cycles": { "modules": ["web/src/*"] }
+  "cycles": { "modules": ["web/src/*"] },
+  "let": {
+    "exclude": [
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/*.gen.ts",
+      "**/*.d.ts",
+      "**/paraglide/**",
+      "web/src/test-setup.ts"
+    ]
+  }
 }
