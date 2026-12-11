@@ -82,6 +82,10 @@ auschecken und die Quelldatei in Kommentaren und Commit-Nachrichten nennen, wo s
   nie als Klassen, Vererbung oder Klassenhierarchien. Reine Funktionen, die Daten nehmen und Daten zurückgeben,
   Seiteneffekte am Rand; Funktionskomponenten und Hooks; Fehler als Werte. Eine Datei tut eine Sache: über ~400
   Zeilen wird sie geteilt, eine Funktion über ~80. Ein Refactor ändert kein Verhalten.
+- Kein `let` in `web/src` (Tests ausgenommen; `bun checks let`, alte Stellen in `.checks/let.txt`): zuerst eine
+  Funktion extrahieren, die den Wert zurückgibt, sonst `const` mit Ausdrücken, map/filter/reduce oder Array.from.
+  Mutation über Umwege, etwa ein leeres `{} as …`, das später `Object.assign` oder Zuweisungen füllen, ersetzt
+  `const` nicht.
 - `engine` ist das einzige Crate, das Syncthing kennt; `protocol` beschreibt nur Geräte, Ordner, Modi und Pfade, damit
   später eine andere Engine `engine` ersetzen kann.
 - Der Reconciler (`engine::reconcile::plan`) bleibt eine reine Funktion: Ist-Konfiguration und Soll-Zustand → Liste
