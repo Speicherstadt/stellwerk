@@ -18,6 +18,7 @@ use tokio::time::{Instant, MissedTickBehavior};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::config::{self, AgentConfig};
+use crate::status::{self, Feed, Link};
 use crate::{identity, local_ignores, update};
 
 /// What the agent tells the Zentrale about itself besides its key.
@@ -60,7 +61,7 @@ pub const HEARTBEAT: Heartbeat = Heartbeat {
 const LISTS_RETRY_MAX: Duration = Duration::from_secs(3600);
 
 /// Runs one connection until it closes. `status` is the monitor's latest snapshot, sent on
-/// connecting and on change.
+/// connecting and on change; `feed` erfährt, was das Tray-Icon zeigt.
 #[expect(
     clippy::too_many_lines,
     reason = "von vor der Regel; wird in einem eigenen Pull Request geteilt"
@@ -71,6 +72,7 @@ pub async fn run(
     syncthing: &Client,
     report: &Report,
     status: &mut watch::Receiver<Snapshot>,
+    feed: &Feed,
     heartbeat: Heartbeat,
 ) -> anyhow::Result<End> {
     let url = config::ws_url(&config.server)?;
@@ -130,6 +132,7 @@ pub async fn run(
                             tracing::info!("paired");
                         }
                         welcomed = true;
+                        feed.update(|status| status.link = Link::Connected);
                         status.mark_changed();
                     }
                     ServerMessage::DesiredState(state) => {
@@ -137,11 +140,16 @@ pub async fn run(
                         lists_pause = heartbeat.lists;
                         lists_retry = Instant::now();
                         let applied = apply(syncthing, &with_lists(&state, &lists_seen)).await;
+                        feed.update(|shown| {
+                            shown.labels = status::labels(&state);
+                            shown.errors = applied.errors.clone();
+                        });
                         last = Some(state);
                         send(&mut sink, &AgentMessage::Applied(applied)).await?;
                     }
                     ServerMessage::Waiting { fingerprint } => {
                         tracing::info!(%fingerprint, "waiting for approval in the Zentrale's UI; check that it shows this fingerprint");
+                        feed.update(|status| status.link = Link::Waiting { fingerprint });
                     }
                     ServerMessage::Browse { id, path } => {
                         let answer = answer_tx.clone();
@@ -192,6 +200,7 @@ pub async fn run(
                 if lists != lists_seen && Instant::now() >= lists_retry && let Some(state) = &last {
                     tracing::info!("exclusion lists changed; applying them");
                     let applied = apply(syncthing, &with_lists(state, &lists)).await;
+                    feed.update(|shown| shown.errors = applied.errors.clone());
                     // Failed, the lists count as unseen: the Zentrale sends no state again.
                     if applied.errors.is_empty() {
                         lists_seen = lists;
@@ -400,12 +409,14 @@ mod tests {
             syncthing_version: "v2".into(),
         };
         let (_snapshots, mut status) = watch::channel(Snapshot::default());
+        let feed = Feed::default();
         run(
             dir,
             &mut config,
             &syncthing,
             &report,
             &mut status,
+            &feed,
             heartbeat,
         )
         .await
