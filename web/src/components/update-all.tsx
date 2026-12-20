@@ -4,6 +4,7 @@ import type { Live, Overview } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
 import { selfUpdatable } from "../lib/devices";
+import { byCount } from "../lib/i18n";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./ui/button";
 
@@ -43,7 +44,9 @@ export function UpdateAll({ overview, live }: { overview: Overview; live: Live |
           ? m.update_running()
           : outcome &&
             (outcome.failed === 0
-              ? m.update_all_sent({ count: outcome.sent })
+              ? byCount(outcome.sent, m.update_all_sent_one, () =>
+                  m.update_all_sent_other({ count: outcome.sent }),
+                )
               : m.update_all_failed({ sent: outcome.sent, failed: outcome.failed }))}
       </span>
     </div>
