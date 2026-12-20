@@ -41,3 +41,19 @@ describe("UpdateAll", () => {
     expect((await screen.findByText(/1 aktualisiert, 1 fehlgeschlagen/)).textContent).toBeTruthy();
   });
 });
+
+describe("UpdateAll mit einem Agent", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("spricht von einem Agent in der Einzahl", async () => {
+    api.updateAgent.mockResolvedValueOnce(undefined);
+    const one = { version: "0.1.15", devices: [device("a")] } as Overview;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UpdateAll overview={one} live={live(true)} />
+      </QueryClientProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: /Alle aktualisieren \(1\)/ }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/^1 Agent aktualisiert\./);
+  });
+});
