@@ -44,6 +44,7 @@
   "device_waiting_other": "{count} changes wait on the server",
   "devices_actions": "Actions for {device}",
   "devices_block": "Block",
+  "devices_column_actions": "Actions",
   "devices_column_agent": "Agent",
   "devices_column_device": "Device",
   "devices_column_folders": "Folders",

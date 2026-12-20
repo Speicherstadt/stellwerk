@@ -44,6 +44,7 @@
   "device_waiting_other": "{count} Änderungen warten auf dem Server",
   "devices_actions": "Aktionen für {device}",
   "devices_block": "Sperren",
+  "devices_column_actions": "Aktionen",
   "devices_column_agent": "Agent",
   "devices_column_device": "Gerät",
   "devices_column_folders": "Ordner",

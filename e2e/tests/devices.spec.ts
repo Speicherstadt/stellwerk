@@ -30,9 +30,7 @@ test("pairing shows a command, waits for the device and sets it up", async ({ pa
 
   await expect(page.getByRole("cell", { name: "workshop Linux" })).toBeVisible();
   await page.getByRole("link", { name: "Übersicht" }).click();
-  await expect(
-    page.getByRole("button", { name: /^Documents auf workshop: senden und empfangen/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Documents auf workshop: Beides/ })).toBeVisible();
   await page.getByRole("link", { name: "Documents" }).click();
   await expect(page.getByLabel("Pfad auf workshop")).toHaveValue("/home/demo/Documents");
 });
