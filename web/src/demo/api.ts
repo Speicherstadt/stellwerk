@@ -19,8 +19,27 @@ const POLLS_UNTIL_PAIRED = 2;
  * The API in memory: logged in, seeded from the fixtures. Online devices apply every new
  * revision at once, offline ones keep waiting, as with a real Zentrale.
  */
-/** Die Demo hat keine Spiele-Ordner, also auch keine Proton-Prefixe. */
-const noProtonPrefixes = (_folder: Folder): string[] => [];
+/** Versionen und Prefixe der Ordner, nur lesend; `findFolder` wirft für einen unbekannten Ordner. */
+const demoFolderFiles = (
+  current: () => DemoState,
+  findFolder: (id: string) => Folder,
+): Pick<Api, "versions" | "protonPrefixes" | "restoreVersion"> => ({
+  versions: async (folderId) => {
+    findFolder(folderId);
+    return structuredClone(current().versions[folderId] ?? []);
+  },
+  // Die Demo hat keine Spiele-Ordner, also auch keine Proton-Prefixe.
+  protonPrefixes: async (folderId) => {
+    findFolder(folderId);
+    return [];
+  },
+  restoreVersion: async (folderId, path) => {
+    findFolder(folderId);
+    if (!current().versions[folderId]?.some((f) => f.path === path)) {
+      throw new ApiError(400, "no such version");
+    }
+  },
+});
 
 export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
   let state = structuredClone(seed);
@@ -205,17 +224,7 @@ export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
       const remaining = (state.conflicts[folderId] ?? []).filter((c) => c.path !== path);
       state = { ...state, conflicts: { ...state.conflicts, [folderId]: remaining } };
     },
-    versions: async (folderId) => {
-      findFolder(folderId);
-      return structuredClone(state.versions[folderId] ?? []);
-    },
-    protonPrefixes: async (folderId) => noProtonPrefixes(findFolder(folderId)),
-    restoreVersion: async (folderId, path) => {
-      findFolder(folderId);
-      if (!state.versions[folderId]?.some((f) => f.path === path)) {
-        throw new ApiError(400, "no such version");
-      }
-    },
+    ...demoFolderFiles(() => state, findFolder),
     tokens: async () => structuredClone(state.tokens),
     createToken: async (name, scope) => {
       if (!name.trim()) throw new ApiError(400, "a token needs a name");
