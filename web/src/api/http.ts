@@ -14,6 +14,7 @@ import {
   folderSchema,
   liveSchema,
   overviewSchema,
+  protonPrefixesSchema,
   revisionSchema,
   type Session,
   sessionSchema,
@@ -123,6 +124,10 @@ export function httpApi(): Api {
     versions: (folderId) =>
       request("GET", `/api/folders/${encodeURIComponent(folderId)}/versions`).then(
         parsed(fileVersionsSchema.array()),
+      ),
+    protonPrefixes: (folderId) =>
+      request("GET", `/api/folders/${encodeURIComponent(folderId)}/proton-prefixes`).then(
+        parsed(protonPrefixesSchema),
       ),
     restoreVersion: async (folderId, path, versionTime) => {
       await request("POST", `/api/folders/${encodeURIComponent(folderId)}/versions/restore`, {

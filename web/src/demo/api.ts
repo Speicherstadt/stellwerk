@@ -206,6 +206,11 @@ export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
       findFolder(folderId);
       return structuredClone(state.versions[folderId] ?? []);
     },
+    // Die Demo hat keine Spiele-Ordner.
+    protonPrefixes: async (folderId) => {
+      findFolder(folderId);
+      return [];
+    },
     restoreVersion: async (folderId, path) => {
       findFolder(folderId);
       if (!state.versions[folderId]?.some((f) => f.path === path)) {
