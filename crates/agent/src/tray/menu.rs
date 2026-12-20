@@ -117,7 +117,7 @@ fn layout(nodes: &[Node], id: i32, depth: i32, wanted: &[String]) -> Option<Layo
         node(nodes, id)?
             .children
             .iter()
-            .filter_map(|&child| layout(nodes, child, depth - 1, wanted))
+            .filter_map(|&child| layout(nodes, child, depth.saturating_sub(1), wanted))
             .filter_map(|child| {
                 let structure = Structure::builder()
                     .add_field(child.id)
