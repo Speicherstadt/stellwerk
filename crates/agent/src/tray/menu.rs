@@ -326,4 +326,17 @@ mod tests {
         assert!(layout(&nodes, 0, 0, &[]).unwrap().children.is_empty());
         assert!(layout(&nodes, 9, -1, &[]).is_none());
     }
+
+    /// dbusmenu: eine negative Tiefe heißt „alles“. Auch die kleinste darf nicht überlaufen.
+    #[test]
+    fn any_negative_depth_returns_the_whole_menu() {
+        let nodes = flatten(&[Entry::Submenu {
+            label: "Ordner (1)".into(),
+            entries: vec![item("Fotos – synchron", None)],
+        }]);
+        let all = layout(&nodes, 0, i32::MIN, &[]).unwrap();
+        assert_eq!(all.children.len(), 1);
+        let inner = layout(&nodes, 1, i32::MIN, &[]).unwrap();
+        assert_eq!(inner.children.len(), 1);
+    }
 }
