@@ -384,8 +384,10 @@ curl -fsSL https://github.com/Speicherstadt/stellwerk/releases/download/vX.Y.Z/i
 ```
 
 On Windows the same in PowerShell with `install.ps1`. After this one update by hand, the button
-does it on Linux and macOS. Without access to github.com: replace the binary in the same place and
-run `stellwerk-agent service install` again, which restarts it.
+does it on Linux and macOS. On Linux and macOS without access to github.com: put the new binary in
+place with `install -m 755 <file> ~/.local/bin/stellwerk-agent` (on macOS also `xattr -d
+com.apple.quarantine ~/.local/bin/stellwerk-agent`), as `install.sh` does, then run
+`stellwerk-agent service install`, which restarts it.
 
 Agent and server of adjacent versions work together, with one exception: agents up to v0.1.1 sign
 in the older way (only via the nonce), which newer servers reject; so update those agents together
