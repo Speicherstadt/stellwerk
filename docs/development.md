@@ -79,7 +79,7 @@ Two agents on one machine need two data directories. Never start a test Syncthin
 
 | Command | What runs |
 |---|---|
-| `cargo test` | each crate's unit tests and the integration tests in `crates/*/tests` against real Syncthing instances (the pinned version is downloaded once to `.syncthing-cache/`); on Linux also the tray icon on a private session bus (`agent/tests/tray.rs`, needs `dbus-daemon`, skipped without it outside CI) |
+| `cargo test` | each crate's unit tests and the integration tests in `crates/*/tests` against real Syncthing instances (the pinned version is downloaded once to `.syncthing-cache/`); on Linux also the tray icon on a private session bus (`crates/agent/tests/tray.rs`, needs `dbus-daemon`, skipped without it outside CI) |
 | `bun run --filter web check` | Biome, `tsc --noEmit`, Vitest, `vite build` |
 | `bun checks` | files over 400 lines, the UI texts, import cycles between modules (the folders of `web/src`), `let` outside tests and that `e2e/tests/accessibility.spec.ts` opens every page of the router, with the [checks from firsttris/workflows](https://github.com/firsttris/workflows#checks) and `checks.json`; older large files, texts and `let` are listed in `.checks/` and may only shrink. `bun checks pr` gives hints on the branch, such as a function that is new or has grown past 80 lines |
 | `bun run e2e` | Playwright against the demo build, runner and Vite on Bun (`bun --bun playwright test`), with axe on every page in light and dark and every page at 375 px without sideways scrolling; `PW_CHROMIUM=/path/to/chrome` outside the Playwright image, `PW_PORT` if 4173 is taken |
