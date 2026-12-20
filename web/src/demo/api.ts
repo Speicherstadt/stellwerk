@@ -19,6 +19,9 @@ const POLLS_UNTIL_PAIRED = 2;
  * The API in memory: logged in, seeded from the fixtures. Online devices apply every new
  * revision at once, offline ones keep waiting, as with a real Zentrale.
  */
+/** Die Demo hat keine Spiele-Ordner, also auch keine Proton-Prefixe. */
+const noProtonPrefixes = (_folder: Folder): string[] => [];
+
 export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
   let state = structuredClone(seed);
   const enrollments = new Map<string, number>();
@@ -206,11 +209,7 @@ export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
       findFolder(folderId);
       return structuredClone(state.versions[folderId] ?? []);
     },
-    // Die Demo hat keine Spiele-Ordner.
-    protonPrefixes: async (folderId) => {
-      findFolder(folderId);
-      return [];
-    },
+    protonPrefixes: async (folderId) => noProtonPrefixes(findFolder(folderId)),
     restoreVersion: async (folderId, path) => {
       findFolder(folderId);
       if (!state.versions[folderId]?.some((f) => f.path === path)) {
