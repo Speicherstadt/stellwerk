@@ -57,7 +57,7 @@ test("a blocked device says so", async ({ page }) => {
 
 test("a device waiting in the LAN is approved with its fingerprint", async ({ page }) => {
   await page.goto("/");
-  const attention = page.getByRole("region", { name: "Braucht Aufmerksamkeit" });
+  const attention = page.getByRole("region", { name: "Braucht dich" });
   await expect(attention.getByText("living-room-pc wartet auf Freigabe")).toBeVisible();
   await expect(attention.getByText("9C41-07AB-E2D5-3F18")).toBeVisible();
   await attention.getByRole("link", { name: "Prüfen" }).click();

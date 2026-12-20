@@ -84,10 +84,10 @@ test("folders and devices show what is happening right now", async ({ page }) =>
   await expect(photos.getByText("61.004 Dateien · 412 GB")).toBeVisible();
   await expect(page.getByRole("row", { name: /Documents/ }).getByText("Fehler")).toBeVisible();
   await expect(page.getByText("Fehler in Documents auf laptop")).toBeVisible();
-  await expect(page.getByText(/214 Änderungen liegen auf dem Server bereit/)).toBeVisible();
+  await expect(page.getByText("office-pc seit 3 Tagen offline", { exact: true })).toBeVisible();
   await expect(page.getByText("workbench hat 18 Dateien in Projects geändert")).toBeVisible();
 
-  await page.getByRole("link", { name: "Geräte" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: /^Geräte/ }).click();
   await expect(page.getByText("Lädt 18 Änderungen · 72 %")).toBeVisible();
   await expect(page.getByText("214 Änderungen warten auf dem Server")).toBeVisible();
 });
