@@ -263,6 +263,59 @@ mod tests {
         assert_eq!(link_after(None), Link::Offline);
     }
 
+    /// Eine Abweisung erreicht das Tray-Icon, mit ihrem Grund, während der Agent eine Minute
+    /// wartet.
+    #[tokio::test]
+    async fn a_rejection_reaches_the_tray_while_the_agent_waits() {
+        use futures_util::SinkExt;
+        use stellwerk_protocol::messages::ServerMessage;
+        use tokio_tungstenite::tungstenite::Message;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((tcp, _)) = listener.accept().await {
+                let mut socket = tokio_tungstenite::accept_async(tcp).await.unwrap();
+                let rejected = ServerMessage::Rejected {
+                    reason: "this device is blocked".into(),
+                };
+                let text = serde_json::to_string(&rejected).unwrap();
+                socket.send(Message::text(text)).await.unwrap();
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = AgentConfig {
+            server,
+            secret_key: crate::identity::new_secret(),
+            enrollment_code: None,
+            ca: None,
+        };
+        let client = Client::new("http://127.0.0.1:9".parse().unwrap(), "unused");
+        let report = Report {
+            name: "laptop".into(),
+            os: "linux".into(),
+            syncthing_id: "AAAA".into(),
+            syncthing_version: "v2".into(),
+        };
+        let feed = Feed::default();
+        let mut shown = feed.subscribe();
+        let (_snapshots, mut status) = watch::channel(Snapshot::default());
+        let session = Session {
+            data_dir: dir.path(),
+            client: &client,
+            report: &report,
+            feed: &feed,
+        };
+        let rejected = Link::Rejected {
+            reason: "this device is blocked".into(),
+        };
+        tokio::select! {
+            () = follow_zentrale(session, &mut config, &mut status) => panic!("ended without an update"),
+            seen = shown.wait_for(|status| status.link == rejected) => assert!(seen.is_ok()),
+            () = tokio::time::sleep(Duration::from_secs(10)) => panic!("the tray never heard of the rejection"),
+        }
+    }
+
     #[test]
     fn only_zero_turns_the_tray_off() {
         assert!(tray_wanted(None));
