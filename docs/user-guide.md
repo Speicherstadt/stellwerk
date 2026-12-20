@@ -88,11 +88,12 @@ you deal with it. With nothing open, the card says **Nothing to do.**
 - **Error in … on …**: Syncthing reports files it could not sync on a device, e.g. because a path
   is not writable.
 - **… never connected**: a device was created, but its agent never signed in.
-- **… agents are older than the server**: one row for all of them; **Devices** updates them
+- **… has agent …, the server …** or, for several, **… agents are older than the server**: one
+  row for all of them; **Devices** updates them
   ([Updating](installation.md#updating)).
 
 A device that is only offline is not listed: the changes for it wait on the server and are sent as
-soon as it is back. The status line names the device that has been offline the longest.
+soon as it is back.
 
 ### Activity { #aktivitat }
 

@@ -314,7 +314,7 @@
   "update_button": "Aktualisieren",
   "update_copy_command": "Update-Befehl für {device} kopieren",
   "update_hint": "Lädt die neue Version von GitHub und startet den Agent neu.",
-  "update_manual": "Agenten vor v0.1.13 können sich nicht selbst aktualisieren. Einmal im Terminal des Geräts ausführen, die Kopplung bleibt; danach geht es hier per Klick:",
+  "update_manual": "Agenten vor v0.1.12 können sich nicht selbst aktualisieren. Einmal im Terminal des Geräts ausführen, die Kopplung bleibt; danach geht es hier per Klick:",
   "update_manual_windows": "Unter Windows aktualisiert sich der Agent nicht selbst. In PowerShell auf dem Gerät ausführen, die Kopplung bleibt:",
   "update_offline": "Das Gerät ist offline. Sobald es verbunden ist, lässt es sich hier aktualisieren.",
   "update_running": "Lädt die neue Version …",

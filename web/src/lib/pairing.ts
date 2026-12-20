@@ -22,7 +22,7 @@ export function pairCommand(os: Os, origin: string, enrollment: Enrollment): str
 /**
  * The command that updates a paired agent by hand: the install script of the Zentrale's version
  * without a code keeps the pairing and replaces the agent (installer/install.sh). Needed once for
- * agents before v0.1.13, which cannot update themselves, and always on Windows.
+ * agents before v0.1.12, which cannot update themselves, and always on Windows.
  */
 export function updateCommand(os: Os, origin: string, version: string): string {
   return installCommand(os, version, [origin]);

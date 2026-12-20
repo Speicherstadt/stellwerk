@@ -375,7 +375,7 @@ from the GitHub release, checks it against `SHA256SUMS` and that it runs, replac
 the service restarts it. So the device needs access to github.com. **Update all** at the top of
 **Devices** does this for every online agent that can. The agent must run as a service.
 
-Agents before v0.1.13 cannot update themselves, nor can agents on Windows. For them **Devices**
+Agents before v0.1.12 cannot update themselves, nor can agents on Windows. For them **Devices**
 shows the command to copy instead: the install script of the server's version, given only the
 server's address, which replaces the agent and keeps its pairing.
 
@@ -384,7 +384,8 @@ curl -fsSL https://github.com/Speicherstadt/stellwerk/releases/download/vX.Y.Z/i
 ```
 
 On Windows the same in PowerShell with `install.ps1`. After this one update by hand, the button
-does it on Linux and macOS.
+does it on Linux and macOS. Without access to github.com: replace the binary in the same place and
+run `stellwerk-agent service install` again, which restarts it.
 
 Agent and server of adjacent versions work together, with one exception: agents up to v0.1.1 sign
 in the older way (only via the nonce), which newer servers reject; so update those agents together
