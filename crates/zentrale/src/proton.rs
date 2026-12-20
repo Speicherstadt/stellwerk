@@ -139,4 +139,26 @@ mod tests {
         std::os::unix::fs::symlink(elsewhere.path(), root.path().join("link")).unwrap();
         assert!(find_prefixes(root.path()).is_empty());
     }
+
+    /// Ein Prefix, dessen `drive_c` oder `system.reg` nur ein Link ist, zählt nicht.
+    #[cfg(unix)]
+    #[test]
+    fn a_prefix_needs_real_drive_c_and_registry() {
+        let root = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        prefix_at(elsewhere.path(), "prefix");
+        let real = elsewhere.path().join("prefix");
+
+        let linked_drive = root.path().join("linked-drive");
+        fs::create_dir_all(&linked_drive).unwrap();
+        fs::write(linked_drive.join("system.reg"), "WINE REGISTRY Version 2\n").unwrap();
+        std::os::unix::fs::symlink(real.join("drive_c"), linked_drive.join("drive_c")).unwrap();
+
+        let linked_registry = root.path().join("linked-registry");
+        fs::create_dir_all(linked_registry.join("drive_c")).unwrap();
+        std::os::unix::fs::symlink(real.join("system.reg"), linked_registry.join("system.reg"))
+            .unwrap();
+
+        assert!(find_prefixes(root.path()).is_empty());
+    }
 }
