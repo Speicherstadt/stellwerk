@@ -373,7 +373,7 @@ StatusNotifierItem with a dbusmenu, directly on zbus: `view.rs` is the pure part
 the pixmaps, `watcher.rs` registers with the panel whenever `org.kde.StatusNotifierWatcher`
 appears on the session bus (`NameOwnerChanged`, no polling). The item has no `Activate` method,
 since GNOME's AppIndicator extension and Plasma before 6.4 handle a menu-only item badly otherwise.
-Without a session bus or a panel the task ends or waits, and the agent runs as before. The agent's
+Without a session bus or a panel the task ends or waits, and the agent runs without it. The agent's
 tasks (monitor, tray) live in a `JoinSet` and end with it.
 
 ## Engine { #engine }

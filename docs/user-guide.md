@@ -330,6 +330,6 @@ panel that shows StatusNotifierItems: KDE Plasma does; GNOME needs the AppIndica
 (Ubuntu has it switched on). If the service starts before you log in (lingering), the icon appears
 when the panel starts, and again after the panel restarts. Without such a panel, or if you run the
 agent as a system service of your own (it has no session bus), there is no icon and the agent works
-as before. To leave it out, add `Environment=STELLWERK_TRAY=0` with
+without it. To leave it out, add `Environment=STELLWERK_TRAY=0` with
 `systemctl --user edit stellwerk-agent` and restart the service. macOS and Windows have no icon
 yet.
