@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Device, Overview } from "../api/types";
+import type { Device, Live, Overview } from "../api/types";
 import { demoLive, demoState } from "../demo/fixtures";
 import { deviceMeta, deviceState, folderIssues, issueText, sortDevices } from "./device-state";
 import { deviceSummary } from "./live";
@@ -96,6 +96,46 @@ describe("folderIssues", () => {
     expect(issues("steamdeck")).toEqual(["PAW Patrol World: eigene Fassung"]);
     expect(issues("macbook")).toEqual([]);
     expect(issues("pixel")).toEqual(["Documents: Einladung offen"]);
+  });
+
+  it("puts an error before changes of its own, so the card's one action goes to the error", () => {
+    // laptop keeps 3 files of its own in Projects, which comes before Documents (2 errors).
+    const laptop = live.devices.laptop as Live["devices"][string];
+    const projects = laptop.folders.projects as Live["devices"][string]["folders"][string];
+    const own: Live = {
+      ...live,
+      devices: {
+        ...live.devices,
+        laptop: {
+          ...laptop,
+          folders: { ...laptop.folders, projects: { ...projects, localChanges: 3 } },
+        },
+      },
+    };
+    const issues = folderIssues(overview, own, byId("laptop"));
+    expect(issues.map((i) => `${i.label}: ${issueText(i)}`)).toEqual([
+      "Documents: Fehler",
+      "Projects: eigene Fassung",
+    ]);
+  });
+
+  it("shows no invitation on a device with the agent, which takes folders itself", () => {
+    // The hub offers Documents to macbook, whose agent has not applied it yet.
+    const offered = {
+      ...live,
+      hub: {
+        ...live.hub,
+        completion: {
+          ...live.hub.completion,
+          documents: {
+            ...live.hub.completion.documents,
+            macbook: { percent: 0, needBytes: 1, needItems: 1, share: "offered" as const },
+          },
+        },
+      },
+    };
+    expect(folderIssues(overview, offered, byId("macbook"))).toEqual([]);
+    expect(deviceState(overview, offered, byId("macbook"), NOW).text).toBe("Update verfügbar");
   });
 });
 
