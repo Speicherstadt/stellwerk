@@ -168,3 +168,16 @@ test("unsaved rows outlive leaving the page and follow what is saved elsewhere",
   await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveCount(0);
 });
+
+test("saved rows show what the server made of them", async ({ page }) => {
+  await page.goto("/folders");
+  await page.getByRole("link", { name: /Projects/ }).click();
+  const path = page.getByLabel("Pfad auf laptop");
+  await expect(path).not.toHaveValue("");
+  const before = await path.inputValue();
+  // Without a path the share keeps the one it has.
+  await path.fill("");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(path).toHaveValue(before);
+  await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveCount(0);
+});

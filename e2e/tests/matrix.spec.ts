@@ -109,3 +109,19 @@ test("a draft outlives a look at the files of a device", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Photos auf laptop: Aus/ })).toBeVisible();
   await expect(page.getByText("ungespeicherte Änderung")).toBeHidden();
 });
+
+test("an applied draft is gone and does not undo a later change elsewhere", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await page.getByRole("button", { name: "Anwenden" }).click();
+  await expect(page.getByText(/^Angewendet/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Photos", exact: true }).click();
+  await page.getByRole("combobox", { name: "Modus für laptop" }).click();
+  await page.getByRole("option", { name: "Nur empfangen" }).click();
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Übersicht" }).click();
+  await expect(page.getByRole("button", { name: /^Photos auf laptop: Empfangen/ })).toBeVisible();
+  await expect(page.getByText("ungespeicherte Änderung")).toHaveCount(0);
+});
