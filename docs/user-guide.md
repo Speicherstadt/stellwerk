@@ -79,7 +79,7 @@ One row per folder, one column per device, plus the **Server** column to the lef
   version* (a device that only receives keeps a version of its own) or the number of open
   conflicts.
 - **Under the device name**: online or how long offline, and its operating system.
-- **On a phone** the matrix turns into one block per folder with its devices as a list. Each device
+- **On a phone held upright** the matrix turns into one block per folder with its devices as a list. Each device
   has a list to **pick its mode** instead of clicking through; the bar with **Apply** stays at the
   bottom of the screen, and **72 % – Why?** under the device opens its reasons.
 
