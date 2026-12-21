@@ -18,25 +18,45 @@ use stellwerk_zentrale::files;
 use stellwerk_zentrale::store::now;
 
 const ZONE: &str = "Europe/Berlin";
+/// Dieselbe Zone als POSIX-Regel, wie sie `TZ` auch tragen darf (POSIX.1, 8.3).
+const POSIX_ZONE: &str = "CET-1CEST,M3.5.0,M10.5.0/3";
 
 /// Läuft der Test nicht in [`ZONE`], startet er sein eigenes Programm mit `TZ` neu und
 /// prüft dessen Ergebnis; `true` heißt, der Test läuft schon in der Zone.
 fn in_zone(test: &str) -> bool {
-    if std::env::var("TZ").as_deref() == Ok(ZONE) {
+    in_zone_named(test, ZONE)
+}
+
+fn in_zone_named(test: &str, zone: &str) -> bool {
+    if std::env::var("TZ").as_deref() == Ok(zone) {
         return true;
     }
     let status = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env("TZ", ZONE)
+        .env("TZ", zone)
         .status()
         .unwrap();
-    assert!(status.success(), "{test} with TZ={ZONE}: {status}");
+    assert!(status.success(), "{test} with TZ={zone}: {status}");
     false
 }
 
 #[test]
 fn conflicts_and_versions_carry_the_right_time_outside_utc() {
     if in_zone("conflicts_and_versions_carry_the_right_time_outside_utc") {
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(conflicts_and_versions());
+    }
+}
+
+/// `TZ` als POSIX-Regel: Zentrale und Hub-Syncthing müssen dieselbe Ortszeit sehen, sonst liegen
+/// Versionen und Konfliktkopien um den Versatz daneben (#92).
+#[test]
+fn a_posix_rule_in_tz_gives_the_same_time_as_syncthing() {
+    if in_zone_named(
+        "a_posix_rule_in_tz_gives_the_same_time_as_syncthing",
+        POSIX_ZONE,
+    ) {
         tokio::runtime::Runtime::new()
             .unwrap()
             .block_on(conflicts_and_versions());
