@@ -20,6 +20,7 @@ use crate::model::{Device, DeviceKind};
 use crate::pairing::{code_hash, new_nonce, verify_hello};
 use crate::store::{self, Enrolled, NewDevice, now};
 use crate::waiting::{Decision, Refused};
+use crate::webhook::{self, Event};
 
 /// How long an agent has to answer the challenge.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(30);
@@ -144,6 +145,7 @@ async fn record_applied(app: &App, device_id: &str, applied: Applied) {
             .store()
             .add_event(at, Some(device_id), None, "error", &text)
             .await;
+        webhook::notify(app, Event::Error, Some(device_id), None, &text).await;
     }
 }
 

@@ -22,11 +22,42 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 | `--lan-pairing` (`STELLWERK_LAN_PAIRING`) | `true` | announce the server via mDNS and let devices without a code wait for approval; `false` turns both off |
 | `--syncthing` (`STELLWERK_SYNCTHING`) | download the pinned release | use this Syncthing binary instead (the image sets `/opt/syncthing/syncthing`) |
 | `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
+| `--webhook-url` (`STELLWERK_WEBHOOK_URL`) | – | send a notice to this `http`/`https` address on a new conflict, an error applying the configuration on a device and a device away too long ([Webhook](#webhook)) |
+| `--webhook-away-hours` (`STELLWERK_WEBHOOK_AWAY_HOURS`) | `72` | how long a device may be offline before the webhook reports it |
 | `--version`, `--help` | | |
 
 `set-password` stores the password's argon2id hash and logs out every session. At a terminal it
 asks twice and doesn't show what you type; otherwise it reads one line from standard input, e.g.
 `stellwerk set-password <<< 'a long password'`.
+
+### Webhook { #webhook }
+
+With `--webhook-url` the server sends a small JSON by `POST` when something needs attention, so
+ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening the UI:
+
+```json
+{
+  "event": "conflict",
+  "at": 1797845400,
+  "device": "laptop",
+  "folder": "Documents",
+  "text": "notes/plan.txt",
+  "lastSeen": null,
+  "message": "Conflict in Documents: notes/plan.txt"
+}
+```
+
+| `event` | When | `text` |
+|---|---|---|
+| `conflict` | a new conflict on the hub, once | the path of the original in the folder |
+| `error` | a device could not apply part of the configuration | the device's error |
+| `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts | empty; `lastSeen` is when it was last connected |
+
+`at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none
+applies; `message` is one English sentence to show as it is. The body holds names, never file
+contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
+down or slow holds nothing up, and the failure goes to the log (without the address, which may
+carry a token). Conflicts already on the hub when the server starts are not reported again.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 
@@ -144,6 +175,7 @@ server cannot be reached.
 | live status from a device | on change, at most about once a second |
 | activity “changed N files” | counted per device and folder over 30 seconds |
 | conflict scan on the hub | every 30 seconds |
+| webhook | a device away is checked every minute; each notice gets 10 s |
 | conflict diff | text files up to 256 KB |
 | versions on the hub | staggered, kept for 365 days |
 | default path of a new share | `~/Stellwerk/<folder name>` |

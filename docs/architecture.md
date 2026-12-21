@@ -287,6 +287,11 @@ second.
   cut to 1,000 characters, an agent's report adds at most 20 errors plus one line with the rest,
   and every 100th entry removes everything older than a year or beyond the newest 50,000
   (`crates/zentrale/src/store/events.rs`).
+- With `--webhook-url`, a new conflict, an agent's error and a device away for longer than the
+  set time also go out as a small JSON by `POST` (`crates/zentrale/src/webhook.rs`). Each notice
+  is its own task with a 10 s timeout, so a dead receiver only shows up in the log. Which devices
+  were reported as away is kept in memory; the first conflict scan after a start reports nothing,
+  because the hub Syncthing only runs with the server. Format: [Reference](reference.md#webhook).
 - The UI gets everything via `/api/ws`: an `update` with revision, devices online and the live
   state per change (throttled to 300 ms). The status goes straight into the Query cache; a new
   revision or a new online state reloads the overview.

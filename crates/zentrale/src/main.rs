@@ -1,5 +1,6 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use stellwerk_engine::process::shutdown_signal;
@@ -9,6 +10,7 @@ use stellwerk_zentrale::healthcheck;
 use stellwerk_zentrale::password_prompt::read_password;
 use stellwerk_zentrale::server::{Options, start};
 use stellwerk_zentrale::store::Store;
+use stellwerk_zentrale::webhook;
 
 /// Stellwerk Zentrale: central web UI to manage Syncthing on all your devices.
 #[derive(Parser)]
@@ -77,6 +79,13 @@ struct Serve {
     /// pairing command, so devices trust it without setup.
     #[arg(long, env = "STELLWERK_CA_CERT")]
     ca_cert: Option<PathBuf>,
+    /// Send a small JSON by POST to this address on a new conflict, an error applying the
+    /// configuration on a device, and a device away longer than --webhook-away-hours.
+    #[arg(long, env = "STELLWERK_WEBHOOK_URL")]
+    webhook_url: Option<String>,
+    /// Hours a device may be offline before the webhook reports it.
+    #[arg(long, env = "STELLWERK_WEBHOOK_AWAY_HOURS", default_value_t = 72)]
+    webhook_away_hours: u64,
 }
 
 #[tokio::main]
@@ -108,6 +117,13 @@ async fn serve(data_dir: PathBuf, serve: Serve) -> anyhow::Result<()> {
         activity_window: stellwerk_zentrale::hub::ACTIVITY_WINDOW,
         lan_pairing: serve.lan_pairing,
         ca_cert: serve.ca_cert,
+        webhook: serve
+            .webhook_url
+            .as_deref()
+            .map(|url| {
+                webhook::Settings::new(url, Duration::from_secs(serve.webhook_away_hours * 3600))
+            })
+            .transpose()?,
     };
     let listener = tokio::net::TcpListener::bind(serve.listen).await?;
     let mut running = start(&options, listener).await?;

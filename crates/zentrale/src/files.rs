@@ -16,6 +16,7 @@ use crate::desired::hub_path;
 use crate::local_time;
 use crate::model::{Config, Folder};
 use crate::store::{self, now};
+use crate::webhook::{self, Event};
 
 /// How often the hub's folders are searched for conflict copies.
 pub const SCAN_INTERVAL: Duration = Duration::from_secs(30);
@@ -129,6 +130,8 @@ pub async fn scan(app: &App) -> Result<()> {
         .iter()
         .flat_map(|(folder, list)| list.iter().map(move |c| (folder.clone(), c.path.clone())))
         .collect();
+    // Conflicts already there at the start were reported before the restart.
+    let report = app.conflicts_scanned();
     for (folder, list) in &found {
         for conflict in list
             .iter()
@@ -139,6 +142,16 @@ pub async fn scan(app: &App) -> Result<()> {
                 .store()
                 .add_event(now(), device, Some(folder), "conflict", &conflict.original)
                 .await;
+            if report {
+                webhook::notify(
+                    app,
+                    Event::Conflict,
+                    device,
+                    Some(folder),
+                    &conflict.original,
+                )
+                .await;
+            }
         }
     }
     app.set_conflicts(found);

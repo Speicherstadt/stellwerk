@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use crate::app::App;
 use crate::model::Hub;
 use crate::store::Store;
-use crate::{agents, api, ca, files, headers, hub, mcp, web};
+use crate::{agents, api, ca, files, headers, hub, mcp, web, webhook};
 
 /// How long [`Running::stop`] waits for open HTTP requests.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -38,6 +38,8 @@ pub struct Options {
     pub lan_pairing: bool,
     /// The private CA behind the Zentrale's HTTPS, for devices to trust ([`ca`]).
     pub ca_cert: Option<PathBuf>,
+    /// Where notices of conflicts, errors and absent devices go ([`webhook`]).
+    pub webhook: Option<webhook::Settings>,
 }
 
 /// A running Zentrale.
@@ -45,7 +47,7 @@ pub struct Running {
     pub app: App,
     pub addr: SocketAddr,
     hub: Instance,
-    hub_tasks: [JoinHandle<()>; 3],
+    tasks: Vec<JoinHandle<()>>,
     server: JoinHandle<std::io::Result<()>>,
     shutdown: oneshot::Sender<()>,
 }
@@ -101,6 +103,11 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
     ));
 
     let conflicts = tokio::spawn(files::watch(app.clone()));
+    let mut tasks = vec![hub_reconcile, hub_watch, conflicts];
+    if let Some(settings) = &options.webhook {
+        tasks.push(webhook::enable(&app, settings.clone())?);
+        tracing::info!("webhook on");
+    }
 
     let addr = listener.local_addr()?;
     let (shutdown, stopped) = oneshot::channel();
@@ -116,7 +123,7 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
         app,
         addr,
         hub,
-        hub_tasks: [hub_reconcile, hub_watch, conflicts],
+        tasks,
         server,
         shutdown,
     })
@@ -144,7 +151,7 @@ impl Running {
             tracing::warn!("requests still open after the grace period; stopping anyway");
             server.abort();
         }
-        self.hub_tasks.iter().for_each(JoinHandle::abort);
+        self.tasks.iter().for_each(JoinHandle::abort);
         self.hub.stop().await?;
         Ok(())
     }

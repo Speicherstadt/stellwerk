@@ -26,3 +26,4 @@ pub mod server;
 pub mod store;
 pub mod waiting;
 pub mod web;
+pub mod webhook;
