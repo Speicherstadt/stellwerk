@@ -119,6 +119,28 @@ describe("why a device is not at 100 %", () => {
     );
   });
 
+  it("says how many files a cut list shows of how many, and where to find more", () => {
+    const office = { ...deck, device: byId("office"), missing: 202 };
+    const cut = demoWhy({
+      folderId: "projects",
+      deviceId: "office",
+      mode: "sendReceive",
+      online: false,
+      missing: 202,
+      reverted: false,
+      now,
+      limit: 1_000,
+    });
+    const listed = cut.items.length;
+    expect(listed).toBeLessThan(202);
+    expect(summarize(cut, office).notes).toContain(
+      `Die Liste zeigt ${listed} von 202 betroffenen Dateien. Weitere holt „Mehr Dateien laden“ unter der Liste.`,
+    );
+    expect(summarize(cut, { ...office, canLoadMore: false }).notes).toContain(
+      `Die Liste zeigt ${listed} von 202 betroffenen Dateien; mehr zeigt Stellwerk hier nicht an.`,
+    );
+  });
+
   it("puts failures first and names what is missing", () => {
     const full: WhyItem = {
       ...save(),
