@@ -32,20 +32,7 @@ pub async fn add(
     _: Admin,
     Json(phone): Json<NewPhone>,
 ) -> ApiResult<(StatusCode, Json<DeviceView>)> {
-    let syncthing_id = app
-        .hub_client()
-        .canonical_device_id(&phone.syncthing_id)
-        .await
-        .map_err(|err| {
-            tracing::warn!(%err, "the hub could not check a device ID");
-            ApiError::new(StatusCode::BAD_GATEWAY, "the hub did not answer")
-        })?
-        .map_err(|why| {
-            ApiError::new(
-                StatusCode::BAD_REQUEST,
-                format!("not a Syncthing device ID: {why}"),
-            )
-        })?;
+    let syncthing_id = canonical_id(&app, &phone.syncthing_id).await?;
     if syncthing_id == app.hub().syncthing_id {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
@@ -64,6 +51,24 @@ pub async fn add(
         .await;
     app.changed().await?;
     Ok((StatusCode::CREATED, Json(device_view(&app, device))))
+}
+
+/// The canonical form of a typed device ID, checked by the hub's Syncthing: `400` for text
+/// that is no device ID, `502` only when the hub does not answer.
+async fn canonical_id(app: &App, text: &str) -> ApiResult<String> {
+    app.hub_client()
+        .canonical_device_id(text)
+        .await
+        .map_err(|err| {
+            tracing::warn!(%err, "the hub could not check a device ID");
+            ApiError::new(StatusCode::BAD_GATEWAY, "the hub did not answer")
+        })?
+        .map_err(|why| {
+            ApiError::new(
+                StatusCode::BAD_REQUEST,
+                format!("not a Syncthing device ID: {why}"),
+            )
+        })
 }
 
 /// The name the phone gave itself when it knocked at the hub, empty if it did not knock.
@@ -94,6 +99,7 @@ pub async fn dismiss(
     _: Admin,
     Path(syncthing_id): Path<String>,
 ) -> ApiResult<StatusCode> {
+    let syncthing_id = canonical_id(&app, &syncthing_id).await?;
     app.hub_client()
         .dismiss_pending_device(&syncthing_id)
         .await
