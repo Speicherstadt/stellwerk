@@ -87,6 +87,20 @@ describe("the reason for a file", () => {
     expect(missingText(save({ reason: "deletePending" }), "device")).toBe("noch da");
     expect(missingText(save({ reason: "localOnly" }), "server")).toBe("nicht vorhanden");
   });
+
+  it("says a file is still there when deleting it failed", () => {
+    // Die Liste dessen, was dem Gerät fehlt, nennt nur den Stand vom Server: dort gelöscht.
+    const { server } = save();
+    if (!server) throw new Error("no server version");
+    const failed = save({
+      reason: "failed",
+      failure: "noPermission",
+      device: null,
+      server: { ...server, size: 0, deleted: true },
+    });
+    expect(missingText(failed, "device")).toBe("noch da");
+    expect(missingText({ ...failed, server }, "device")).toBe("noch nicht da");
+  });
 });
 
 describe("what holds for the whole device", () => {
