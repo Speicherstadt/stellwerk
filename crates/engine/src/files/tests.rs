@@ -195,3 +195,23 @@ fn a_kept_copy_stays_inside_the_folder() {
     assert_eq!(escaped.len(), 2, "{escaped:?}");
     assert!(!root.join(".stversions").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn files_within_the_folder_do_not_lead_through_symbolic_links() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("secret.txt"), "secret").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
+    std::fs::create_dir_all(root.path().join("a/b")).unwrap();
+    std::fs::write(root.path().join("a/b/plain.txt"), "plain").unwrap();
+
+    assert!(file_within(root.path(), Path::new("link/secret.txt")).is_none());
+    assert!(
+        file_within(root.path(), Path::new("a/b")).is_none(),
+        "a directory"
+    );
+    assert!(file_within(root.path(), Path::new("a/missing.txt")).is_none());
+    let (full, meta) = file_within(root.path(), Path::new("a/b/plain.txt")).unwrap();
+    assert_eq!((full, meta.len()), (root.path().join("a/b/plain.txt"), 5));
+}

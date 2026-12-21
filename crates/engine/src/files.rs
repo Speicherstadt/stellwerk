@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::error::{Error, Result, io_at};
 
 mod tag;
-pub use tag::{Offset, format_tag, parse_tag, tag_filename, utc};
+pub use tag::{Offset, format_tag, parse_tag, tag_filename, utc, version_file};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
 pub const VERSIONS_DIR: &str = ".stversions";
@@ -176,6 +176,26 @@ pub fn regular_file(path: &Path) -> Option<std::fs::Metadata> {
     std::fs::symlink_metadata(path)
         .ok()
         .filter(std::fs::Metadata::is_file)
+}
+
+/// The regular file at `relative` under `root`, if no directory on the way is a symbolic link:
+/// a device can sync a link to a directory outside the folder, and the path must not lead
+/// through it. `None` for anything else.
+pub fn file_within(root: &Path, relative: &Path) -> Option<(PathBuf, std::fs::Metadata)> {
+    let full = root.join(relative);
+    let mut dir = root.to_path_buf();
+    let parents = relative
+        .parent()
+        .map(Path::components)
+        .into_iter()
+        .flatten();
+    for part in parents {
+        dir.push(part);
+        if !std::fs::symlink_metadata(&dir).ok()?.is_dir() {
+            return None;
+        }
+    }
+    regular_file(&full).map(|meta| (full, meta))
 }
 
 fn slashes(path: &Path) -> String {

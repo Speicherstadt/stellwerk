@@ -283,10 +283,21 @@ Changes to modes and paths collect until you click **Save**; that applies them a
 
 The **Server** row shows the hub's full copy with versions.
 
-**Versions** tab: every file the hub has older versions of, with a search. When a device changes or
-deletes a file, the hub keeps the previous version. **Restore** puts the chosen version back as the
-current file; the file it replaces becomes a version itself, so a restore can be undone. The devices
-get the restored file with the next sync.
+**Versions** tab: every file the hub has older versions of, as a tree of its directories. When a
+device changes or deletes a file, the hub keeps the previous version; the line above the tree says
+how long it keeps them and how far back the oldest goes.
+
+- **Find a file**: search by path, or tick **Deleted only** for the files that are no longer in the
+  folder. A deleted file is crossed out and marked *deleted*.
+- **Look at a version**: click a file to see its versions, then **View**. Text shows next to the
+  file in the folder now, with the changed lines marked; **Download** saves the version as a file.
+- **Restore one version**: **Restore** next to it, or **Restore this version** in the view. The
+  chosen version becomes the current file; the file it replaces becomes a version itself, so a
+  restore can be undone.
+- **Restore several files**: tick files or whole directories; **Restore newest versions** gives each
+  ticked file its newest version back, so a deleted directory comes back in one step.
+
+The devices get restored files with the next sync.
 
 **Conflicts** tab: this folder's open conflicts ([Conflicts](#conflicts)).
 
