@@ -12,7 +12,7 @@ server the way you would protect the devices themselves.
 | **Server** (root on the host, or the container's volume) | read and change every synced file in the hub's copy, the database and the hub's identity |
 | **A paired device** | send its changes into the folders it holds in mode Both or Send only; they reach the server and every other device of those folders |
 | **Someone on the LAN** | ask to be paired without a code; only becomes a device once the admin approves it |
-| **Someone on the internet** | reach the login page and the agents' sign-in, if the web port is public |
+| **Someone on the internet** | reach the login page, the agents' sign-in and `/api/health` (only `200` or `503`), if the web port is public |
 
 **The agent follows the server.** It sets up its Syncthing the way the desired state says,
 including a folder's local path, with the rights of the user it runs as. It doesn't restrict
@@ -87,11 +87,12 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
   stores only its SHA-256, and the UI shows it once.
 - A token is sent as `Authorization: Bearer …`. The browser never sends it on its own, so it
   needs no CSRF token.
-- Its scope limits it: **Read** sees the overview, the status, the activity and the folders on
-  the devices; **Manage** also creates and renames folders, sets ignore patterns and applies
-  shares. Removing or blocking devices, pairing, deleting folders, conflicts, versions and the
-  tokens themselves are denied to every token (`403`), so a leaked token can't let a device in or
-  throw one out.
+- Its scope limits it: **Read** sees the overview, the status, the activity, the leftovers on the
+  server and the folders on the devices; **Manage** also creates and renames folders, sets ignore
+  patterns and how long the hub keeps versions (shorter or off loses old versions at Syncthing's
+  next cleanup), and applies shares. Removing or blocking devices, pairing, deleting folders or
+  leftovers, conflicts, restoring versions and the tokens themselves are denied to every token
+  (`403`), so a leaked token can't let a device in or throw one out.
 - A token with **Manage** can still share a folder with any paired device, under any path there:
   treat it like the admin password. Use **Read** where that is enough, give every script and every
   assistant its own token, and revoke the ones you no longer need (the list shows when each was

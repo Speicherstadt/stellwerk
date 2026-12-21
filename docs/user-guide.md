@@ -167,7 +167,8 @@ matrix (or when pairing a device).
 ### Leftovers on the server { #leftovers }
 
 A directory on the server that no folder uses any more, usually the copy of a removed folder, is
-listed under **Leftovers on the server** with its size, versions included. The card is only there
+listed under **Leftovers on the server** by its folder ID (its directory name under
+`folders/` in the data directory) with its size, versions included. The card is only there
 when there is something. **Delete** (the bin) removes the directory with everything in it, after
 asking; this cannot be undone. Stellwerk never deletes one on its own.
 
@@ -240,7 +241,8 @@ get the restored file with the next sync.
   files on the devices stay. A dialog asks what happens to the copy on the server: by default it
   stays, with its versions, and shows up under [Leftovers on the server](#leftovers), so a folder
   removed by mistake can still be fetched from there. Ticking **Also delete the copy on the server
-  with all versions** deletes it as soon as the server's Syncthing has let go of the folder.
+  with all versions** deletes it once the server's Syncthing has let go of the folder; if that takes
+  longer than 30 seconds, the dialog says so and the copy stays under Leftovers on the server.
 
 ## Conflicts { #conflicts }
 
@@ -271,11 +273,11 @@ it and create a new one.
 
 | Scope | May |
 |---|---|
-| **Read** | the overview, the live status, the activity and the folders on a device (the folder picker) |
-| **Manage** | also create and rename folders, set ignore patterns and apply shares |
+| **Read** | the overview, the live status, the activity, the leftovers on the server and the folders on a device (the folder picker) |
+| **Manage** | also create and rename folders, set ignore patterns and how long the server keeps versions, and apply shares |
 
-Removing or blocking devices, pairing, deleting folders, conflicts, versions and the tokens
-themselves need the login in the browser, whatever the scope. The list shows when each token was
+Removing or blocking devices, pairing, deleting folders or leftovers, conflicts, restoring
+versions and the tokens themselves need the login in the browser, whatever the scope. The list shows when each token was
 created and last used. **Revoke** turns it away at once. A new admin password revokes every token.
 
 A token is sent as `Authorization: Bearer stw_…`:

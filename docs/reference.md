@@ -199,7 +199,7 @@ server cannot be reached.
 | conflict scan on the hub | every 30 seconds |
 | webhook | a device away is checked every minute; each notice gets 10 s |
 | conflict diff | text files up to 256 KB |
-| versions on the hub | staggered, kept for 365 days |
+| versions on the hub | staggered, 365 days for a new folder; per folder off, 30 or 90 days, 1 or 3 years ([Settings](user-guide.md#settings-rename-ignore-patterns-remove)) |
 | default path of a new share | `~/Stellwerk/<folder name>` |
 | search on a device | 8 levels deep, 50 hits, 10 s on the device; the server waits 15 s |
 | folder picker response | the server waits 5 s |
@@ -207,7 +207,7 @@ server cannot be reached.
 ## REST API { #rest-api }
 
 The web UI uses the API under `/api`; it is not a stable public interface yet. Every request except
-`/api/session` and `/api/login` needs the session cookie, and every change also needs the
+`/api/session`, `/api/login` and `/api/health` needs the session cookie, and every change also needs the
 `X-CSRF-Token` header with the token from the login. Scripts use an [API token](user-guide.md#api-tokens)
 instead: `Authorization: Bearer stw_…`, no CSRF token. The endpoints, and which of them a token may
 call, are listed in [Architecture](architecture.md#login-and-api). AI assistants use the
