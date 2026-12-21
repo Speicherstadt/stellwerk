@@ -215,7 +215,7 @@ Running a real server and an agent locally, the tests and releases:
 |---|---|
 | `crates/protocol` | Messages between agent and server, desired state |
 | `crates/engine` | Syncthing control and reconciler |
-| `crates/agent` | `stellwerk-agent` on every device |
+| `crates/agent` | `stellwerk-agent` on every computer |
 | `crates/zentrale` | `stellwerk`: axum server, SQLite, the embedded UI |
 | `web` | React UI, embedded in the server; `src/demo/` contains the demo data |
 | `e2e` | Playwright tests against the UI in demo mode |
