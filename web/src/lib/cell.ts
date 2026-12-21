@@ -1,7 +1,7 @@
 import type { Device, Folder, Live, Overview } from "../api/types";
 import { m } from "../paraglide/messages.js";
 import { keepsOwn, syncProgress } from "./live";
-import { type CellMode, cellKey, cellMode, type Draft, isWaiting } from "./matrix";
+import { type CellMode, cellMode, type Draft, isWaiting, storedMode } from "./matrix";
 import { invitation } from "./phones";
 import { hasReason } from "./why";
 
@@ -35,7 +35,8 @@ export function cellState(
   device: Device,
 ): CellState {
   const mode = cellMode(overview, draft, folder.id, device.id);
-  const changed = draft.has(cellKey(folder.id, device.id));
+  // The draft may hold what was saved elsewhere meanwhile: no change any more, as in `draftChanges`.
+  const changed = mode !== storedMode(overview, folder.id, device.id);
   const waiting = !changed && mode !== "off" && isWaiting(device, overview.revision);
   const done = syncProgress(live, folder.id, device.id);
   const percent = done?.percent ?? 100;
