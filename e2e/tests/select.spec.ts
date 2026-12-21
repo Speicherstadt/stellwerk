@@ -11,11 +11,16 @@ test("the select works with the keyboard and marks the chosen entry", async ({ p
   await page.keyboard.press("Enter");
   const list = page.getByRole("listbox");
   await expect(list).toBeVisible();
-  await expect(page.getByRole("option", { name: "Verwalten" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.keyboard.press("ArrowDown");
+  const chosen = page.getByRole("option", { name: "Verwalten" });
+  await expect(chosen).toHaveAttribute("aria-selected", "true");
+  // Radix moves the focus into the list and onto the chosen entry over a few frames after it
+  // opens; under load a key can land before that and the focus be set back. So each step waits
+  // for the focus it leads to.
+  await expect(chosen).toBeFocused();
+  await expect(async () => {
+    if (await chosen.evaluate((el) => el === document.activeElement)) await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("option", { name: "Lesen" })).toBeFocused({ timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Enter");
   await expect(list).toBeHidden();
   await expect(scope).toHaveText("Lesen");

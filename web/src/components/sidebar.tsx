@@ -143,7 +143,7 @@ function StatusBox({ link }: { link: LinkState }) {
           target="_blank"
           rel="noreferrer"
           title={m.nav_release_notes()}
-          className="inline-flex min-h-6 items-center self-start font-mono text-xs text-dim hover:text-strong"
+          className="inline-flex min-h-6 items-center self-start font-mono text-xs text-dim hover:text-strong pointer-coarse:min-h-11"
         >
           {m.app_version({ version: overview.version })}
         </a>
