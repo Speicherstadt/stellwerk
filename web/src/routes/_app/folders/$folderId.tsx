@@ -86,7 +86,7 @@ function FolderPage() {
         role="tablist"
         aria-label={m.folder_tabs()}
         // Scrolls sideways on a phone; the line is a shadow, so no tab hangs out of the box.
-        className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)]"
+        className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--line)]"
       >
         {TABS.map((t) => (
           <button

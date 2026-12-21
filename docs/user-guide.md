@@ -4,9 +4,9 @@ What each part of the web UI does and what happens on the devices when you use i
 available in German and English; it follows the browser's language, and **DE | EN** at the bottom
 of the sidebar switches it (the browser remembers the choice). Next to it, three buttons choose the
 colour scheme the same way: like the system, light or dark. Below them, a box shows the server's
-state, its address, the current revision and the version of the installed server, linked to its
-release notes. On narrow screens the sidebar becomes a bar at the top with the same entries; the
-login page has the language and colour scheme buttons too.
+state, the current revision, the version of the installed server, linked to its release notes,
+and on wide screens the server's address. On narrow screens the sidebar becomes a bar at the top
+with the same entries; the login page has the language and colour scheme buttons too.
 
 ## Terms { #begriffe }
 
