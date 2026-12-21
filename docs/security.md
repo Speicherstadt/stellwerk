@@ -157,5 +157,5 @@ publish a malicious version, and the agents would trust it.
 
 ## Reporting a vulnerability { #eine-schwachstelle-melden }
 
-Please don't open a public issue. Use GitHub's private
-[security advisory](https://github.com/Speicherstadt/stellwerk/security/advisories/new) instead.
+How to report one privately and which versions get fixes is in
+[`SECURITY.md`](https://github.com/Speicherstadt/stellwerk/blob/main/SECURITY.md).
