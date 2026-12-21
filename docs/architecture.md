@@ -89,9 +89,9 @@ field (`crates/protocol/src/messages.rs`).
 | Server → agent | `search` | a request ID, a start path (empty for the home directory) and a name to search for |
 | Agent → server | `matches` | the answer under the same ID: the start directory, the directories whose name contains every word of the search (shallower first, nothing below a match), and whether the search stopped early; or why it could not start |
 | Server → agent | `outOfSync` | only to agents that report `can_explain`: a request ID, a folder, the paths the hub counts as missing there and a limit |
-| Agent → server | `outOfSyncFiles` | the answer under the same ID: per file the local and the global version (size, time, who made it, deleted), whether it is a local change, ignored, needed or being transferred; the files that failed with Syncthing's message; the conflict copies in the folder on disk; whether the list was cut |
+| Agent → server | `outOfSyncFiles` | the answer under the same ID: per file the local and the global version (size, time, who made it, deleted), whether it is a local change, ignored, needed or being transferred; the files that failed with Syncthing's message; the conflict copies in the folder on disk; whether the list was cut; or why it failed |
 | Server → agent | `revert` | only to agents that report `can_explain`: a request ID and a folder that the device only receives |
-| Agent → server | `reverted` | the answer under the same ID: where the agent put a copy of each file it gave up |
+| Agent → server | `reverted` | the answer under the same ID: where the agent put a copy of each file it gave up; or why it failed |
 | Server → agent | `rejected` | why; the socket closes |
 
 The desired state is always complete, never a diff: an agent that was offline for three days
@@ -370,11 +370,11 @@ answer (`protocol::out_of_sync::MAX_FILES`).
 
 `crates/zentrale/src/why.rs` turns both into one reason per file, a pure function with unit tests:
 transferring, waiting, deletion pending, just finished, kept local (changed on a device that only
-receives; Syncthing keeps it there and announces it as invalid with an empty version, so the others
-count it as missing, lib/model/folder_recvonly.go), deleted locally, only on the device, ignored,
-failed (no permission, no space, other). It compares the modification times, as Syncthing does
-when it settles a conflict (lib/protocol/bep_fileinfo.go, `WinsConflict`), and maps short device
-IDs to devices or the server. Without the agent's answer the reasons rest on the hub's view.
+receives and counted as missing by the others, lib/model/folder_recvonly.go; see [Live
+status](#live-status-und-aktivitat)), deleted locally, only on the device, ignored, failed (no
+permission, no space, other). It compares the modification times, as Syncthing does when it settles
+a conflict (lib/protocol/bep_fileinfo.go, `WinsConflict`), and maps short device IDs to devices or
+the server. Without the agent's answer the reasons rest on the hub's view.
 
 **Revert** (`POST …/revert`, agent message `revert`): Syncthing's `POST /rest/db/revert` resets the
 versions of the local changes so the next pull replaces them, and deletes files only the device has
