@@ -740,3 +740,49 @@ async fn only_an_agent_that_can_update_itself_is_asked_to() {
     let (status, _) = browser.send(&router, "POST", &path, None).await;
     assert_eq!(status, StatusCode::CONFLICT);
 }
+
+/// Angriff: Ein Token mit „Verwalten“ (geleakt oder in einem Assistenten) kürzt die Versionen
+/// auf dem Hub auf einen Tag; Syncthing löscht beim nächsten Aufräumen alles Ältere, ohne
+/// Rückfrage. Versionen sind laut docs/user-guide.md und docs/security.md der Anmeldung im
+/// Browser vorbehalten; die Einstellung muss bleiben, wie sie war.
+#[tokio::test]
+async fn angriff_ein_token_mit_manage_kuerzt_die_versionen_nicht() {
+    let (router, app, _dir) = app().await;
+    let mut admin = logged_in(&router, &app).await;
+    let (mut manager, _) = script(&router, &mut admin, "manage").await;
+    let (_, folder) = admin
+        .send(
+            &router,
+            "POST",
+            "/api/folders",
+            Some(json!({ "label": "Fotos" })),
+        )
+        .await;
+    let folder_path = format!("/api/folders/{}", folder["id"].as_str().unwrap());
+
+    for versioning in [
+        json!({ "type": "staggered", "max_age_days": 1 }),
+        json!({ "type": "none" }),
+    ] {
+        let (status, _) = manager
+            .send(
+                &router,
+                "PATCH",
+                &folder_path,
+                Some(json!({ "versioning": versioning })),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{versioning}");
+    }
+    let (_, overview) = admin.send(&router, "GET", "/api/overview", None).await;
+    let kept = overview["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == folder["id"])
+        .map(|f| f["versioning"].clone());
+    assert_eq!(
+        kept,
+        Some(json!({ "type": "staggered", "max_age_days": 365 }))
+    );
+}
