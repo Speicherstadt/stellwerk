@@ -42,7 +42,7 @@ pub(super) fn device_view(app: &App, device: Device) -> DeviceView {
 }
 
 /// `409` for what only the agent can do, on a device without one.
-pub(super) fn needs_agent(device: &Device) -> ApiResult<()> {
+pub(crate) fn needs_agent(device: &Device) -> ApiResult<()> {
     if device.managed {
         return Ok(());
     }

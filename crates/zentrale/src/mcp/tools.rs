@@ -10,7 +10,7 @@ use super::schemas::{
     update_folder_input,
 };
 use super::views::{self, DraftChange};
-use crate::api::ApiError;
+use crate::api::{ApiError, needs_agent};
 use crate::app::App;
 use crate::browse::BrowseError;
 use crate::live::view;
@@ -252,6 +252,7 @@ struct OnDevice {
 async fn browse_device(app: &App, args: OnDevice) -> CallResult {
     let config = app.store().config().await?;
     let device = views::find_device(&config, &args.device).map_err(CallError::Failed)?;
+    needs_agent(device).map_err(|err| CallError::Failed(err.message))?;
     to_value(app.browse(&device.id, args.path).await?)
 }
 
@@ -261,6 +262,7 @@ async fn search_device(app: &App, args: OnDevice) -> CallResult {
     }
     let config = app.store().config().await?;
     let device = views::find_device(&config, &args.device).map_err(CallError::Failed)?;
+    needs_agent(device).map_err(|err| CallError::Failed(err.message))?;
     to_value(app.search(&device.id, args.path, args.query).await?)
 }
 

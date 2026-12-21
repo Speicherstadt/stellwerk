@@ -4,6 +4,7 @@
 
 pub mod access;
 mod devices;
+pub(crate) use devices::needs_agent;
 mod error;
 mod folders;
 mod health;
