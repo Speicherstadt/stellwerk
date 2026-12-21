@@ -1,6 +1,7 @@
 //! The Zentrale: stores the configuration, derives each device's desired state, talks to the
 //! agents and steers the hub Syncthing.
 
+pub mod activity;
 pub mod agents;
 pub mod api;
 pub mod app;

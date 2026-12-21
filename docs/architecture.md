@@ -281,6 +281,10 @@ second.
 - Changes arriving at the hub (`RemoteChangeDetected`, with the short ID of the device that made
   them) are counted per device and folder over 30 seconds and written to the activity log
   (“Laptop changed 18 files in Projects”), as are pairings, connections and disconnections.
+- The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
+  cut to 1,000 characters, an agent's report adds at most 20 errors plus one line with the rest,
+  and every 100th entry removes everything older than a year or beyond the newest 50,000
+  (`crates/zentrale/src/store/events.rs`).
 - The UI gets everything via `/api/ws`: an `update` with revision, devices online and the live
   state per change (throttled to 300 ms). The status goes straight into the Query cache; a new
   revision or a new online state reloads the overview.

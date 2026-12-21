@@ -12,6 +12,7 @@ use axum::extract::{State, WebSocketUpgrade};
 use axum::response::Response;
 use stellwerk_protocol::messages::{AgentMessage, Applied, Hello, ServerMessage};
 
+use crate::activity::error_texts;
 use crate::app::App;
 use crate::browse::{Answer, Job, Pending};
 use crate::desired;
@@ -138,11 +139,7 @@ async fn record_applied(app: &App, device_id: &str, applied: Applied) {
     {
         tracing::warn!(%err, "could not record applied revision");
     }
-    for error in &applied.errors {
-        let text = match &error.folder {
-            Some(folder) => format!("Folder {folder}: {}", error.message),
-            None => error.message.clone(),
-        };
+    for text in error_texts(&applied.errors) {
         let _ = app
             .store()
             .add_event(at, Some(device_id), None, "error", &text)
