@@ -18,7 +18,8 @@ test("the select works with the keyboard and marks the chosen entry", async ({ p
   // for the focus it leads to.
   await expect(chosen).toBeFocused();
   await expect(async () => {
-    if (await chosen.evaluate((el) => el === document.activeElement)) await page.keyboard.press("ArrowDown");
+    if (await chosen.evaluate((el) => el === document.activeElement))
+      await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("option", { name: "Lesen" })).toBeFocused({ timeout: 500 });
   }).toPass();
   await page.keyboard.press("Enter");

@@ -60,7 +60,9 @@ test("the menu replaces the sidebar and closes on a page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Geräte", level: 1 })).toBeVisible();
 });
 
-test("language, colour scheme, version and logout in the menu are a finger high", async ({ page }) => {
+test("language, colour scheme, version and logout in the menu are a finger high", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Menü öffnen" }).click();
   const menu = page.getByRole("dialog", { name: "Menü" });

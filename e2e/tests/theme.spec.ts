@@ -56,9 +56,13 @@ test("the sidebar runs the whole page down and its entries stay in view", async 
   await page.setViewportSize({ width: 1400, height: 500 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Freigaben" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(800);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+    .toBeGreaterThan(800);
   const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect((await page.getByRole("complementary").boundingBox())?.height).toBeGreaterThan(pageHeight - 1);
+  expect((await page.getByRole("complementary").boundingBox())?.height).toBeGreaterThan(
+    pageHeight - 1,
+  );
   await page.mouse.wheel(0, pageHeight);
   await expect(page.getByRole("link", { name: /^Geräte/ })).toBeInViewport();
 });
