@@ -16,7 +16,7 @@ use crate::browse::BrowseError;
 use crate::live::view;
 use crate::store::{Scope, ShareChange, StoreError, now};
 
-/// What the server tells the assistant once, on `initialize`.
+/// What the server tells the assistant, on `initialize` and `server/discover`.
 pub const INSTRUCTIONS: &str = "Stellwerk steers Syncthing on the user's devices from one \
 server. Every folder is held in full on the server, which passes it on to the devices. To sync \
 something the user names (\"sync Game of Thrones to my laptop\"): find the devices with \
