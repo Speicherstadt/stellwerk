@@ -127,8 +127,9 @@ which revision it has.
 One card per paired device, devices that need you first, then the online ones, then the offline
 ones; the server comes last. A card says, from top to bottom:
 
-- **its state in one word**: *Error in 1 folder*, *1 own version*, *Update available*, *Offline for
-  3 days*, *Syncing · 72 %*, *In sync* or *Blocked*;
+- **its state in one word**: *Error in 1 folder*, *1 own version*, *Invitation open* (a phone has
+  not accepted a folder in its app yet), *Update available*, *Offline for 3 days*, *Syncing · 72 %*,
+  *In sync* or *Blocked*;
 - its name and kind, and what it is doing now (“Receiving 18 changes · 72 %”);
 - how many folders it holds, and by name only those with a problem (“PAW Patrol World: own
   version”);
@@ -214,9 +215,11 @@ taps once.
    folder …”. Tap **Accept**, pick the folder on the phone (for the camera `DCIM/Camera`) and set
    the **folder type** the dialog names, e.g. *Send Only*.
 
-The phone is listed as **Android · Syncthing-Fork · no agent**. It gets folders in the matrix like
-any device; a new one is again an invitation to accept in the app. The folder page shows
-**Invitation open** until the phone has taken it, then its progress, both from the server's view.
+The phone is listed as **Android · Syncthing-Fork · no agent**, on its card, in the list and on its
+device page, which names the folder type to set in the app instead of a path. It gets folders in
+the matrix like any device; a new one is again an invitation to accept in the app. Its card and the
+folder page show **Invitation open**, the matrix **invited**, until the phone has taken it, then its
+progress, both from the server's view.
 Online and last seen come from the server's connection to the phone. **Remove** also removes the
 phone from the server; delete the server in the app as well.
 

@@ -1,7 +1,11 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
 
 // Android-Handys ohne Agent (Syncthing-Fork): koppeln über den QR-Code des Servers, Einladungen
 // und Status aus Sicht des Hubs. Die Demo hat pixel-9 und ein klopfendes Galaxy S25.
+
+const card = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Geräteliste" }).getByRole("region", { name });
 
 test("a phone scans the server's ID, is accepted and backs up its camera", async ({ page }) => {
   await page.goto("/devices");
@@ -26,8 +30,7 @@ test("a phone scans the server's ID, is accepted and backs up its camera", async
   await dialog.getByRole("button", { name: "Fertig" }).click();
   await expect(dialog).toBeHidden();
 
-  const row = page.getByRole("row", { name: /Galaxy S25/ });
-  await expect(row.getByText("Android · Syncthing-Fork · ohne Agent")).toBeVisible();
+  await expect(card(page, "Galaxy S25")).toContainText("Android · Syncthing-Fork · ohne Agent");
   await page.getByRole("link", { name: "Übersicht" }).click();
   await expect(
     page.getByRole("button", { name: /^Kamera Galaxy S25 auf Galaxy S25: Senden/ }),
@@ -72,6 +75,11 @@ test("an open invitation shows on the folder and needs someone", async ({ page }
   await expect(page.getByText("Einladung offen – in der App annehmen")).toBeVisible();
   await expect(page.getByText("In der App: Ordnertyp „Nur empfangen“")).toBeVisible();
 
+  // Den Ordnertyp wählt man auf dem Handy; hier sagt die Auswahl nur, was dort einzustellen ist.
+  await page.getByRole("combobox", { name: "Modus für pixel-9" }).click();
+  await page.getByRole("option", { name: "Nur senden" }).click();
+  await expect(page.getByText("In der App: Ordnertyp „Nur senden“")).toBeVisible();
+
   await page.goto("/folders/photos");
   await expect(page.getByText("In der App: Ordnertyp „Nur senden“")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ordner auf pixel-9 auswählen" })).toHaveCount(0);
@@ -94,5 +102,79 @@ test("a phone that knocked can be turned away", async ({ page }) => {
   await expect(waiting.getByText("von 192.168.1.42:51820", { exact: false })).toBeVisible();
   await waiting.getByRole("button", { name: "Galaxy S25 ablehnen" }).click();
   await expect(waiting.getByText("Galaxy S25")).toHaveCount(0);
-  await expect(page.getByRole("row", { name: /Galaxy S25/ })).toHaveCount(0);
+  await expect(card(page, "Galaxy S25")).toHaveCount(0);
+});
+
+test("a phone's card says the invitation is open and leads to the folder", async ({ page }) => {
+  await page.goto("/devices");
+  const pixel = card(page, "pixel-9");
+  await expect(pixel).toContainText("Einladung offen");
+  await expect(pixel).toContainText("1 Einladung offen – in der App annehmen");
+  await expect(pixel).toContainText("Documents: Einladung offen");
+  await expect(pixel).toContainText("Android · Syncthing-Fork · ohne Agent");
+  await expect(pixel).not.toContainText("Agent 0.");
+  // Vor den Geräten, mit denen alles in Ordnung ist: Jemand muss in der App annehmen.
+  const names = await page
+    .getByRole("list", { name: "Geräteliste" })
+    .getByRole("heading", { level: 2 })
+    .allTextContents();
+  expect(names.indexOf("pixel-9")).toBeLessThan(names.indexOf("office-pc"));
+  await pixel.getByRole("link", { name: "Documents ansehen" }).click();
+  await expect(page.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible();
+  await expect(page.getByText("Einladung offen – in der App annehmen")).toBeVisible();
+});
+
+test("the list and the device page mark a phone without the agent", async ({ page }) => {
+  await page.goto("/devices");
+  await page.getByRole("button", { name: "Liste" }).click();
+  const row = page.getByRole("list", { name: "Geräteliste" }).getByRole("listitem", {
+    name: "pixel-9",
+  });
+  await expect(row).toContainText("Android · Syncthing-Fork · ohne Agent");
+  await expect(row).toContainText("Einladung offen");
+
+  await page.goto("/devices/pixel");
+  await expect(page.getByRole("heading", { name: "pixel-9", level: 1 })).toBeVisible();
+  await expect(page.getByText("Android · Syncthing-Fork · ohne Agent")).toBeVisible();
+  await expect(
+    page.getByText("Auf diesem Handy läuft Syncthing-Fork ohne Stellwerk-Agent", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText("Update verfügbar")).toHaveCount(0);
+  const folders = page.getByRole("region", { name: "Ordner" });
+  await expect(folders.getByRole("listitem").filter({ hasText: "Documents" })).toContainText(
+    "In der App: Ordnertyp „Nur empfangen“",
+  );
+  await expect(folders.getByText("Einladung offen – in der App annehmen")).toBeVisible();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`a phone's device page in ${colorScheme} has no accessibility violations`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/devices/pixel");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the matrix cards mark the invitation and name the folder type for the app", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const documents = page
+      .getByRole("list", { name: "Freigabe-Matrix" })
+      .getByRole("listitem", { name: "Documents" });
+    const pixel = documents.getByRole("listitem").filter({ hasText: "pixel-9" });
+    await expect(pixel).toContainText("Einladung");
+    await expect(pixel).toContainText("In der App: Ordnertyp „Nur empfangen“");
+    // Ein Gerät mit Agent übernimmt Ordner selbst: keine Einladung, kein Ordnertyp für die App.
+    const macbook = documents.getByRole("listitem").filter({ hasText: "macbook" });
+    await expect(macbook).not.toContainText("Einladung");
+    await expect(macbook).not.toContainText("In der App");
+  });
 });

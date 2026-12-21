@@ -63,12 +63,14 @@ test("cards say first what needs someone and sort problems first", async ({ page
   await page.goto("/devices");
   const cards = devicesList(page).getByRole("region");
   // The demo (src/demo/fixtures.ts): laptop fails files in Documents, the Steamdeck keeps its
-  // own save, office-pc is offline; every agent but the Steamdeck's is older than the Zentrale.
+  // own save, the phone pixel-9 has not accepted Documents in its app, office-pc is offline;
+  // every agent but the Steamdeck's is older than the Zentrale.
   await expect(cards).toHaveText([
     /^Update verfügbar.*workbench/,
     /^Fehler in 1 Ordner.*laptop.*Documents: Fehler/,
     /^Update verfügbar.*macbook/,
     /^1 eigene Fassung.*steamdeck.*PAW Patrol World: eigene Fassung/,
+    /^Einladung offen.*pixel-9.*Documents: Einladung offen/,
     /^Offline seit 3 Tagen.*office-pc/,
     /^Online.*Server/,
   ]);
@@ -86,7 +88,8 @@ test("the list keeps the order, and the choice is remembered", async ({ page }) 
   await expect(page.getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
   const rows = devicesList(page).getByRole("listitem");
   await expect(rows.first()).toHaveAccessibleName("workbench");
-  await expect(rows.nth(4)).toHaveAccessibleName("office-pc");
+  await expect(rows.nth(4)).toHaveAccessibleName("pixel-9");
+  await expect(rows.nth(5)).toHaveAccessibleName("office-pc");
   await expect(rows.last()).toHaveAccessibleName("Server");
   await page.reload();
   await expect(page.getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
