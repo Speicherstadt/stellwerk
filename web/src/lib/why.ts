@@ -128,14 +128,20 @@ export function deviceNotes(
 ): string[] {
   const notes = [
     why.source === "server" ? serverViewText(why, device, now) : undefined,
-    // Ein Gerät, das offline ist, meldet nichts; der Server hält seine eigenen Änderungen für
-    // Dateien, die noch kommen. Die letzte Meldung unterscheidet sie.
-    why.source === "server" && !device.online
-      ? lastKnownText(own?.localChangesOnHub ?? own?.localChanges ?? 0)
+    // Ohne Antwort des Geräts hält der Server dessen eigene Änderungen für Dateien, die noch
+    // kommen, und kennt die nicht, die es nur dort gibt. Die letzte Meldung nennt sie.
+    why.source === "server"
+      ? lastKnownText(own?.localChangesOnHub || own?.localChanges || 0)
       : undefined,
     device.online && own?.error ? m.share_error({ error: own.error }) : undefined,
   ];
   return notes.filter((note) => note !== undefined);
+}
+
+/** Whether no files mean "in sync": not if the folder stopped or own changes are only reported. */
+export function allSynced(why: Why, device: Device, own: FolderView | undefined): boolean {
+  if (device.online && own?.error) return false;
+  return why.source === "device" || (own?.localChanges ?? 0) === 0;
 }
 
 function serverViewText(why: Why, device: Device, now: number): string {

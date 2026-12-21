@@ -9,7 +9,7 @@ import { clockTime, nowSeconds } from "../../lib/format";
 import { completion, formatCount } from "../../lib/live";
 import { pathTree } from "../../lib/path-tree";
 import { type SyncFile, searchFiles, signCounts, syncFiles } from "../../lib/sync-files";
-import { type Action, deviceNotes, doneText, ownChanges } from "../../lib/why";
+import { type Action, allSynced, deviceNotes, doneText, ownChanges } from "../../lib/why";
 import { m } from "../../paraglide/messages.js";
 import { Card } from "../ui/card";
 import { Input } from "../ui/input";
@@ -64,7 +64,7 @@ function Files({ files, context }: { files: readonly SyncFile[]; context: TreeCo
         <Legend />
       </div>
       {found.length > 0 ? (
-        <FileTree tree={tree} context={context} searching={search.trim() !== ""} />
+        <FileTree tree={tree} context={context} search={search.trim()} />
       ) : (
         <p className="px-4 py-6 text-muted-foreground">{m.files_no_match()}</p>
       )}
@@ -125,12 +125,15 @@ function Body({
     done,
     onDone: setDone,
   };
-  const stopped = device.online && own?.error !== undefined;
   return (
     <>
       <Notes notes={deviceNotes(why, device, own, nowSeconds())} />
       {done && <Done text={doneText(done, device.name)} />}
-      {files.length > 0 ? <Files files={files} context={context} /> : !stopped && <AllSynced />}
+      {files.length > 0 ? (
+        <Files files={files} context={context} />
+      ) : (
+        allSynced(why, device, own) && <AllSynced />
+      )}
     </>
   );
 }

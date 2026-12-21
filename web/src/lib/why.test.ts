@@ -4,6 +4,7 @@ import { demoLive, demoState } from "../demo/fixtures";
 import { demoWhy } from "../demo/why";
 import {
   actionsFor,
+  allSynced,
   consequence,
   countLabel,
   deviceNotes,
@@ -139,6 +140,16 @@ describe("what holds for the whole device", () => {
       "steamdeck antwortet nicht · nur Sicht des Servers",
       note,
     ]);
+  });
+
+  it("is in sync without files only when nothing else is reported", () => {
+    const changed = own({ localChangesOnHub: 0, localChanges: 2 });
+    expect(allSynced(server, deck, changed)).toBe(false);
+    expect(allSynced(server, deck, own({ localChanges: 0 }))).toBe(true);
+    expect(allSynced(server, deck, undefined)).toBe(true);
+    // The device answered: its list counts, the status may lag behind it.
+    expect(allSynced(paw, deck, changed)).toBe(true);
+    expect(allSynced(paw, deck, own({ error: "folder path missing" }))).toBe(false);
   });
 
   it("names an error that stopped the folder there", () => {

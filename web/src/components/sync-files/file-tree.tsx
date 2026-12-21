@@ -125,9 +125,10 @@ function FileRow({
 
 type RowsProps = { dir: PathDir<SyncFile>; depth: number; rows: Open; context: TreeContext };
 
-function DirRow({ dir, depth, rows, context, searching }: RowsProps & { searching: boolean }) {
-  const key = `dir:${dir.path}`;
-  const open = rows.isOpen(key, searching || startsOpen(dir));
+function DirRow({ dir, depth, rows, context, search }: RowsProps & { search: string }) {
+  // Je Suche eigene Schlüssel: Was vorher zugeklappt wurde, verdeckt sonst die Treffer darin.
+  const key = `dir:${search}:${dir.path}`;
+  const open = rows.isOpen(key, search !== "" || startsOpen(dir));
   const inside = filesIn(dir);
   const [server, device] = [dirSign(inside, "server"), dirSign(inside, "device")];
   return (
@@ -145,33 +146,20 @@ function DirRow({ dir, depth, rows, context, searching }: RowsProps & { searchin
         <SignCell sign={device?.sign} count={device?.count} />
       </tr>
       {open && (
-        <DirContent
-          dir={dir}
-          depth={depth + 1}
-          rows={rows}
-          context={context}
-          searching={searching}
-        />
+        <DirContent dir={dir} depth={depth + 1} rows={rows} context={context} search={search} />
       )}
     </>
   );
 }
 
 /** Die Verzeichnisse, dann die Dateien eines Verzeichnisses, die auffälligen zuerst. */
-function DirContent({ dir, depth, rows, context, searching }: RowsProps & { searching: boolean }) {
+function DirContent({ dir, depth, rows, context, search }: RowsProps & { search: string }) {
   const [shown, setShown] = useState(PAGE);
   const rest = dir.files.length - shown;
   return (
     <>
       {dir.dirs.map((d) => (
-        <DirRow
-          key={d.path}
-          dir={d}
-          depth={depth}
-          rows={rows}
-          context={context}
-          searching={searching}
-        />
+        <DirRow key={d.path} dir={d} depth={depth} rows={rows} context={context} search={search} />
       ))}
       {pressingFirst(dir.files)
         .slice(0, shown)
@@ -199,11 +187,11 @@ function DirContent({ dir, depth, rows, context, searching }: RowsProps & { sear
 export function FileTree({
   tree,
   context,
-  searching,
+  search,
 }: {
   tree: PathDir<SyncFile>;
   context: TreeContext;
-  searching: boolean;
+  search: string;
 }) {
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const rows: Open = {
@@ -240,7 +228,7 @@ export function FileTree({
           </tr>
         </thead>
         <tbody>
-          <DirContent dir={tree} depth={0} rows={rows} context={context} searching={searching} />
+          <DirContent dir={tree} depth={0} rows={rows} context={context} search={search} />
         </tbody>
       </table>
     </div>
