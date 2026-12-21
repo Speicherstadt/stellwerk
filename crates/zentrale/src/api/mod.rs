@@ -4,6 +4,7 @@
 
 pub mod access;
 mod error;
+mod folders;
 mod health;
 mod leftovers;
 mod live;
@@ -26,10 +27,10 @@ pub fn router() -> Router<App> {
         .route("/api/login", post(session::login))
         .route("/api/logout", post(session::logout))
         .route("/api/overview", get(routes::overview))
-        .route("/api/folders", post(routes::create_folder))
+        .route("/api/folders", post(folders::create_folder))
         .route(
             "/api/folders/{id}",
-            patch(routes::update_folder).delete(routes::delete_folder),
+            patch(folders::update_folder).delete(folders::delete_folder),
         )
         .route(
             "/api/folders/{id}/conflicts/content",
