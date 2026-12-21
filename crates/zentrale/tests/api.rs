@@ -854,3 +854,39 @@ async fn angriff_ein_token_nimmt_die_eigenen_aenderungen_eines_geraets_nicht_zur
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
 }
+
+/// Angriff: Ein Handy annehmen oder ein Anklopfen verwerfen kann nur die Anmeldung im Browser
+/// mit CSRF-Token, kein API-Token (auch nicht „manage“), keine Sitzung ohne Token, niemand
+/// ohne Anmeldung. Abgelehnt wird vor jeder Frage an den Hub.
+#[tokio::test]
+async fn only_the_admin_in_the_browser_accepts_or_dismisses_a_phone() {
+    let (router, app, _dir) = app().await;
+    let mut admin = logged_in(&router, &app).await;
+    let (manage, _) = script(&router, &mut admin, "manage").await;
+    let no_csrf = Browser {
+        csrf: None,
+        ..admin.clone()
+    };
+    let id = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD";
+    let body = Some(json!({ "syncthingId": id }));
+    let dismiss = format!("/api/phones/pending/{id}");
+    for (who, mut browser) in [
+        ("anonym", Browser::default()),
+        ("manage-Token", manage),
+        ("ohne CSRF", no_csrf),
+    ] {
+        let (status, _) = browser
+            .send(&router, "POST", "/api/phones", body.clone())
+            .await;
+        assert!(
+            status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
+            "{who}: {status}"
+        );
+        let (status, _) = browser.send(&router, "DELETE", &dismiss, None).await;
+        assert!(
+            status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
+            "{who}: {status}"
+        );
+    }
+    assert!(app.store().config().await.unwrap().devices.is_empty());
+}
