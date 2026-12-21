@@ -162,19 +162,21 @@ function DeviceLine({
           )}
         </span>
         {explainable(state) && (
+          // Short on screen ("72 % – Warum?"); the name says which folder and device.
           <button
             type="button"
             onClick={onWhy}
+            aria-label={m.why_open_badge({
+              badge: state.badge ?? "",
+              folder: folder.label,
+              device: device.name,
+            })}
             className={cn(
               "-ml-1 min-h-11 cursor-pointer self-start px-1 text-left text-xs font-medium underline underline-offset-2",
               state.keeps ? "text-warn-foreground" : "text-info-foreground dark:text-info-accent",
             )}
           >
-            {m.why_open_badge({
-              badge: state.badge ?? "",
-              folder: folder.label,
-              device: device.name,
-            })}
+            {state.badge} – {m.why_link()}
           </button>
         )}
       </div>
