@@ -26,7 +26,6 @@ import { MatrixTable } from "./matrix-table";
 import { NewSharePaths } from "./new-share-paths";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
-import { WhyDialog } from "./why-dialog";
 
 export function Legend() {
   return (
@@ -92,8 +91,6 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
     setToast("");
     setDraft(setCell(overview, draft, folderId, deviceId, mode));
   };
-  const [asked, setAsked] = useState<{ folderId: string; deviceId: string }>();
-  const why = (folderId: string, deviceId: string) => setAsked({ folderId, deviceId });
 
   return (
     <Card aria-labelledby="matrix-title" className="overflow-hidden">
@@ -151,7 +148,6 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
               devices={devices}
               draft={draft}
               onSet={set}
-              onWhy={why}
             />
           </div>
           <MatrixTable
@@ -160,7 +156,6 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
             devices={devices}
             draft={draft}
             onCycle={cycle}
-            onWhy={why}
           />
         </>
       )}
@@ -170,35 +165,7 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
         <Database className="size-3.5" aria-hidden="true" />
         {m.matrix_footer()}
       </div>
-      <AskedWhy overview={overview} live={live} asked={asked} onClose={() => setAsked(undefined)} />
     </Card>
-  );
-}
-
-/** "Why not 100 %?" for the cell whose label was clicked, if any. */
-function AskedWhy({
-  overview,
-  live,
-  asked,
-  onClose,
-}: {
-  overview: Overview;
-  live: Live | undefined;
-  asked: { folderId: string; deviceId: string } | undefined;
-  onClose: () => void;
-}) {
-  const folder = overview.folders.find((f) => f.id === asked?.folderId);
-  const device = overview.devices.find((d) => d.id === asked?.deviceId);
-  if (!folder || !device) return null;
-  return (
-    <WhyDialog
-      folder={folder}
-      device={device}
-      devices={overview.devices}
-      live={live}
-      open
-      onOpenChange={(open) => !open && onClose()}
-    />
   );
 }
 

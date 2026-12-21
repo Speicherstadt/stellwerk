@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 import { useState } from "react";
 import type { Device, Folder, Live, Overview, ShareChange } from "../api/types";
@@ -18,7 +19,6 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
-import { WhyDialog } from "./why-dialog";
 
 const options = (): { value: CellMode; label: string }[] => [
   { value: "sendReceive", label: m.folder_option_both() },
@@ -36,22 +36,17 @@ type Row = { mode: CellMode; path: string };
 const GRID =
   "grid grid-cols-1 gap-2 border-b px-5 py-3 @3xl:grid-cols-[minmax(160px,1fr)_220px_minmax(240px,2fr)_minmax(160px,1fr)] @3xl:gap-3";
 
-/** Mode and path of a folder per device; `why` names the device whose reasons are open. */
+/** Mode and path of a folder per device. */
 export function FolderDevices({
   overview,
   live,
   folder,
-  why,
-  onWhy,
 }: {
   overview: Overview;
   live: Live | undefined;
   folder: Folder;
-  why?: string;
-  onWhy: (deviceId: string | undefined) => void;
 }) {
   const devices = matrixDevices(overview);
-  const askedDevice = devices.find((d) => d.id === why);
   const now = nowSeconds();
   const stored = (deviceId: string): Row => ({
     mode: storedMode(overview, folder.id, deviceId),
@@ -113,14 +108,7 @@ export function FolderDevices({
             row={rows[device.id] ?? stored(device.id)}
             onChange={(row) => set(device.id, row)}
             status={shareStatus(device, live, folder.id, overview.revision)}
-            explain={
-              explainable(live, folder.id, device)
-                ? {
-                    label: m.why_open({ folder: folder.label, device: device.name }),
-                    open: () => onWhy(device.id),
-                  }
-                : undefined
-            }
+            files={explainable(live, folder.id, device) ? folder : undefined}
             placeholder={`~/Stellwerk/${folder.label}`}
             now={now}
           />
@@ -129,16 +117,6 @@ export function FolderDevices({
           <p className="px-5 py-6 text-muted-foreground">{m.folder_no_devices()}</p>
         )}
       </div>
-      {askedDevice && (
-        <WhyDialog
-          folder={folder}
-          device={askedDevice}
-          devices={overview.devices}
-          live={live}
-          open
-          onOpenChange={(open) => !open && onWhy(undefined)}
-        />
-      )}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-5 py-3 text-xs text-muted-foreground">
         <span>{m.folder_new_path_hint()}</span>
         <div className="flex items-center gap-3">
@@ -156,7 +134,7 @@ export function FolderDevices({
   );
 }
 
-/** A device that is below 100 % or keeps changes of its own: its reasons can be shown. */
+/** A device that is below 100 % or keeps changes of its own: its files can be shown. */
 function explainable(live: Live | undefined, folderId: string, device: Device): boolean {
   const done = syncProgress(live, folderId, device.id);
   return done !== undefined && hasReason(done.percent, done.localChanges);
@@ -200,7 +178,7 @@ function DeviceRow({
   row,
   onChange,
   status,
-  explain,
+  files,
   placeholder,
   now,
 }: {
@@ -208,7 +186,8 @@ function DeviceRow({
   row: Row;
   onChange: (row: Partial<Row>) => void;
   status: string;
-  explain: { label: string; open: () => void } | undefined;
+  /** The folder whose files are not in sync on the device, to link to them. */
+  files: Folder | undefined;
   placeholder: string;
   now: number;
 }) {
@@ -250,15 +229,15 @@ function DeviceRow({
         {row.mode !== "off" && !device.managed && (
           <span className="w-full">{appFolderType(row.mode)}</span>
         )}
-        {!off && explain && (
-          <button
-            type="button"
-            onClick={explain.open}
-            aria-label={explain.label}
-            className="cursor-pointer font-medium text-foreground underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
+        {!off && files && (
+          <Link
+            to="/folders/$folderId/devices/$deviceId"
+            params={{ folderId: files.id, deviceId: device.id }}
+            aria-label={m.files_open({ folder: files.label, device: device.name })}
+            className="inline-flex items-center font-medium text-foreground underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
           >
-            {m.why_link()}
-          </button>
+            {m.files_link()}
+          </Link>
         )}
       </span>
     </div>

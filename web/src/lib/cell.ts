@@ -17,7 +17,7 @@ export type CellState = {
   waiting: boolean;
   /** Below 100 % while online and settled: the floored percentage. */
   progress: number | undefined;
-  /** Changes of its own the others lack: opens "why" like the progress. */
+  /** Changes of its own the others lack: leads to the files like the progress. */
   own: boolean;
   /** The device keeps them (receive only): shown as a warning. */
   keeps: boolean;
@@ -69,5 +69,5 @@ export function cellState(
   return { mode, changed, waiting, progress, own, keeps, invited, badge };
 }
 
-/** Whether the label opens "why": progress below 100 % or changes of its own. */
+/** Whether the label leads to the files: progress below 100 % or changes of its own. */
 export const explainable = (state: CellState) => state.progress !== undefined || state.own;
