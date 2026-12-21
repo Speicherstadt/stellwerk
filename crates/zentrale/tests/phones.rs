@@ -1,0 +1,205 @@
+//! Ein Android-Handy ohne Agent, gespielt von einem isolierten Syncthing: Es bekommt die
+//! Geräte-ID und Adresse des Hubs (wie nach dem QR-Scan in Syncthing-Fork), klopft am Hub an,
+//! wird in der Zentrale angenommen, bekommt den Ordner als Einladung, nimmt sie per REST an und
+//! sendet. Fortschritt, Gründe und Online kommen aus Sicht des Hubs; Entfernen nimmt es auch
+//! dem Hub.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use axum::Router;
+use axum::http::StatusCode;
+use common::browser::{Browser, logged_in};
+use common::{start_zentrale, syncthing_binary, wait_for, wait_for_file};
+use serde_json::json;
+use stellwerk_engine::process::{Instance, SpawnOptions, start as start_syncthing};
+use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versioning};
+use stellwerk_zentrale::app::App;
+use stellwerk_zentrale::model::{self, Hub};
+use stellwerk_zentrale::server::router;
+use stellwerk_zentrale::store::{ShareChange, now};
+
+/// Zentrale, Admin im Browser und das Handy.
+struct World {
+    app: App,
+    hub: Hub,
+    router: Router,
+    admin: Browser,
+    phone: Instance,
+    phone_id: String,
+    dir: PathBuf,
+}
+
+impl World {
+    /// Was man in Syncthing-Fork einstellt: der Hub als Gerät mit Adresse, dazu die Ordner,
+    /// deren Einladung man angenommen hat.
+    async fn configure_phone(&self, folders: Vec<Folder>) {
+        let state = DesiredState {
+            revision: 1,
+            peers: vec![Peer {
+                device_id: DeviceId::new(&self.hub.syncthing_id),
+                name: "Stellwerk".into(),
+                addresses: vec![self.hub.address.clone()],
+            }],
+            folders,
+        };
+        stellwerk_engine::reconcile(self.phone.client(), &state)
+            .await
+            .unwrap();
+    }
+
+    /// `share` des Handys im Ordner, aus Sicht des Hubs.
+    async fn share(&self, folder: &str, device: &str) -> Option<String> {
+        let (_, status) = self.admin.get(&self.router, "/api/status").await;
+        let share = &status["hub"]["completion"][folder][device]["share"];
+        Some(share.as_str()?.to_string())
+    }
+}
+
+#[tokio::test]
+async fn a_phone_without_an_agent_is_approved_invited_and_seen_through_the_hub() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let router = router(app.clone());
+    let admin = logged_in(&router, &app).await;
+    let home = tmp.path().join("phone-home");
+    let phone = start_syncthing(&SpawnOptions::isolated(syncthing_binary().await, home).unwrap())
+        .await
+        .unwrap();
+    let world = World {
+        hub: app.hub().clone(),
+        phone_id: phone.client().my_id().await.unwrap(),
+        app,
+        router,
+        admin,
+        phone,
+        dir: tmp.path().to_path_buf(),
+    };
+
+    let device_id = knocks_and_is_approved(&world).await;
+    let folder = accepts_the_invitation(&world, &device_id).await;
+    is_explained_from_the_hub(&world, &folder, &device_id).await;
+    is_removed_from_the_hub(&world, &device_id).await;
+
+    world.phone.stop().await.unwrap();
+    zentrale.stop().await.unwrap();
+}
+
+async fn knocks_and_is_approved(world: &World) -> String {
+    world.configure_phone(vec![]).await;
+    let pending = wait_for("the phone to knock at the hub", || async {
+        let (_, status) = world.admin.get(&world.router, "/api/status").await;
+        Some(status["pending"].as_array()?.first()?.clone())
+    })
+    .await;
+    assert_eq!(pending["syncthingId"], world.phone_id.as_str());
+
+    // Kleinbuchstaben und ohne Striche, wie abgetippt: der Hub prüft und nennt die echte Form.
+    let typed = world.phone_id.replace('-', "").to_lowercase();
+    let body = Some(json!({ "syncthingId": typed }));
+    let mut admin = world.admin.clone();
+    let (status, device) = admin
+        .send(&world.router, "POST", "/api/phones", body.clone())
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{device}");
+    assert_eq!(device["managed"], false);
+    assert_eq!(device["kind"], "phone");
+    assert_eq!(device["syncthingId"], world.phone_id.as_str());
+    let (status, _) = admin.send(&world.router, "POST", "/api/phones", body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "a phone is added once");
+    let device_id = device["id"].as_str().unwrap().to_string();
+
+    wait_for("the phone to be online through the hub", || async {
+        let (_, overview) = world.admin.get(&world.router, "/api/overview").await;
+        let devices = overview["devices"].as_array()?;
+        let phone = devices.iter().find(|d| d["id"] == device_id.as_str())?;
+        (phone["online"] == true).then_some(())
+    })
+    .await;
+    let (_, status) = world.admin.get(&world.router, "/api/status").await;
+    assert_eq!(
+        status["pending"],
+        json!([]),
+        "an approved phone waits no longer"
+    );
+    device_id
+}
+
+/// „Kamera sichern“: ein neuer Ordner, den das Handy sendet. Die Einladung ist offen, bis das
+/// Handy sie annimmt; danach kommt das Foto am Hub an.
+async fn accepts_the_invitation(world: &World, device_id: &str) -> model::Folder {
+    let store = world.app.store();
+    let folder = store.create_folder("Kamera", now()).await.unwrap();
+    let change = ShareChange {
+        folder_id: folder.id.clone(),
+        device_id: device_id.to_string(),
+        mode: Some(FolderMode::SendOnly),
+        path: None,
+    };
+    store.apply_shares(&[change]).await.unwrap();
+    world.app.changed().await.unwrap();
+    wait_for("the invitation to be open", || async {
+        (world.share(&folder.id, device_id).await? == "offered").then_some(())
+    })
+    .await;
+
+    let camera = world.dir.join("phone-DCIM");
+    std::fs::create_dir_all(&camera).unwrap();
+    std::fs::write(camera.join("IMG_0001.jpg"), "a photo").unwrap();
+    let accepted = Folder {
+        id: folder.syncthing_folder_id.clone(),
+        label: folder.label.clone(),
+        path: camera.to_string_lossy().into_owned(),
+        mode: FolderMode::SendOnly,
+        shared_with: vec![DeviceId::new(&world.hub.syncthing_id)],
+        versioning: Versioning::None,
+        ignore_patterns: vec![],
+    };
+    world.configure_phone(vec![accepted]).await;
+    let hub_dir = Path::new(&world.hub.folders_dir).join(&folder.syncthing_folder_id);
+    wait_for_file(&hub_dir.join("IMG_0001.jpg"), "a photo").await;
+    wait_for("the invitation to be accepted", || async {
+        (world.share(&folder.id, device_id).await? == "accepted").then_some(())
+    })
+    .await;
+    folder
+}
+
+/// Was der Server hat und das Handy nicht, zählt der Hub als fehlend; die Gründe kommen aus
+/// seiner Sicht, und was nur ein Agent kann, gibt es nicht.
+async fn is_explained_from_the_hub(world: &World, folder: &model::Folder, device_id: &str) {
+    let hub_dir = Path::new(&world.hub.folders_dir).join(&folder.syncthing_folder_id);
+    std::fs::write(hub_dir.join("from-the-pc.txt"), "only on the server").unwrap();
+    let why = format!("/api/folders/{}/devices/{device_id}/why", folder.id);
+    let explained = wait_for("the hub to count the file as missing", || async {
+        let (_, json) = world.admin.get(&world.router, &why).await;
+        (json["items"].as_array()?.len() == 1).then_some(json)
+    })
+    .await;
+    assert_eq!(explained["source"], "server", "{explained}");
+    assert_eq!(explained["items"][0]["path"], "from-the-pc.txt");
+    assert_eq!(explained["canRevert"], false);
+
+    let revert = format!("/api/folders/{}/devices/{device_id}/revert", folder.id);
+    let browse = format!("/api/devices/{device_id}/browse?path=");
+    let mut admin = world.admin.clone();
+    for (method, uri) in [("POST", revert), ("GET", browse)] {
+        let (status, _) = admin.send(&world.router, method, &uri, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{uri}");
+    }
+}
+
+async fn is_removed_from_the_hub(world: &World, device_id: &str) {
+    let uri = format!("/api/devices/{device_id}");
+    let mut admin = world.admin.clone();
+    let (status, _) = admin.send(&world.router, "DELETE", &uri, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    wait_for("the hub to forget the phone", || async {
+        let config = world.app.hub_client().config().await.ok()?;
+        let known = config.devices.iter().any(|d| d.device_id == world.phone_id);
+        (!known).then_some(())
+    })
+    .await;
+}
