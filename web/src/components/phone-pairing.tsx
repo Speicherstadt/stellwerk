@@ -32,10 +32,10 @@ export function PhonePairing({ onAdded }: { onAdded: (device: Device) => void })
         <span className={step}>{m.phone_step_install()}</span>
         <span className="flex gap-3 text-[13px]">
           <a href={SYNCTHING_FORK_FDROID} target="_blank" rel="noreferrer" className="underline">
-            F-Droid
+            {m.phone_get_fdroid()}
           </a>
           <a href={SYNCTHING_FORK_URL} target="_blank" rel="noreferrer" className="underline">
-            GitHub
+            {m.phone_get_github()}
           </a>
         </span>
       </div>
@@ -99,7 +99,7 @@ function PasteId({ onAdded }: { onAdded: (device: Device) => void }) {
               id={fieldId}
               value={id}
               onChange={(e) => setId(e.target.value)}
-              placeholder="XXXXXXX-XXXXXXX-…"
+              placeholder={m.phone_paste_placeholder()}
               className="font-mono"
               autoComplete="off"
               spellCheck={false}

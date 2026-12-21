@@ -13,6 +13,7 @@ import type {
   Share,
   WaitingDevice,
 } from "../api/types";
+import { demoPending, demoPhone } from "./phone-fixtures";
 import { UPDATE_BYTES, UPDATE_FILES } from "./why";
 
 // Demo data for `vite --mode demo`, the E2E tests and the screenshots. Times are relative to
@@ -73,31 +74,6 @@ const device = (now: number, d: Partial<Device> & Pick<Device, "id" | "name">): 
   managed: true,
   ...d,
 });
-
-/** A phone with Syncthing-Fork and no agent: it sends its camera, Documents waits in the app. */
-const pixel = (now: number) =>
-  device(now, {
-    id: "pixel",
-    name: "pixel-9",
-    kind: "phone",
-    os: "android",
-    syncthingId: "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2",
-    agentVersion: "",
-    appliedRev: null,
-    onlineSince: now - 25 * 60,
-    fingerprint: "P56IOI7-MZJNU2Y",
-    managed: false,
-  });
-
-/** A phone that scanned the server's QR code and waits to be accepted. */
-const demoPending = (now: number): PendingPhone[] => [
-  {
-    syncthingId: "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD",
-    name: "Galaxy S25",
-    address: "192.168.1.42:51820",
-    since: now - 25,
-  },
-];
 
 const folder = (
   now: number,
@@ -221,7 +197,7 @@ export function demoState(now: number): DemoState {
       fingerprint: "11F0-8B3A-D27C-5409",
     }),
     steamdeck(now),
-    pixel(now),
+    demoPhone(now),
   ];
   const folders = [
     folder(now, "projects", "Projects", "k3j9x-2mwqa", [
