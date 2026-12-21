@@ -141,7 +141,8 @@ A click on the card opens the device: its facts (status, last seen, fingerprint,
 version), the agent update with the command for agents that cannot update themselves, and its
 folders with mode, path and progress. **Cards** and **List** at the top right switch to a denser
 list with the same order; the browser remembers the choice. Search by name and filter by online or
-offline. Rename, block and remove are in the **⋯** menu of each card, row and device page.
+offline. Rename, block and remove are in the **⋯** menu of each card, row and device page. Phones
+without an agent are marked as such ([Adding an Android phone](#android-phone)).
 
 | Action | What it does |
 |---|---|
@@ -183,6 +184,50 @@ In the same network as the server, a device can pair without a code. `stellwerk-
 **Approve** only if the fingerprint in the UI is the one the device showed: anyone in your network
 can ask to be paired. **Reject** turns it away until the server restarts. Waiting devices are kept
 only in memory, at most 20, and drop off the list when their agent stops.
+
+## Adding an Android phone { #android-phone }
+
+A phone runs no Stellwerk agent. It uses the free app **Syncthing-Fork**
+([F-Droid](https://f-droid.org/packages/com.github.catfriend1.syncthingfork),
+[GitHub](https://github.com/researchxxl/syncthing-android/releases/latest)), the maintained Android
+app for Syncthing. Stellwerk sets up the server for the phone; on the phone itself you do a few
+taps once.
+
+1. Install Syncthing-Fork and open it once.
+2. In Stellwerk: **Pair device → Android phone**. The dialog shows a QR code with the server's
+   device ID and the server's address.
+3. In the app: **Devices → +**, tap the QR icon and scan the code. Under **Addresses**, enter the
+   address from the dialog (for example `tcp://sync.example.org:22001`) and save. The server
+   doesn't announce itself, so the phone needs the address.
+4. The phone knocks at the server and shows up in the dialog, under **Devices → Waiting devices**
+   and under **Needs you**. Compare the device ID with the one in the app (menu → **Show device
+   ID**); the first two blocks are in bold. **Accept** adds it. **Reject** forgets the knock; a
+   phone that keeps trying shows up again, so remove the server in the app too.
+   Instead of waiting for the knock, you can paste the phone's device ID into the dialog.
+5. Pick the folders. **Back up the camera** is checked: a new folder *Camera &lt;name&gt;* that the
+   phone only sends and the server keeps with versions. Existing folders go to the phone as Both.
+6. In the app, each folder arrives as an **invitation** (“Device … wants to share folder …”, as a
+   notification or at the top of the folder list). Tap **Accept**, pick the folder on the phone
+   (for the camera `DCIM/Camera`) and set the **folder type** the dialog names, e.g. *Send Only*.
+
+The phone is listed as **Android · Syncthing-Fork · no agent**. It gets folders in the matrix like
+any device; a new one is again an invitation to accept in the app. The folder page shows
+**Invitation open** until the phone has taken it, then its progress, both from the server's view.
+Online and last seen come from the server's connection to the phone. **Remove** also removes the
+phone from the server; remove the server in the app as well.
+
+Whether the phone syncs only on Wi-Fi or only while charging is set in the app under **Settings →
+Run conditions**. The option **Auto Accept** on the server device accepts invitations on its own,
+but puts each folder in a default place with the default type, usually Send & Receive, so leave it
+off for the camera.
+
+**What Stellwerk can't do on a phone:** it can't choose the folder on the phone, set its folder
+type, browse it, revert its changes or update the app. The mode in the matrix is what you set in
+the app; if the phone uses another type, the server still takes what it sends, and the versions on
+the server keep what was overwritten. **Why not 100 %?** only has the server's view.
+
+**iPhone and iPad** are not supported. Syncthing has no app of its own for iOS; Möbius Sync is a
+commercial app outside the Syncthing project, and Stellwerk doesn't test or support it.
 
 ## Folders { #ordner }
 
