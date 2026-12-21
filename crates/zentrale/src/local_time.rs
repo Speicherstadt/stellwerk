@@ -19,12 +19,11 @@ pub fn offset_in(zone: &TimeZone, seconds: i64) -> i64 {
     Timestamp::from_second(seconds).map_or(0, |at| i64::from(zone.to_offset(at).seconds()))
 }
 
-#[cfg(test)]
+// Unter Windows gibt es ohne gebündelte Zonendaten kein Europe/Berlin.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    // Unter Windows gibt es ohne gebündelte Zonendaten kein Europe/Berlin.
-    #[cfg(unix)]
     #[test]
     fn the_offset_follows_daylight_saving_time() {
         let berlin = TimeZone::get("Europe/Berlin").unwrap();
