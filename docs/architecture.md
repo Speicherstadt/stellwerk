@@ -231,7 +231,9 @@ instead of the agent, so Stellwerk steers only the hub's side of them
    which shows it as an invitation. `GET /rest/db/completion` says per folder and device whether
    the phone took it: `remoteState` `notSharing` while the invitation is open, `valid` once it
    announces the folder, and a disconnected phone that sent an index (`sequence` > 0) counts as
-   accepted (lib/model/model.go). The UI shows `offered`, `accepted` or `unknown`.
+   accepted (lib/model/model.go). A phone that was connected already when the folder was shared
+   sends no new cluster config until it accepts, so `unknown` while connected is open too. The UI
+   shows `offered`, `accepted` or `unknown`.
 
 Online and last seen come from the hub's connection; coming and going are logged as for agents.
 Everything an agent does (folder picker, search, revert, self-update) answers `409` for a phone,
