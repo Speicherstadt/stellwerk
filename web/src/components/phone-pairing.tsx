@@ -42,9 +42,9 @@ export function PhonePairing({ onAdded }: { onAdded: (device: Device) => void })
       {overview && (
         <div className="flex flex-col gap-2">
           <span className={step}>{m.phone_step_scan()}</span>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <QrCode text={overview.hub.syncthingId} label={m.phone_qr_label()} />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex w-full min-w-0 flex-col gap-1 sm:flex-1">
               <span className="text-xs text-muted-foreground">{m.phone_hub_id()}</span>
               <CopyableCode text={overview.hub.syncthingId} label={m.phone_copy_id()} />
             </div>
