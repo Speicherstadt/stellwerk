@@ -39,18 +39,24 @@ const restoredText = (versions: VersionRef[]) => {
   );
 };
 
-/** Wiederherstellen und danach die Liste und die Aktivität neu laden; `done` sagt, was geklappt hat. */
+/** Wiederherstellen, danach Liste und Aktivität neu laden; `done` sagt, was geklappt hat. */
 export function useRestore(folderId: string, onRestored: () => void) {
   const queryClient = useQueryClient();
   const [done, setDone] = useState("");
-  const restore = async (chosen: VersionRef[]) => {
-    await api.restoreVersions(folderId, chosen);
-    setDone(restoredText(chosen));
-    onRestored();
-    await Promise.all([
+  const reload = () =>
+    Promise.all([
       queryClient.invalidateQueries({ queryKey: ["versions", folderId] }),
       queryClient.invalidateQueries({ queryKey: eventsQuery.queryKey }),
     ]);
+  const restore = async (chosen: VersionRef[]) => {
+    try {
+      await api.restoreVersions(folderId, chosen);
+      setDone(restoredText(chosen));
+      onRestored();
+    } finally {
+      // Auch nach einem Fehler: Syncthing kann einen Teil schon zurückgelegt haben.
+      await reload();
+    }
   };
   return { restore, done };
 }

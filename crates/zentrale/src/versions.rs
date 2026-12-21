@@ -87,12 +87,7 @@ pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Resul
     // Syncthing folgt beim Zurücklegen einem Link auf dem Weg; ein Gerät könnte ein Verzeichnis
     // durch einen Link nach draußen ersetzt haben.
     for version in chosen {
-        if !files::no_linked_dirs(&root, &safe_relative(&version.path)?) {
-            return Err(FilesError::Invalid(format!(
-                "a directory on the way is a symbolic link: {}",
-                version.path
-            )));
-        }
+        check_restorable(&root, version)?;
     }
     let request: BTreeMap<String, String> = chosen
         .iter()
@@ -121,6 +116,29 @@ pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Resul
             .map(|(path, error)| format!("{path}: {error}"))
             .collect();
         Err(FilesError::Invalid(failed.join("; ")))
+    }
+}
+
+/// Ob sich eine Version zurücklegen lässt, bevor Syncthing etwas tut. Syncthing folgt beim
+/// Zurücklegen einem Link auf dem Weg, und ein Gerät könnte ein Verzeichnis durch einen Link nach
+/// draußen ersetzt haben. Und es hebt die aktuelle Datei als Version auf, bevor es die gewählte
+/// sucht (lib/versioner/util.go, `restoreFile`): Fehlt sie, wäre die Datei aus dem Ordner weg.
+fn check_restorable(root: &Path, version: &VersionRef) -> Result<()> {
+    if !files::no_linked_dirs(root, &safe_relative(&version.path)?) {
+        return Err(FilesError::Invalid(format!(
+            "a directory on the way is a symbolic link: {}",
+            version.path
+        )));
+    }
+    let stored = version_file(&version.path, &version.version_time)
+        .and_then(|name| safe_relative(&name).ok())
+        .and_then(|name| files::file_within(&root.join(VERSIONS_DIR), &name));
+    match stored {
+        Some(_) => Ok(()),
+        None => Err(FilesError::Invalid(format!(
+            "version not found: {} from {}",
+            version.path, version.version_time
+        ))),
     }
 }
 

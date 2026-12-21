@@ -228,3 +228,46 @@ async fn restoring_never_writes_through_a_linked_directory() {
     assert_eq!(after, "secret");
     hub.zentrale.stop().await.unwrap();
 }
+
+/// Eine Version, die nicht mehr in `.stversions` liegt (schon zurückgelegt, oder es gab sie nie),
+/// lehnt der Server ab, bevor Syncthing etwas tut: Syncthing hebt sonst die aktuelle Datei als
+/// Version auf und meldet erst danach, dass die gewählte fehlt; die Datei wäre aus dem Ordner weg.
+/// Eine fehlende Version in der Auswahl hält die ganze Auswahl auf.
+#[tokio::test]
+async fn a_version_that_is_gone_is_refused_before_anything_moves() {
+    let mut hub = hub_with_versions().await;
+    let listing = hub.listing().await;
+    let notes = version_time(&listing, "sub/notes.txt");
+    let uri = format!("{}/restore", hub.base);
+    let notes_only = json!({ "versions": [{ "path": "sub/notes.txt", "versionTime": notes }] });
+    let with_missing = json!({ "versions": [
+        { "path": "sub/notes.txt", "versionTime": notes },
+        { "path": "gone.txt", "versionTime": notes },
+    ] });
+
+    let (status, body) = hub
+        .admin
+        .send(&hub.router, "POST", &uri, Some(with_missing))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("gone.txt"), "{body}");
+    assert!(!hub.root.join("sub/notes.txt").exists(), "nothing restored");
+
+    let (status, body) = hub
+        .admin
+        .send(&hub.router, "POST", &uri, Some(notes_only.clone()))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    // Derselbe Aufruf noch einmal, wie ein offener Dialog ihn schicken könnte.
+    let (status, body) = hub
+        .admin
+        .send(&hub.router, "POST", &uri, Some(notes_only))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(
+        std::fs::read_to_string(hub.root.join("sub/notes.txt")).unwrap(),
+        "old notes",
+        "the restored file stays: {body}"
+    );
+    hub.zentrale.stop().await.unwrap();
+}

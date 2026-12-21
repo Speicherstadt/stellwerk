@@ -20,17 +20,12 @@ const OPEN_DIRS_UP_TO = 20;
 /** Bis zu so vielen Treffern einer Suche zeigt jede Datei gleich ihre Versionen. */
 const OPEN_FILES_UP_TO = 5;
 
-/** Welche Zeilen offen sind: ein Standard je Art, dazu, was man selbst umgeschaltet hat. */
-function useOpenRows(mode: string, dirsOpen: boolean, filesOpen: boolean) {
-  const [toggled, setToggled] = useState({ mode, keys: new Set<string>() });
-  // Ändert sich der Standard (Suche an oder aus), gilt wieder er.
-  const keys = toggled.mode === mode ? toggled.keys : new Set<string>();
-  const isOpen = (key: string) => (key.startsWith("dir:") ? dirsOpen : filesOpen) !== keys.has(key);
-  const toggle = (key: string) => {
-    const next = new Set(keys);
-    if (!next.delete(key)) next.add(key);
-    setToggled({ mode, keys: next });
-  };
+/** Welche Zeilen offen sind: was man selbst auf- oder zugeklappt hat, sonst ein Standard je Art. */
+function useOpenRows(dirsOpen: boolean, filesOpen: boolean) {
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isOpen = (key: string) =>
+    chosen.get(key) ?? (key.startsWith("dir:") ? dirsOpen : filesOpen);
+  const toggle = (key: string) => setChosen(new Map(chosen).set(key, !isOpen(key)));
   return { isOpen, toggle };
 }
 
@@ -52,7 +47,6 @@ export function VersionsList({ folder }: { folder: Folder }) {
   const tree = useMemo(() => versionTree(shown), [shown]);
   const filtering = search.trim() !== "" || onlyDeleted;
   const rows = useOpenRows(
-    filtering ? "filter" : "all",
     filtering || shown.length <= OPEN_DIRS_UP_TO,
     filtering && shown.length <= OPEN_FILES_UP_TO,
   );
