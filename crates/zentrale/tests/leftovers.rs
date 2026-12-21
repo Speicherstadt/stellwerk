@@ -71,3 +71,46 @@ async fn the_copy_of_a_removed_folder_goes_now_or_stays_as_a_leftover() {
 
     zentrale.stop().await.unwrap();
 }
+
+/// Der freie Platz auf dem Server steht in der Übersicht schon bei einer frischen Zentrale, bevor
+/// es den ersten Ordner gibt (#91): Das Ordnerverzeichnis des Hubs legt erst Syncthing mit dem
+/// ersten Ordner an, der Datenträger darunter ist aber längst da.
+#[tokio::test]
+async fn a_fresh_server_already_shows_its_free_space() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode, header};
+    use stellwerk_zentrale::auth::token_hash;
+    use stellwerk_zentrale::server::router;
+    use stellwerk_zentrale::store::Scope;
+    use tower::ServiceExt;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let secret = "stw_test-secret-for-the-overview";
+    app.store()
+        .create_api_token("Prüfung", Scope::Read, &token_hash(secret), now())
+        .await
+        .unwrap();
+
+    let response = router(app)
+        .oneshot(
+            Request::get("/api/overview")
+                .header(header::AUTHORIZATION, format!("Bearer {secret}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let overview: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(
+        overview["hub"]["freeBytes"]
+            .as_u64()
+            .is_some_and(|free| free > 0),
+        "{}",
+        overview["hub"]
+    );
+    zentrale.stop().await.unwrap();
+}
