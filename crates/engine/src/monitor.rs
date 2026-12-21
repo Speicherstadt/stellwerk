@@ -154,6 +154,10 @@ pub async fn snapshot(client: &Client, options: Options) -> Result<Snapshot> {
         String::new()
     };
     let mut snapshot = Snapshot::default();
+    if options.completion {
+        snapshot.connections = client.connections().await?;
+        snapshot.pending = client.pending_devices().await?;
+    }
     for folder in &config.folders {
         let summary = client.folder_summary(&folder.id).await?;
         snapshot.folders.push(folder_status(&folder.id, &summary));
@@ -162,19 +166,19 @@ pub async fn snapshot(client: &Client, options: Options) -> Result<Snapshot> {
         }
         for device in folder.devices.iter().filter(|d| d.device_id != my_id) {
             let reply = client.completion(&folder.id, &device.device_id).await?;
+            let connected = snapshot
+                .connections
+                .iter()
+                .any(|c| c.device == device.device_id && c.connected);
             snapshot.completion.push(Completion {
                 folder: folder.id.clone(),
                 device: device.device_id.clone(),
                 percent: reply.completion,
                 need_bytes: reply.need_bytes,
                 need_items: reply.need_items,
-                share: share_state(&reply.remote_state, reply.sequence),
+                share: share_state(&reply.remote_state, reply.sequence, connected),
             });
         }
-    }
-    if options.completion {
-        snapshot.connections = client.connections().await?;
-        snapshot.pending = client.pending_devices().await?;
     }
     Ok(snapshot)
 }

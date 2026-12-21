@@ -55,9 +55,13 @@ struct DeviceIdReply {
 }
 
 /// How a remote device holds a folder this one shares with it, from `remoteState` in
-/// `GET /rest/db/completion` (lib/model/folderstate.go, `remoteFolderState`) and the device's
-/// index sequence.
-pub fn share_state(remote_state: &str, sequence: i64) -> stellwerk_protocol::status::ShareState {
+/// `GET /rest/db/completion` (lib/model/folderstate.go, `remoteFolderState`), the device's
+/// index sequence and whether it is connected now.
+pub fn share_state(
+    remote_state: &str,
+    sequence: i64,
+    connected: bool,
+) -> stellwerk_protocol::status::ShareState {
     use stellwerk_protocol::status::ShareState;
     match remote_state {
         // Connected and announcing the folder; paused still means it has taken the folder.
@@ -69,6 +73,10 @@ pub fn share_state(remote_state: &str, sequence: i64) -> stellwerk_protocol::sta
         // Disconnected: Syncthing forgets the state (lib/model/model.go, `Closed`); an index
         // from the device means it took the folder at some point.
         _ if sequence > 0 => ShareState::Accepted,
+        // Connected, but nothing about the folder since it was shared: the device sent its
+        // last cluster config before, and sends a new one only when its own config changes,
+        // that is when it accepts (lib/model/model.go, `CommitConfiguration`). Open, then.
+        _ if connected => ShareState::Offered,
         _ => ShareState::Unknown,
     }
 }
@@ -132,12 +140,15 @@ mod tests {
 
     #[test]
     fn the_remote_state_tells_an_open_invitation_from_an_accepted_one() {
-        assert_eq!(share_state("valid", 0), ShareState::Accepted);
-        assert_eq!(share_state("paused", 3), ShareState::Accepted);
-        assert_eq!(share_state("notSharing", 0), ShareState::Offered);
-        assert_eq!(share_state("unknown", 12), ShareState::Accepted);
-        assert_eq!(share_state("unknown", 0), ShareState::Unknown);
-        assert_eq!(share_state("", 0), ShareState::Unknown);
+        assert_eq!(share_state("valid", 0, true), ShareState::Accepted);
+        assert_eq!(share_state("paused", 3, true), ShareState::Accepted);
+        assert_eq!(share_state("notSharing", 0, true), ShareState::Offered);
+        assert_eq!(share_state("unknown", 12, false), ShareState::Accepted);
+        assert_eq!(share_state("unknown", 12, true), ShareState::Accepted);
+        assert_eq!(share_state("unknown", 0, false), ShareState::Unknown);
+        assert_eq!(share_state("", 0, false), ShareState::Unknown);
+        // Shared after the device's last cluster config: open while it is connected.
+        assert_eq!(share_state("unknown", 0, true), ShareState::Offered);
     }
 
     #[test]
