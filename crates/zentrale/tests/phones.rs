@@ -278,3 +278,80 @@ async fn a_mistyped_device_id_is_a_bad_request_not_a_dead_hub() {
 
     zentrale.stop().await.unwrap();
 }
+
+/// Ein Handy, das schon verbunden ist, wenn der Ordner geteilt wird: Es schickt dem Hub keine
+/// neue ClusterConfig, solange es die Einladung nicht annimmt (lib/model/model.go, nur
+/// `CommitConfiguration` und `promoteConnections` senden eine). Ohne Wechsel der Verbindungen
+/// – hier eine einzige Verbindung (`numConnections` 1), sonst im Dauerbetrieb genauso – muss
+/// die Einladung trotzdem als offen erscheinen.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_shared_with_a_phone_that_is_connected_already_shows_as_offered() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let router = router(app.clone());
+    let mut admin = logged_in(&router, &app).await;
+    let home = tmp.path().join("phone-home");
+    let options = SpawnOptions::isolated(syncthing_binary().await, home.clone()).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    let seed = stellwerk_engine::process::seed_config(&options.listen_address, false).replace(
+        "</configuration>",
+        "    <defaults><device id=\"\"><numConnections>1</numConnections></device></defaults>\n</configuration>",
+    );
+    std::fs::write(home.join("config.xml"), seed).unwrap();
+    let phone = start_syncthing(&options).await.unwrap();
+    let phone_id = phone.client().my_id().await.unwrap();
+    let hub = app.hub().clone();
+    let state = DesiredState {
+        revision: 1,
+        peers: vec![Peer {
+            device_id: DeviceId::new(&hub.syncthing_id),
+            name: "Stellwerk".into(),
+            addresses: vec![hub.address.clone()],
+        }],
+        folders: vec![],
+    };
+    stellwerk_engine::reconcile(phone.client(), &state)
+        .await
+        .unwrap();
+    let body = Some(json!({ "syncthingId": phone_id }));
+    let (status, device) = admin.send(&router, "POST", "/api/phones", body).await;
+    assert_eq!(status, StatusCode::CREATED, "{device}");
+    let device_id = device["id"].as_str().unwrap().to_string();
+    wait_for("the phone to be online through the hub", || async {
+        let (_, overview) = admin.get(&router, "/api/overview").await;
+        let devices = overview["devices"].as_array()?;
+        let phone = devices.iter().find(|d| d["id"] == device_id.as_str())?;
+        (phone["online"] == true).then_some(())
+    })
+    .await;
+    // Bis die Verbindung steht und nichts mehr nachkommt.
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+
+    let store = app.store();
+    let folder = store.create_folder("Kamera", now()).await.unwrap();
+    let share = ShareChange {
+        folder_id: folder.id.clone(),
+        device_id: device_id.clone(),
+        mode: Some(FolderMode::SendOnly),
+        path: None,
+    };
+    store.apply_shares(&[share]).await.unwrap();
+    app.changed().await.unwrap();
+    let mut last = serde_json::Value::Null;
+    for _ in 0..60 {
+        let (_, status) = admin.get(&router, "/api/status").await;
+        last = status["hub"]["completion"][&folder.id][&device_id]["share"].clone();
+        if last == "offered" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    assert_eq!(
+        last, "offered",
+        "the invitation is open while the phone is connected"
+    );
+
+    phone.stop().await.unwrap();
+    zentrale.stop().await.unwrap();
+}
