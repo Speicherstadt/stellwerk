@@ -419,3 +419,41 @@ async fn update_folder_without_a_change_is_refused_and_changes_nothing() {
 
     zentrale.stop().await.unwrap();
 }
+
+/// Der neue Weg ohne Handshake umgeht weder das Token noch dessen Scope.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_of_2026_07_28_gets_no_more_than_its_token_allows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let store = zentrale.app.store();
+    store
+        .create_api_token("leser", Scope::Read, &token_hash("stw_r"), now())
+        .await
+        .unwrap();
+    let folder = store.create_folder("Serien", now()).await.unwrap();
+    let reader = Client {
+        router: router(zentrale.app.clone()),
+        token: "stw_r",
+        next_id: 0,
+    };
+    let anonymous = Client {
+        router: router(zentrale.app.clone()),
+        token: "falsch",
+        next_id: 0,
+    };
+
+    let (status, _) = modern(&anonymous, 1, "server/discover", json!({})).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let update = json!({ "name": "update_folder",
+        "arguments": { "folder": "Serien", "label": "Gekapert", "ignorePatterns": ["*"] } });
+    let (status, _) = modern(&anonymous, 2, "tools/call", update.clone()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (_, answer) = modern(&reader, 3, "tools/call", update).await;
+    assert_eq!(answer["result"]["isError"], true, "{answer}");
+    let config = store.config().await.unwrap();
+    let after = config.folders.iter().find(|f| f.id == folder.id).unwrap();
+    assert_eq!(after.label, "Serien");
+    assert!(after.ignore_patterns.is_empty());
+    zentrale.stop().await.unwrap();
+}
