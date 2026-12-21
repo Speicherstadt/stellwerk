@@ -10,6 +10,7 @@ import { deviceStatus, nowSeconds } from "../lib/format";
 import { byCount } from "../lib/i18n";
 import { folderBadge, folderSize, holders } from "../lib/live";
 import {
+  type CellMode,
   cycleCell,
   type Draft,
   type DraftPaths,
@@ -18,10 +19,12 @@ import {
   modeLabel,
   newShares,
   offlineChanges,
+  setCell,
 } from "../lib/matrix";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { DeviceIcon, StatusDot } from "./device-icon";
+import { MatrixCards } from "./matrix-cards";
 import { CELL_STYLE, MatrixCell, ModeIcon } from "./matrix-cell";
 import { NewSharePaths } from "./new-share-paths";
 import { Button } from "./ui/button";
@@ -88,7 +91,12 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
     setToast("");
     setDraft(cycleCell(overview, draft, folderId, deviceId));
   };
+  const set = (folderId: string, deviceId: string, mode: CellMode) => {
+    setToast("");
+    setDraft(setCell(overview, draft, folderId, deviceId, mode));
+  };
   const [asked, setAsked] = useState<{ folderId: string; deviceId: string }>();
+  const why = (folderId: string, deviceId: string) => setAsked({ folderId, deviceId });
 
   return (
     <Card aria-labelledby="matrix-title" className="overflow-hidden">
@@ -97,7 +105,10 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
           <h2 id="matrix-title" className="text-base font-semibold">
             {m.matrix_title()}
           </h2>
-          <p className="text-[13px] text-muted-foreground">{m.matrix_hint()}</p>
+          <p className="text-[13px] text-muted-foreground">
+            <span className="sm:hidden">{m.matrix_hint_list()}</span>
+            <span className="max-sm:hidden">{m.matrix_hint()}</span>
+          </p>
         </div>
         <Legend />
       </div>
@@ -135,42 +146,83 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
       {overview.folders.length === 0 ? (
         <p className="px-5 py-10 text-center text-muted-foreground">{m.matrix_no_folders()}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table
-            className="w-full min-w-fit border-collapse text-left"
-            aria-label={m.matrix_label()}
-          >
-            <colgroup>
-              <col className="min-w-[220px]" />
-              <col className="w-[136px] min-w-[136px]" />
-              {devices.map((device) => (
-                <col key={device.id} className="w-[136px] min-w-[136px]" />
-              ))}
-            </colgroup>
-            <MatrixHead devices={devices} />
-            <tbody>
-              {overview.folders.map((folder) => (
-                <FolderRow
-                  key={folder.id}
-                  overview={overview}
-                  live={live}
-                  folder={folder}
-                  devices={devices}
-                  draft={draft}
-                  onCycle={cycle}
-                  onWhy={(folderId, deviceId) => setAsked({ folderId, deviceId })}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="sm:hidden">
+            <MatrixCards
+              overview={overview}
+              live={live}
+              devices={devices}
+              draft={draft}
+              onSet={set}
+              onWhy={why}
+            />
+          </div>
+          <MatrixTable
+            overview={overview}
+            live={live}
+            devices={devices}
+            draft={draft}
+            onCycle={cycle}
+            onWhy={why}
+          />
+        </>
       )}
+      {/* Room for the bar fixed at the bottom on a phone, so it covers nothing. */}
+      {changes.length > 0 && <div className="h-32 sm:hidden" />}
       <div className="flex items-center gap-2 bg-subtle px-5 py-3 text-xs text-muted-foreground">
         <Database className="size-3.5" aria-hidden="true" />
         {m.matrix_footer()}
       </div>
       <AskedWhy overview={overview} live={live} asked={asked} onClose={() => setAsked(undefined)} />
     </Card>
+  );
+}
+
+/** The matrix as a table, from a small tablet on. */
+function MatrixTable({
+  overview,
+  live,
+  devices,
+  draft,
+  onCycle,
+  onWhy,
+}: {
+  overview: Overview;
+  live: Live | undefined;
+  devices: readonly Device[];
+  draft: Draft;
+  onCycle: (folderId: string, deviceId: string) => void;
+  onWhy: (folderId: string, deviceId: string) => void;
+}) {
+  // The folder column stays while the devices scroll sideways, as on a phone held sideways;
+  // the shadow on its edge says there is more.
+  return (
+    <div className="hidden overflow-x-auto sm:block">
+      <table className="w-full min-w-fit border-collapse text-left" aria-label={m.matrix_label()}>
+        <colgroup>
+          <col className="min-w-[220px]" />
+          <col className="w-[136px] min-w-[136px]" />
+          {devices.map((device) => (
+            <col key={device.id} className="w-[136px] min-w-[136px]" />
+          ))}
+        </colgroup>
+        <MatrixHead devices={devices} />
+        <tbody>
+          {overview.folders.map((folder) => (
+            <FolderRow
+              key={folder.id}
+              overview={overview}
+              live={live}
+              folder={folder}
+              devices={devices}
+              draft={draft}
+              onCycle={onCycle}
+              onWhy={onWhy}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -216,7 +268,8 @@ function DraftBar({
   applying: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-info-border bg-info px-5 py-3 text-info-foreground">
+    // On a phone fixed at the bottom: the changed cell may be far down the list.
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-info-border bg-info px-5 py-3 text-info-foreground max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:shadow-[0_-4px_12px_rgb(0_0_0/0.12)]">
       <div className="flex items-center gap-2.5">
         <span className="size-2 rounded-full bg-info-accent" />
         <span>
@@ -244,6 +297,10 @@ function DraftBar({
   );
 }
 
+/** The folder column, fixed while the devices scroll under it. */
+const STICKY =
+  "sticky left-0 z-10 shadow-[inset_-1px_0_0_var(--border),6px_0_8px_-6px_rgb(0_0_0/0.18)]";
+
 function MatrixHead({ devices }: { devices: readonly Device[] }) {
   const now = nowSeconds();
   return (
@@ -251,7 +308,10 @@ function MatrixHead({ devices }: { devices: readonly Device[] }) {
       <tr>
         <th
           scope="col"
-          className="px-5 py-3 align-bottom text-xs font-medium text-muted-foreground"
+          className={cn(
+            STICKY,
+            "bg-subtle px-5 py-3 align-bottom text-xs font-medium text-muted-foreground",
+          )}
         >
           {m.matrix_folder_column()}
         </th>
@@ -302,8 +362,11 @@ function FolderRow({
   const holderCount = holders(overview, folder.id).length;
   const badge = folderBadge(overview, live, folder.id);
   return (
-    <tr className="border-b border-muted hover:bg-subtle">
-      <th scope="row" className="px-5 py-3 font-normal">
+    <tr className="group border-b border-muted hover:bg-subtle">
+      <th
+        scope="row"
+        className={cn(STICKY, "bg-background px-5 py-3 font-normal group-hover:bg-subtle")}
+      >
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <Link
