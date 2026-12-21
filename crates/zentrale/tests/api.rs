@@ -548,15 +548,14 @@ async fn script(router: &Router, admin: &mut Browser, scope: &str) -> (Browser, 
     (script, created["id"].as_str().unwrap().to_string())
 }
 
-/// Wie lange der Hub Versionen hält, ist eine Einstellung des Ordners wie sein Name: Ein Token
-/// mit „Verwalten“ setzt sie, eines mit „Lesen“ nicht.
+/// Wie lange der Hub Versionen hält, stellt die Anmeldung im Browser ein; kein Token, denn kürzer
+/// oder aus löscht alte Versionen (Angriff dazu weiter unten).
 #[tokio::test]
-async fn a_token_with_manage_sets_how_long_the_hub_keeps_versions() {
+async fn how_long_the_hub_keeps_versions_is_set_in_the_browser() {
     let (router, app, _dir) = app().await;
     let mut admin = logged_in(&router, &app).await;
     let (mut reader, _) = script(&router, &mut admin, "read").await;
-    let (mut manager, _) = script(&router, &mut admin, "manage").await;
-    let (_, folder) = manager
+    let (_, folder) = admin
         .send(
             &router,
             "POST",
@@ -571,7 +570,7 @@ async fn a_token_with_manage_sets_how_long_the_hub_keeps_versions() {
         .send(&router, "PATCH", &folder_path, keep_30_days.clone())
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _) = manager
+    let (status, _) = admin
         .send(&router, "PATCH", &folder_path, keep_30_days)
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -587,7 +586,7 @@ async fn a_token_with_manage_sets_how_long_the_hub_keeps_versions() {
         Some(json!({ "type": "staggered", "max_age_days": 30 }))
     );
     // Without versions the list is empty, without asking the hub (it has no versioner then).
-    let (status, _) = manager
+    let (status, _) = admin
         .send(
             &router,
             "PATCH",

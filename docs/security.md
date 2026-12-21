@@ -70,7 +70,8 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
   as the session is gone (sign-out, expiry, new password). It refuses (`403`) a page whose
   `Origin` names a different host, even another subdomain of the same domain, where the browser
   still sends the `SameSite=Strict` cookie; behind a proxy, `X-Forwarded-Host` counts as the own
-  host.
+  host, and where the proxy sends `X-Forwarded-Proto`, a page over another scheme (`http` next to
+  `https`) is refused too.
 - Behind a TLS proxy, the cookie only gets `Secure` if the proxy sets
   `X-Forwarded-Proto: https` (the examples in
   [Installation](installation.md#reverse-proxy-and-tls) do).
@@ -89,10 +90,10 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
   needs no CSRF token.
 - Its scope limits it: **Read** sees the overview, the status, the activity, the leftovers on the
   server and the folders on the devices; **Manage** also creates and renames folders, sets ignore
-  patterns and how long the hub keeps versions (shorter or off loses old versions at Syncthing's
-  next cleanup), and applies shares. Removing or blocking devices, pairing, deleting folders or
-  leftovers, conflicts, restoring versions and the tokens themselves are denied to every token
-  (`403`), so a leaked token can't let a device in or throw one out.
+  patterns and applies shares. Removing or blocking devices, pairing, deleting folders or
+  leftovers, conflicts, versions (restoring them and how long the hub keeps them, since shorter or
+  off deletes old ones) and the tokens themselves are denied to every token (`403`), so a leaked
+  token can't let a device in, throw one out or thin out the history.
 - A token with **Manage** can still share a folder with any paired device, under any path there:
   treat it like the admin password. Use **Read** where that is enough, give every script and every
   assistant its own token, and revoke the ones you no longer need (the list shows when each was

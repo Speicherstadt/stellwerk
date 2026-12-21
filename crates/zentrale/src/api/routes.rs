@@ -2,10 +2,10 @@
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 
-use super::access::{Manager, Reader};
+use super::access::{Manager, Reader, bearer};
 use super::error::{ApiError, ApiResult};
 use super::session::Admin;
 use stellwerk_engine::files::Keep;
@@ -98,12 +98,22 @@ pub async fn create_folder(
     Ok((StatusCode::CREATED, Json(folder)))
 }
 
+/// Name and ignore patterns may come from a token with "manage"; how long the hub keeps versions
+/// only from the browser, because shorter or off deletes old versions, like a restore or a
+/// removal, which need the login too.
 pub async fn update_folder(
     State(app): State<App>,
     _: Manager,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Json(update): Json<FolderUpdate>,
 ) -> ApiResult<StatusCode> {
+    if update.versioning.is_some() && bearer(&headers).is_some() {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "how long versions are kept is set in the browser, not with an API token",
+        ));
+    }
     app.store().update_folder(&id, &update).await?;
     app.changed().await?;
     Ok(StatusCode::NO_CONTENT)

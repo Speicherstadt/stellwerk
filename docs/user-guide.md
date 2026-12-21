@@ -274,10 +274,11 @@ it and create a new one.
 | Scope | May |
 |---|---|
 | **Read** | the overview, the live status, the activity, the leftovers on the server and the folders on a device (the folder picker) |
-| **Manage** | also create and rename folders, set ignore patterns and how long the server keeps versions, and apply shares |
+| **Manage** | also create and rename folders, set ignore patterns and apply shares |
 
-Removing or blocking devices, pairing, deleting folders or leftovers, conflicts, restoring
-versions and the tokens themselves need the login in the browser, whatever the scope. The list shows when each token was
+Removing or blocking devices, pairing, deleting folders or leftovers, conflicts, versions
+(restoring them and how long the server keeps them) and the tokens themselves need the login in
+the browser, whatever the scope. The list shows when each token was
 created and last used. **Revoke** turns it away at once. A new admin password revokes every token.
 
 A token is sent as `Authorization: Bearer stw_…`:

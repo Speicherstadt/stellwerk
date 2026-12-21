@@ -8,11 +8,16 @@ use axum::http::{HeaderMap, header};
 /// Warning" under Streamable HTTP; RFC 6455, 10.2 for WebSockets). This does not stop DNS
 /// rebinding, where Origin and Host agree; the bearer token or the session cookie of this host
 /// does. Requests without `Origin` come from programs, not pages. Behind a proxy
-/// `X-Forwarded-Host` is the own host.
+/// `X-Forwarded-Host` is the own host, and where the proxy names its scheme in
+/// `X-Forwarded-Proto`, a page over another scheme (http next to https) is another origin. Ports
+/// are not compared: a proxy may forward from another port than the one the page shows.
 pub fn same_origin(headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(header::ORIGIN) else {
         return true;
     };
+    if !same_scheme(origin.to_str().unwrap_or_default(), headers) {
+        return false;
+    }
     let host = |text: &str| {
         let authority = text.split_once("://").map_or(text, |(_, rest)| rest);
         let authority = authority.split('/').next().unwrap_or_default();
@@ -29,6 +34,21 @@ pub fn same_origin(headers: &HeaderMap) -> bool {
         (Ok(origin), Some(own)) => host(origin) == host(own),
         _ => false,
     }
+}
+
+/// Whether the page's scheme is the one the proxy reports; without `X-Forwarded-Proto` the
+/// Zentrale cannot know, and any scheme passes.
+fn same_scheme(origin: &str, headers: &HeaderMap) -> bool {
+    let Some(proto) = headers
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+    else {
+        return true;
+    };
+    let proto = proto.split(',').next().unwrap_or_default().trim();
+    origin
+        .split_once("://")
+        .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case(proto))
 }
 
 #[cfg(test)]
@@ -87,6 +107,13 @@ mod tests {
             ("x-forwarded-host", "sync.example.org"),
             ("x-forwarded-proto", "https"),
             ("origin", "http://sync.example.org"),
+        ])));
+        // Dasselbe Schema wie der Proxy, auch in seiner Liste über mehrere Proxys, passt.
+        assert!(same_origin(&headers(&[
+            ("host", "127.0.0.1:8080"),
+            ("x-forwarded-host", "sync.example.org"),
+            ("x-forwarded-proto", "https, http"),
+            ("origin", "https://sync.example.org"),
         ])));
     }
 }
