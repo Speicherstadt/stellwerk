@@ -1,5 +1,6 @@
 import type { Device, Live, Overview } from "../api/types";
 import { m } from "../paraglide/messages.js";
+import { ago, nowSeconds } from "./format";
 import { byCount, intlLocale } from "./i18n";
 import { isWaiting } from "./matrix";
 
@@ -43,7 +44,9 @@ export function syncProgress(live: Live | undefined, folderId: string, deviceId:
   const own = live?.devices[deviceId]?.folders[folderId];
   const localChanges = own?.localChanges ?? 0;
   if (!own || localChanges === 0) {
-    return { percent: done.percent, missing: done.needItems, localChanges };
+    // 99.99 % reads as "100 %" once rounded although files are missing: never above 99 then.
+    const percent = done.needItems > 0 ? Math.min(done.percent, 99) : done.percent;
+    return { percent, missing: done.needItems, localChanges };
   }
   const counted = own.localChangesOnHub ?? localChanges;
   const missing = Math.max(own.needItems ?? 0, done.needItems - counted);
@@ -208,6 +211,27 @@ export function deviceSummary(overview: Overview, live: Live | undefined, device
   );
 }
 
+/**
+ * "Keeps 1 file of its own", or for a device that is offline the last it reported ("Offline ·
+ * 2 hours ago: 1 file of its own"): nothing that would end by itself, so never "in sync".
+ */
+function keptText(live: Live | undefined, folderId: string, device: Device): string | undefined {
+  const reported = live?.devices[device.id];
+  const own = reported?.folders[folderId];
+  const count = own?.localChangesOnHub ?? own?.localChanges ?? 0;
+  if (!reported || count === 0) return undefined;
+  const c = formatCount(count);
+  if (device.online) {
+    return byCount(count, m.share_kept_one, () => m.share_kept_other({ count: c }));
+  }
+  const when = ago(reported.at, nowSeconds());
+  return byCount(
+    count,
+    () => m.share_offline_kept_one({ ago: when }),
+    () => m.share_offline_kept_other({ ago: when, count: c }),
+  );
+}
+
 /** One device's progress in this folder, from the hub's view of it. */
 export function shareStatus(
   device: Device,
@@ -218,7 +242,9 @@ export function shareStatus(
   const done = syncProgress(live, folderId, device.id);
   const missing = done?.missing ?? 0;
   const count = formatCount(missing);
+  const kept = keptText(live, folderId, device);
   if (!device.online) {
+    if (kept) return kept;
     if (missing > 0) {
       return byCount(missing, m.share_offline_waiting_one, () =>
         m.share_offline_waiting_other({ count }),
@@ -241,5 +267,6 @@ export function shareStatus(
       local,
     );
   }
-  return inSyncWith(m.share_in_sync(), local);
+  // Nothing to fetch, but changes of its own the others lack: not "in sync".
+  return kept ?? inSyncWith(m.share_in_sync(), local);
 }

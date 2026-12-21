@@ -221,7 +221,13 @@ export function WhyDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const localChanges = live?.devices[device.id]?.folders[folder.id]?.localChanges ?? 0;
+  const reported = live?.devices[device.id];
+  const own = reported?.folders[folder.id];
+  const localChanges = own?.localChanges ?? 0;
+  const lastKnown =
+    !device.online && reported
+      ? { count: own?.localChangesOnHub ?? localChanges, at: reported.at }
+      : undefined;
   const missing = syncProgress(live, folder.id, device.id)?.missing ?? 0;
   const done = completion(live, folder.id, device.id);
   const hub = { items: done?.needItems ?? 0, bytes: done?.needBytes ?? 0 };
@@ -232,7 +238,11 @@ export function WhyDialog({
         className="max-w-2xl"
       >
         {open && (
-          <WhyBody folder={folder} context={{ device, devices, localChanges, missing }} hub={hub} />
+          <WhyBody
+            folder={folder}
+            context={{ device, devices, localChanges, missing, lastKnown }}
+            hub={hub}
+          />
         )}
       </DialogContent>
     </Dialog>

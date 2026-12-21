@@ -1,5 +1,6 @@
 import type { Author, Device, Why, WhyItem, WhyVersion } from "../api/types";
 import { m } from "../paraglide/messages.js";
+import { ago, nowSeconds } from "./format";
 import { byCount, intlLocale } from "./i18n";
 import { formatBytes, formatCount } from "./live";
 
@@ -30,6 +31,8 @@ export type Context = {
   localChanges: number;
   /** What the server counts as missing on the device; more than listed when the list was cut. */
   missing: number;
+  /** For a device that is offline: its own changes the others lack, as it last reported them. */
+  lastKnown?: { count: number; at: number };
 };
 
 const count = (items: readonly WhyItem[], ...reasons: WhyItem["reason"][]) =>
@@ -127,6 +130,8 @@ export function summarize(why: Why, context: Context): Summary {
   if (failed.length > 0) return { ...failedSummary(failed, device), actions: [], notes };
   const kept = count(why.items, "keptLocal", "localDeleted");
   if (kept > 0) return { ...keptSummary(why, device), notes };
+  const last = why.source === "server" ? context.lastKnown : undefined;
+  if (last && last.count > 0) return { ...lastKnownSummary(last, device), actions: [], notes };
   const ignored = count(why.items, "ignored");
   if (ignored > 0) {
     const c = formatCount(ignored);
@@ -206,6 +211,23 @@ function keptSummary(why: Why, device: string) {
     headline,
     detail: m.why_kept_detail({ device }),
     actions,
+  };
+}
+
+/**
+ * A device that is offline cannot be asked, and the server counts its own changes as missing
+ * like any download; what the device last reported still tells them apart.
+ */
+function lastKnownSummary(last: { count: number; at: number }, device: string) {
+  const when = ago(last.at, nowSeconds());
+  return {
+    tone: "warn" as const,
+    headline: byCount(
+      last.count,
+      () => m.why_last_known_one({ device, ago: when }),
+      () => m.why_last_known_other({ device, ago: when, count: formatCount(last.count) }),
+    ),
+    detail: m.why_last_known_detail({ device }),
   };
 }
 

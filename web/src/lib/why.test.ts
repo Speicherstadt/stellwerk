@@ -159,4 +159,24 @@ describe("why a device is not at 100 %", () => {
     expect(hasReason(100, 0)).toBe(false);
     expect(hasReason(undefined, 0)).toBe(false);
   });
+
+  it("keeps what an offline device last reported instead of calling it a download", () => {
+    const offline: Context = {
+      ...deck,
+      device: { ...byId("steamdeck"), online: false },
+      lastKnown: { count: 1, at: Math.floor(Date.now() / 1000) - 2 * 60 * 60 },
+    };
+    const serverView: Why = {
+      ...paw(),
+      source: "server",
+      items: [{ ...save(), reason: "waiting", category: "normal", device: null, newer: null }],
+    };
+    const summary = summarize(serverView, offline);
+    expect(summary.tone).toBe("warn");
+    expect(summary.headline).toBe(
+      "steamdeck hatte zuletzt (vor 2 Std.) 1 eigene Datei, die es nicht weitergibt.",
+    );
+    expect(summary.actions).toEqual([]);
+    expect(summary.notes[0]).toMatch(/^steamdeck ist offline/);
+  });
 });

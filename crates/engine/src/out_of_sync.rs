@@ -96,6 +96,26 @@ pub struct FileReply {
     pub global: FileInfo,
 }
 
+/// A path as Syncthing's REST API writes it on this machine (`FileName`, native separators,
+/// lib/protocol/bep_fileinfo.go) with `/`, as the protocol carries paths. Only Windows differs:
+/// elsewhere a backslash is part of a file name.
+pub fn slashes(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path.to_string()
+    }
+}
+
+/// A path from the protocol as Syncthing on this machine looks it up.
+fn native(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('/', "\\")
+    } else {
+        path.to_string()
+    }
+}
+
 /// The facts of one version; `None` for the empty file info of a side that does not exist.
 pub fn facts(info: &FileInfo) -> Option<FileFacts> {
     (!info.name.is_empty()).then(|| FileFacts {
@@ -219,7 +239,8 @@ pub async fn collect(
     let changed = client.local_changed(folder, limit).await?;
     let errors = client.folder_errors(folder, limit).await?;
     let max = usize::try_from(limit).unwrap_or(usize::MAX);
-    let (paths, truncated) = paths_to_explain(&changed, &need, hub, max);
+    let hub: Vec<String> = hub.iter().map(|p| native(p)).collect();
+    let (paths, truncated) = paths_to_explain(&changed, &need, &hub, max);
     let mut items = Vec::with_capacity(paths.len());
     let mut lookups = 0;
     for (path, listed) in paths {
@@ -238,12 +259,18 @@ pub async fn collect(
         .await
         .unwrap_or_default();
     Ok(FolderFiles {
-        files: items,
+        files: items
+            .into_iter()
+            .map(|item| FileItem {
+                path: slashes(&item.path),
+                ..item
+            })
+            .collect(),
         failed: errors
             .errors
             .into_iter()
             .map(|e| FailedItem {
-                path: e.path,
+                path: slashes(&e.path),
                 message: e.error,
             })
             .collect(),
@@ -282,7 +309,9 @@ pub async fn revert(
     .await
     .map_err(|err| crate::Error::Archive(err.to_string()))??;
     client.revert(folder).await?;
-    Ok(Reverted { backups })
+    Ok(Reverted {
+        backups: backups.iter().map(|b| slashes(b)).collect(),
+    })
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use stellwerk_engine::out_of_sync::facts;
+use stellwerk_engine::out_of_sync::{facts, slashes};
 use stellwerk_protocol::FolderMode;
 use stellwerk_protocol::out_of_sync::MAX_FILES;
 
@@ -90,7 +90,7 @@ pub async fn why(
         .take(limit as usize)
         .filter_map(|file| {
             Some(HubMissing {
-                path: file.name.clone(),
+                path: slashes(&file.name),
                 global: facts(file)?,
             })
         })

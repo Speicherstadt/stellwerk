@@ -61,7 +61,14 @@ export function MatrixCell({
   const percent = done?.percent ?? 100;
   const settled = !changed && !waiting && mode !== "off" && device.online;
   const progress = settled && percent < 100 ? Math.floor(percent) : undefined;
-  const own = settled && progress === undefined && hasReason(100, done?.localChanges ?? 0);
+  // Changes of its own stay until someone decides, so they show while the device is offline
+  // too, as it last reported them.
+  const own =
+    progress === undefined &&
+    !changed &&
+    !waiting &&
+    mode !== "off" &&
+    (keepsOwn(live, folder.id, device.id) || (settled && hasReason(100, done?.localChanges ?? 0)));
   const badge =
     progress !== undefined
       ? m.matrix_progress({ percent: progress })
@@ -92,7 +99,11 @@ export function MatrixCell({
           <button
             type="button"
             onClick={onWhy}
-            aria-label={m.why_open({ folder: folder.label, device: device.name })}
+            aria-label={m.why_open_badge({
+              badge: badge ?? "",
+              folder: folder.label,
+              device: device.name,
+            })}
             title={m.why_open({ folder: folder.label, device: device.name })}
             className={cn(
               BADGE,
