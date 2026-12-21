@@ -50,8 +50,12 @@ export function cellState(
     !waiting &&
     mode !== "off" &&
     (keeps || (settled && hasReason(100, done?.localChanges ?? 0)));
+  // Only a phone takes a folder as an invitation in its app; an agent takes it by itself.
   const invited =
-    !changed && mode !== "off" && invitation(live, folder.id, device.id) === "offered";
+    !device.managed &&
+    !changed &&
+    mode !== "off" &&
+    invitation(live, folder.id, device.id) === "offered";
   const badge =
     progress !== undefined
       ? m.matrix_progress({ percent: progress })
