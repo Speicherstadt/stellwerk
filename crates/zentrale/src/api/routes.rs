@@ -17,6 +17,7 @@ use crate::files::{self, ConflictContent, FileVersions};
 use crate::leftovers;
 use crate::model::{Device, DeviceKind, Folder, Share};
 use crate::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
+use crate::phones;
 use crate::proton;
 use crate::store::{DeviceUpdate, Event, ShareChange, now};
 use crate::waiting::Decision;
@@ -52,14 +53,36 @@ pub struct Overview {
     shares: Vec<Share>,
 }
 
-fn device_view(app: &App, device: Device) -> DeviceView {
-    let online_since = app.online_devices().get(&device.id).copied();
+/// A device for the UI: online through its agent's socket, or for a device without an agent
+/// through the hub's connection. Its fingerprint is what to compare when pairing: the key's,
+/// or the start of the Syncthing ID for a device without a key.
+pub(super) fn device_view(app: &App, device: Device) -> DeviceView {
+    let online_since = if device.managed {
+        app.online_devices().get(&device.id).copied()
+    } else {
+        phones::connected_since(&device, &app.live().hub.connections)
+    };
     DeviceView {
-        fingerprint: fingerprint(&device.public_key),
+        fingerprint: if device.managed {
+            fingerprint(&device.public_key)
+        } else {
+            device.syncthing_id.chars().take(15).collect()
+        },
         online: online_since.is_some(),
         online_since,
         device,
     }
+}
+
+/// `409` for what only the agent can do, on a device without one.
+pub(super) fn needs_agent(device: &Device) -> ApiResult<()> {
+    if device.managed {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        StatusCode::CONFLICT,
+        "this device runs Syncthing without the Stellwerk agent",
+    ))
 }
 
 pub async fn overview(State(app): State<App>, _: Reader) -> ApiResult<Json<Overview>> {
@@ -159,7 +182,7 @@ pub async fn update_agent(
     _: Admin,
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
-    app.store().device(&id).await?;
+    needs_agent(&app.store().device(&id).await?)?;
     if !app.live().devices.get(&id).is_some_and(|d| d.can_update) {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
@@ -177,7 +200,7 @@ pub async fn browse_device(
     Path(id): Path<String>,
     Query(query): Query<BrowseQuery>,
 ) -> ApiResult<Json<Directory>> {
-    app.store().device(&id).await?;
+    needs_agent(&app.store().device(&id).await?)?;
     Ok(Json(app.browse(&id, query.path).await?))
 }
 
@@ -202,7 +225,7 @@ pub async fn search_device(
             "the search needs a name",
         ));
     }
-    app.store().device(&id).await?;
+    needs_agent(&app.store().device(&id).await?)?;
     Ok(Json(app.search(&id, query.path, query.q).await?))
 }
 
