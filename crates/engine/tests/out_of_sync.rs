@@ -243,3 +243,31 @@ async fn switching_to_both_sends_the_newer_save_and_keeps_the_older_as_a_conflic
     pair.a.stop().await.unwrap();
     pair.b.stop().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn more_local_changes_than_are_looked_up_are_not_left_out_silently() {
+    let pair = deck_with_its_own_newer_save().await;
+    // Weitere 500 eigene Dateien auf dem Deck, zusammen 501 eigene Änderungen: mehr, als der
+    // Agent einzeln nachschlägt.
+    for i in 0..500 {
+        std::fs::write(pair.b_data.join(format!("screenshot-{i:03}.png")), "x").unwrap();
+    }
+    pair.b.client().scan(FOLDER).await.unwrap();
+    wait_until(pair.b.client(), Options::default(), |s| {
+        s.folders.iter().any(|f| f.local_changes == Some(501))
+    })
+    .await;
+
+    let report = collect(pair.b.client(), FOLDER, &pair.b_data, &[], 1_000)
+        .await
+        .unwrap();
+    assert!(
+        report.files.len() == 501 || report.truncated,
+        "{} von 501 eigenen Änderungen gemeldet, truncated = {}",
+        report.files.len(),
+        report.truncated
+    );
+
+    pair.a.stop().await.unwrap();
+    pair.b.stop().await.unwrap();
+}
