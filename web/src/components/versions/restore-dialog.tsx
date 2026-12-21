@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import { errorMessage } from "../../lib/errors";
 import { m } from "../../paraglide/messages.js";
 import { Button } from "../ui/button";
@@ -34,19 +34,34 @@ export function RestoreDialog({
   text,
   confirm,
   onConfirm,
+  returnFocus,
+  children,
 }: {
   trigger: ReactNode;
   title: string;
   text: string;
   confirm: string;
   onConfirm: () => Promise<unknown>;
+  /** Wohin der Fokus nach dem Schließen geht, wenn der Auslöser dann nicht mehr da ist. */
+  returnFocus?: RefObject<HTMLElement | null>;
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const { run, pending, error } = useRun(onConfirm, () => setOpen(false));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={title} description={text}>
+      <DialogContent
+        title={title}
+        description={text}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus?.current;
+          if (!target) return;
+          event.preventDefault();
+          target.focus();
+        }}
+      >
+        {children}
         <RunError error={error} />
         <div className="flex justify-end gap-2">
           <DialogClose asChild>

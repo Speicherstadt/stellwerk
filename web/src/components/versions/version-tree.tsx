@@ -122,7 +122,7 @@ function FileRow({ file, state }: { file: FileVersions; state: TreeState }) {
   const count = file.versions.length;
   return (
     <li>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-x-1">
         <Check
           label={m.versions_select_label({ path: file.path })}
           checked={state.selected.has(file.path)}
@@ -135,7 +135,7 @@ function FileRow({ file, state }: { file: FileVersions; state: TreeState }) {
         >
           <span
             className={cn(
-              "font-mono text-[13px] break-all",
+              "font-mono text-[13px] [overflow-wrap:anywhere]",
               file.deleted && "text-muted-foreground line-through",
             )}
           >
@@ -177,7 +177,7 @@ function DirRow({ dir, state }: { dir: VersionDir; state: TreeState }) {
   const chosen = paths.filter((p) => state.selected.has(p)).length;
   return (
     <li>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-x-1">
         <Check
           label={m.versions_select_dir_label({ path: dir.path })}
           checked={chosen === paths.length}
@@ -189,9 +189,17 @@ function DirRow({ dir, state }: { dir: VersionDir; state: TreeState }) {
           onClick={() => state.toggle(`dir:${dir.path}`)}
           icon={<Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
         >
-          <span className="font-mono text-[13px] font-medium break-all">{dir.name}</span>
+          <span className="font-mono text-[13px] font-medium [overflow-wrap:anywhere]">
+            {dir.name}
+          </span>
         </Toggle>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{paths.length}</span>
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+          {byCount(
+            paths.length,
+            () => m.versions_files_one({ count: paths.length }),
+            () => m.versions_files_other({ count: paths.length }),
+          )}
+        </span>
       </div>
       {open && <Entries dir={dir} state={state} />}
     </li>

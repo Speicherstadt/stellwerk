@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import type { FileVersions, Folder, VersionRef } from "../../api/types";
 import { api } from "../../backend";
 import { eventsQuery } from "../../backend/queries";
 import { dateTime } from "../../lib/format";
 import { byCount } from "../../lib/i18n";
-import { oldestVersion } from "../../lib/version-tree";
+import { newest, oldestVersion } from "../../lib/version-tree";
 import { keepDays } from "../../lib/versioning";
 import { m } from "../../paraglide/messages.js";
 import { keepLabel } from "../folder-versioning";
@@ -118,25 +118,71 @@ export function VersionsFilter({
   );
 }
 
+/** Wie viele Pfade der Dialog nennt; den Rest fasst er zusammen. */
+const LISTED = 8;
+
+const countText = (
+  count: number,
+  one: (p: { count: number }) => string,
+  other: (p: { count: number }) => string,
+) =>
+  byCount(
+    count,
+    () => one({ count }),
+    () => other({ count }),
+  );
+
+/** Was das Wiederherstellen der Auswahl tut: gelöschte kommen zurück, vorhandene gehen zurück. */
+function SelectionSummary({ files }: { files: FileVersions[] }) {
+  const deleted = files.filter((f) => f.deleted).length;
+  const changed = files.length - deleted;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {deleted > 0 && (
+        <p>
+          {countText(deleted, m.versions_restore_deleted_one, m.versions_restore_deleted_other)}
+        </p>
+      )}
+      {changed > 0 && (
+        <p className="font-medium text-warn-foreground">
+          {countText(changed, m.versions_restore_changed_one, m.versions_restore_changed_other)}
+        </p>
+      )}
+      <ul className="flex flex-col gap-0.5 rounded-md bg-subtle p-2 font-mono text-xs">
+        {files.slice(0, LISTED).map((f) => (
+          <li key={f.path} className="[overflow-wrap:anywhere]">
+            {f.path}
+            {f.deleted && <span className="text-muted-foreground"> · {m.versions_deleted()}</span>}
+          </li>
+        ))}
+        {files.length > LISTED && (
+          <li className="text-muted-foreground">
+            {m.versions_more({ count: files.length - LISTED })}
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 /** Unten am Baum, solange etwas ausgewählt ist: alle Ausgewählten auf einmal zurück. */
 export function SelectionBar({
-  chosen,
+  files,
   onClear,
   restore,
+  returnFocus,
 }: {
-  chosen: VersionRef[];
+  files: FileVersions[];
   onClear: () => void;
   restore: (versions: VersionRef[]) => Promise<unknown>;
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
-  const count = chosen.length;
+  const count = files.length;
+  const chosen = files.flatMap((f) => newest(f) ?? []);
   return (
     <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-lg">
       <span className="text-sm font-medium">
-        {byCount(
-          count,
-          () => m.versions_selected_one({ count }),
-          () => m.versions_selected_other({ count }),
-        )}
+        {countText(count, m.versions_selected_one, m.versions_selected_other)}
       </span>
       <span className="flex flex-wrap gap-2">
         <Button variant="ghost" onClick={onClear}>
@@ -144,15 +190,18 @@ export function SelectionBar({
         </Button>
         <RestoreDialog
           trigger={<Button>{m.versions_restore_selected()}</Button>}
-          title={byCount(
+          title={countText(
             count,
-            () => m.versions_restore_selected_title_one({ count }),
-            () => m.versions_restore_selected_title_other({ count }),
+            m.versions_restore_selected_title_one,
+            m.versions_restore_selected_title_other,
           )}
           text={m.versions_restore_selected_text()}
           confirm={m.versions_restore_selected()}
           onConfirm={() => restore(chosen)}
-        />
+          returnFocus={returnFocus}
+        >
+          <SelectionSummary files={files} />
+        </RestoreDialog>
       </span>
     </div>
   );

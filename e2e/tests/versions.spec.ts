@@ -86,12 +86,35 @@ test("a whole directory is restored at once", async ({ page }) => {
   await expect(page.getByLabel("Alles in haul auswählen")).not.toBeChecked();
   await expect(page.getByText("2 Dateien ausgewählt")).toBeVisible();
 
-  await page.getByRole("button", { name: "Neueste Fassungen wiederherstellen" }).click();
+  await page.getByRole("button", { name: "Neueste Versionen wiederherstellen" }).click();
   const dialog = page.getByRole("dialog", { name: "2 Dateien wiederherstellen?" });
-  await dialog.getByRole("button", { name: "Neueste Fassungen wiederherstellen" }).click();
+  await expect(dialog.getByText("2 gelöschte Dateien kommen zurück.")).toBeVisible();
+  await expect(dialog.getByText(/vorhandene/)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Neueste Versionen wiederherstellen" }).click();
   await expect(page.getByText("2 Dateien wiederhergestellt.")).toBeVisible();
   await expect(page.getByText("gelöscht", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/Dateien ausgewählt/)).toBeHidden();
+  // Die Meldung wird angesagt und bekommt den Fokus, da die Leiste weg ist.
+  await expect(
+    page.getByRole("status").filter({ hasText: "2 Dateien wiederhergestellt." }),
+  ).toBeFocused();
+});
+
+test("restoring the selection says which files still exist and go back", async ({ page }) => {
+  await openVersions(page);
+  await page.getByLabel("Alles in haul auswählen").check();
+  await page.getByRole("button", { name: "Neueste Versionen wiederherstellen" }).click();
+  const dialog = page.getByRole("dialog", { name: "3 Dateien wiederherstellen?" });
+  await expect(dialog.getByText("2 gelöschte Dateien kommen zurück.")).toBeVisible();
+  await expect(
+    dialog.getByText("1 vorhandene Datei geht auf ihre vorige Version zurück."),
+  ).toBeVisible();
+  await expect(dialog.getByText("haul/src/config.ts")).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Ein anderer Filter fängt mit einer leeren Auswahl an: Ausgeblendetes wird nie mitgenommen.
+  await page.getByPlaceholder("Datei suchen").fill("readme");
+  await expect(page.getByText(/ausgewählt/)).toBeHidden();
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

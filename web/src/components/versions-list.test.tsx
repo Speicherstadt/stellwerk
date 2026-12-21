@@ -50,12 +50,12 @@ describe("VersionsList", () => {
     await userEvent.click(await screen.findByRole("checkbox", { name: "a.txt auswählen" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "b.txt auswählen" }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Neueste Fassungen wiederherstellen" }),
+      screen.getByRole("button", { name: "Neueste Versionen wiederherstellen" }),
     );
     const dialog = screen.getByRole("dialog");
     await userEvent.click(
       Array.from(dialog.querySelectorAll("button")).find(
-        (b) => b.textContent === "Neueste Fassungen wiederherstellen",
+        (b) => b.textContent === "Neueste Versionen wiederherstellen",
       ) as HTMLElement,
     );
     await screen.findByText(/version not found/);

@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
 import { errorMessage } from "../lib/errors";
-import { filterVersions, newest, versionTree } from "../lib/version-tree";
+import { filterVersions, versionTree } from "../lib/version-tree";
 import { m } from "../paraglide/messages.js";
 import { Card } from "./ui/card";
 import { Entries, type TreeState } from "./versions/version-tree";
@@ -51,19 +51,32 @@ export function VersionsList({ folder }: { folder: Folder }) {
     filtering && shown.length <= OPEN_FILES_UP_TO,
   );
   const state: TreeState = { folderId: folder.id, ...selection, ...rows, restore };
-  const chosen = all.filter((f) => selection.selected.has(f.path)).flatMap((f) => newest(f) ?? []);
+  const chosen = all.filter((f) => selection.selected.has(f.path));
+  const status = useRef<HTMLParagraphElement>(null);
 
   return (
     <div className="flex flex-col gap-4">
       <VersionsIntro folder={folder} files={all} />
       <VersionsFilter
         search={search}
-        onSearch={setSearch}
+        // Was ausgewählt ist, soll man sehen: Ein anderer Filter fängt neu an.
+        onSearch={(text) => {
+          setSearch(text);
+          selection.clear();
+        }}
         onlyDeleted={onlyDeleted}
-        onOnlyDeleted={setOnlyDeleted}
+        onOnlyDeleted={(on) => {
+          setOnlyDeleted(on);
+          selection.clear();
+        }}
       />
       {done && (
-        <p className="rounded-md border border-ok-border bg-ok-surface px-3 py-2 text-ok-foreground">
+        <p
+          ref={status}
+          role="status"
+          tabIndex={-1}
+          className="rounded-md border border-ok-border bg-ok-surface px-3 py-2 text-ok-foreground"
+        >
           {done}
         </p>
       )}
@@ -79,7 +92,12 @@ export function VersionsList({ folder }: { folder: Folder }) {
         </Card>
       )}
       {chosen.length > 0 && (
-        <SelectionBar chosen={chosen} onClear={selection.clear} restore={restore} />
+        <SelectionBar
+          files={chosen}
+          onClear={selection.clear}
+          restore={restore}
+          returnFocus={status}
+        />
       )}
     </div>
   );

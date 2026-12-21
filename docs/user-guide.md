@@ -295,7 +295,10 @@ how long it keeps them and how far back the oldest goes.
   chosen version becomes the current file; the file it replaces becomes a version itself, so a
   restore can be undone.
 - **Restore several files**: tick files or whole directories; **Restore newest versions** gives each
-  ticked file its newest version back, so a deleted directory comes back in one step.
+  ticked file its newest version back, so a deleted directory comes back in one step. A ticked file
+  that still exists goes back to its previous version too; the dialog counts both and lists the
+  files. To bring back only deleted files, tick **Deleted only** first. Changing the search or the
+  filter clears the selection, so nothing hidden is restored.
 
 The devices get restored files with the next sync.
 

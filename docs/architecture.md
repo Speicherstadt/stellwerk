@@ -184,7 +184,7 @@ and a request with a token gets `403` there. A new password revokes every token.
 | `DELETE /api/phones/pending/{syncthingId}` | forget a phone's knock at the hub | |
 | `GET /api/folders/{id}/conflicts/content`, `POST …/conflicts/resolve` | both sides of a conflict, resolve it | |
 | `GET /api/folders/{id}/versions`, `POST …/versions/restore` | versions on the hub, each file marked `deleted` when it is no longer in the folder; restore several in one call (`{ "versions": [{ "path", "versionTime" }] }`) | |
-| `GET /api/folders/{id}/versions/content?path=&versionTime=`, `GET …/versions/file?path=&versionTime=` | one version and the file now in the folder as text up to 256 KB; the version as a download (`attachment`) | |
+| `GET /api/folders/{id}/versions/content?path=&versionTime=`, `GET …/versions/file?path=&versionTime=` | one version and the file now in the folder, as UTF-8 text up to 256 KB; the version as a download (`attachment`) | |
 | `GET /api/folders/{id}/devices/{device}/why?limit=` | why the folder is not at 100 % on the device: per file a reason, both versions and which is newer; the device's conflict copies (see [Why not 100 %](#why-not-100)) | R |
 | `POST /api/folders/{id}/devices/{device}/revert` | the device gives up its own changes in a folder it only receives | |
 | `GET /api/folders/{id}/proton-prefixes` | Proton prefixes in the folder on the hub, for the ignore template ([User guide](user-guide.md#settings-rename-ignore-patterns-remove)) | R |
@@ -391,8 +391,11 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
   `{ "type": "none" }`), and without versioning the list stays empty, since Syncthing then has no
   versioner to ask (lib/model/model.go, `errNoVersioner`). The UI lists them via
   `GET /rest/folder/versions`; a file is *deleted* when the hub's folder has no regular file at its
-  path. `POST /rest/folder/versions` restores many files in one call and archives each current file
-  first. For the view and the download the server reads the version from `.stversions` itself
+  path (or only through a linked directory). `POST /rest/folder/versions` restores many files in one call and archives each current file
+  first. Before that the server checks every chosen version: its file must still be in
+  `.stversions`, since Syncthing archives the current file before it looks for the version
+  (`restoreFile`), and no directory on the way may be a symbolic link, since Syncthing follows one.
+  Resolving a conflict checks the same. For the view and the download the server reads the version from `.stversions` itself
   (`crates/zentrale/src/versions.rs`): Syncthing lists a version with its tag read in local time
   and printed in it, so the clock reading of `versionTime` is the tag, and the name follows
   `TagFilename` (Go's `filepath.Ext`, where a leading dot starts the extension). Neither the
