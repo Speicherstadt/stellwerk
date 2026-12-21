@@ -86,7 +86,19 @@ export function folderErrors(overview: Overview, live: Live | undefined, folderI
   return found;
 }
 
-/** The badge next to a folder: conflicts, error, running with the lowest progress, in sync. */
+/**
+ * Changes a device made itself in a folder it only receives that the others lack: they stay
+ * until someone decides (files only the device has count for nothing).
+ */
+export function keepsOwn(live: Live | undefined, folderId: string, deviceId: string): boolean {
+  const own = live?.devices[deviceId]?.folders[folderId];
+  return (own?.localChangesOnHub ?? own?.localChanges ?? 0) > 0;
+}
+
+/**
+ * The badge next to a folder: conflicts, error, a device keeping its own version, running with
+ * the lowest progress, in sync.
+ */
 export function folderBadge(overview: Overview, live: Live | undefined, folderId: string): Badge {
   if (!live) return { tone: "neutral", text: "…" };
   const conflicts = live.conflicts[folderId]?.length ?? 0;
@@ -100,6 +112,12 @@ export function folderBadge(overview: Overview, live: Live | undefined, folderId
   }
   if (folderErrors(overview, live, folderId).length > 0) {
     return { tone: "warn", text: m.badge_error() };
+  }
+  const receiving = overview.shares.filter(
+    (s) => s.folderId === folderId && s.mode === "receiveOnly",
+  );
+  if (receiving.some((s) => keepsOwn(live, folderId, s.deviceId))) {
+    return { tone: "warn", text: m.badge_own_version() };
   }
   const running = holders(overview, folderId)
     .filter((d) => d.online)

@@ -42,6 +42,8 @@ describe("live state in words", () => {
     const live = demoLive(now);
     expect(folderBadge(o, live, "photos")).toEqual({ tone: "info", text: "Läuft · 72 %" });
     expect(folderBadge(o, live, "music")).toEqual({ tone: "ok", text: "Synchron" });
+    // The Steamdeck keeps its own save: no "running", that would never end by itself.
+    expect(folderBadge(o, live, "paw")).toEqual({ tone: "warn", text: "Eigene Fassung" });
     expect(folderBadge(o, live, "documents")).toEqual({ tone: "warn", text: "Fehler" });
     expect(folderBadge(o, undefined, "music").text).toBe("…");
     const withConflict = { ...live, conflicts: demoState(now).conflicts };
