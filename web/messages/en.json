@@ -286,7 +286,7 @@
   "phone_invitations_other": "{count} invitations open – accept them in the app",
   "phone_knock_meta": "Android · from {address} · waiting {since}",
   "phone_knocked": "Phones that knocked",
-  "phone_next_steps": "Syncthing-Fork gets an invitation for each folder (a notification or at the top of the folder list). Tap it, pick the folder on the phone (for the camera DCIM/Camera) and set the folder type like this:",
+  "phone_next_steps": "Syncthing-Fork gets an invitation for each folder as a notification. Tap it, pick the folder on the phone (for the camera DCIM/Camera) and set the folder type like this:",
   "phone_next_title": "Now on the phone",
   "phone_paste_add": "Add",
   "phone_paste_label": "Or paste the phone's device ID",

@@ -286,7 +286,7 @@
   "phone_invitations_other": "{count} Einladungen offen – in der App annehmen",
   "phone_knock_meta": "Android · von {address} · wartet {since}",
   "phone_knocked": "Handys, die sich gemeldet haben",
-  "phone_next_steps": "Für jeden Ordner kommt in Syncthing-Fork eine Einladung (Benachrichtigung oder oben in der Ordnerliste). Antippen, den Ordner auf dem Handy wählen (für die Kamera DCIM/Camera) und den Ordnertyp so einstellen:",
+  "phone_next_steps": "Für jeden Ordner kommt in Syncthing-Fork eine Einladung als Benachrichtigung. Antippen, den Ordner auf dem Handy wählen (für die Kamera DCIM/Camera) und den Ordnertyp so einstellen:",
   "phone_next_title": "Jetzt auf dem Handy",
   "phone_paste_add": "Hinzufügen",
   "phone_paste_label": "Oder die Geräte-ID des Handys einfügen",
