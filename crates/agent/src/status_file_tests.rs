@@ -150,3 +150,27 @@ fn people_read_one_line_per_fact_in_their_language() {
         "The agent is not running."
     );
 }
+
+/// Ein Name aus der Zentrale (etwa von einem API-Token mit `manage` gesetzt) darf im Terminal
+/// keine Steuerzeichen ausführen, z. B. OSC 52, das die Zwischenablage überschreibt.
+#[test]
+fn a_folder_name_cannot_steer_the_terminal() {
+    let label = "Fotos\u{1b}]52;c;cm0gLXJmIH4K\u{7}\u{1b}[2J\u{9b}31m\r\nFalsch";
+    let mut status = connected(&[("st-a", label)]);
+    status.errors.push(ApplyError {
+        folder: Some("st-a".into()),
+        message: "kaputt\u{1b}[8m".into(),
+    });
+    let snapshot = Snapshot {
+        folders: vec![FolderStatus {
+            error: Some("weg\u{1b}]0;Titel\u{7}".into()),
+            ..folder("st-a", SyncState::Error)
+        }],
+        ..Snapshot::default()
+    };
+    let file = render(&status, &snapshot, &about(), 10);
+    let text = describe(&Reading::Running(file), Language::English);
+    let controls: Vec<char> = text.chars().filter(|c| c.is_control() && *c != '\n').collect();
+    assert!(controls.is_empty(), "Steuerzeichen in der Ausgabe: {controls:?}\n{text:?}");
+    assert!(text.lines().all(|line| !line.starts_with("Falsch")), "{text}");
+}
