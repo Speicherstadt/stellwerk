@@ -207,3 +207,24 @@ async fn several_versions_are_restored_in_one_call() {
     );
     hub.zentrale.stop().await.unwrap();
 }
+
+/// Ein Gerät ersetzt ein Verzeichnis durch einen Link nach draußen; die Version darin
+/// wiederherzustellen darf dort nichts schreiben.
+#[tokio::test]
+async fn restoring_never_writes_through_a_linked_directory() {
+    let mut hub = hub_with_versions().await;
+    let listing = hub.listing().await;
+    let outside = std::fs::read_link(hub.root.join("link")).unwrap();
+    let chosen = json!({ "versions": [
+        { "path": "link/secret.txt", "versionTime": version_time(&listing, "link/secret.txt") },
+    ] });
+    let uri = format!("{}/restore", hub.base);
+    let (status, body) = hub
+        .admin
+        .send(&hub.router, "POST", &uri, Some(chosen))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let after = std::fs::read_to_string(outside.join("secret.txt")).unwrap();
+    assert_eq!(after, "secret");
+    hub.zentrale.stop().await.unwrap();
+}

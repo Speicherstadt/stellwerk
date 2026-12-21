@@ -81,11 +81,19 @@ pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Resul
     if chosen.is_empty() {
         return Err(FilesError::Invalid("no version chosen".into()));
     }
-    for version in chosen {
-        safe_relative(&version.path)?;
-    }
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
+    let root = root(app, folder);
+    // Syncthing folgt beim Zurücklegen einem Link auf dem Weg; ein Gerät könnte ein Verzeichnis
+    // durch einen Link nach draußen ersetzt haben.
+    for version in chosen {
+        if !files::no_linked_dirs(&root, &safe_relative(&version.path)?) {
+            return Err(FilesError::Invalid(format!(
+                "a directory on the way is a symbolic link: {}",
+                version.path
+            )));
+        }
+    }
     let request: BTreeMap<String, String> = chosen
         .iter()
         .map(|v| (v.path.clone(), v.version_time.clone()))
