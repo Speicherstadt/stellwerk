@@ -9,6 +9,7 @@ import type {
   FolderView,
   Leftover,
   Live,
+  PendingPhone,
   Share,
   WaitingDevice,
 } from "../api/types";
@@ -31,6 +32,8 @@ export type DemoState = {
   versions: Record<string, FileVersions[]>;
   /** Agents in the LAN waiting for approval. */
   waiting: WaitingDevice[];
+  /** Phones that knocked at the hub with its device ID. */
+  pending: PendingPhone[];
   tokens: ApiToken[];
   /** Directories on the hub that no folder uses any more; {@link demoLeftovers} if not given. */
   leftovers?: Leftover[];
@@ -67,8 +70,34 @@ const device = (now: number, d: Partial<Device> & Pick<Device, "id" | "name">): 
   online: true,
   onlineSince: now - 2 * 60 * 60,
   fingerprint: "7F3A-91C2-4E08-B6D1",
+  managed: true,
   ...d,
 });
+
+/** A phone with Syncthing-Fork and no agent: it sends its camera, Documents waits in the app. */
+const pixel = (now: number) =>
+  device(now, {
+    id: "pixel",
+    name: "pixel-9",
+    kind: "phone",
+    os: "android",
+    syncthingId: "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2",
+    agentVersion: "",
+    appliedRev: null,
+    onlineSince: now - 25 * 60,
+    fingerprint: "P56IOI7-MZJNU2Y",
+    managed: false,
+  });
+
+/** A phone that scanned the server's QR code and waits to be accepted. */
+const demoPending = (now: number): PendingPhone[] => [
+  {
+    syncthingId: "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD",
+    name: "Galaxy S25",
+    address: "192.168.1.42:51820",
+    since: now - 25,
+  },
+];
 
 const folder = (
   now: number,
@@ -124,6 +153,41 @@ const demoTokens = (now: number): ApiToken[] => [
   },
 ];
 
+/** The conflict in Projects, as in the mockup. */
+const demoConflicts = (now: number): Record<string, Conflict[]> => ({
+  projects: [
+    {
+      path: DEMO_CONFLICT_PATH,
+      original: "haul/src/config.ts",
+      at: now - 11 * 60,
+      deviceId: "workbench",
+      size: 4_000,
+      modified: now - 13 * 60,
+      originalSize: 4_100,
+      originalModified: now - 11 * 60,
+    },
+  ],
+});
+
+/** Versions the hub keeps of a few files. */
+function demoVersions(now: number): Record<string, FileVersions[]> {
+  const version = (ago: number, size: number) => ({
+    versionTime: iso(now - ago),
+    modTime: iso(now - ago - 300),
+    size,
+  });
+  return {
+    projects: [
+      {
+        path: "haul/src/config.ts",
+        versions: [version(2 * 3600, 4_050), version(DAY, 3_900), version(9 * DAY, 3_700)],
+      },
+      { path: "README.md", versions: [version(3 * DAY, 12_400)] },
+    ],
+    documents: [{ path: "Taxes/2025/Receipts.pdf", versions: [version(5 * DAY, 2_400_000)] }],
+  };
+}
+
 export function demoState(now: number): DemoState {
   const devices = [
     device(now, {
@@ -157,6 +221,7 @@ export function demoState(now: number): DemoState {
       fingerprint: "11F0-8B3A-D27C-5409",
     }),
     steamdeck(now),
+    pixel(now),
   ];
   const folders = [
     folder(now, "projects", "Projects", "k3j9x-2mwqa", [
@@ -199,6 +264,8 @@ export function demoState(now: number): DemoState {
       path: "C:\\Users\\tristan\\Music",
     },
     ...pawPatrolShares,
+    { folderId: "photos", deviceId: "pixel", mode: "sendOnly", path: "" },
+    { folderId: "documents", deviceId: "pixel", mode: "receiveOnly", path: "" },
   ];
   const events: ActivityEvent[] = [
     {
@@ -229,37 +296,19 @@ export function demoState(now: number): DemoState {
     { id: 2, at: now - 9 * DAY, deviceId: "macbook", folderId: null, kind: "paired", text: "" },
     { id: 1, at: now - 30 * DAY, deviceId: "workbench", folderId: null, kind: "paired", text: "" },
   ];
-  const conflicts: Record<string, Conflict[]> = {
-    projects: [
-      {
-        path: DEMO_CONFLICT_PATH,
-        original: "haul/src/config.ts",
-        at: now - 11 * 60,
-        deviceId: "workbench",
-        size: 4_000,
-        modified: now - 13 * 60,
-        originalSize: 4_100,
-        originalModified: now - 11 * 60,
-      },
-    ],
+  const [waiting, pending, tokens] = [demoWaiting(now), demoPending(now), demoTokens(now)];
+  return {
+    revision: 12,
+    devices,
+    folders,
+    shares,
+    events,
+    conflicts: demoConflicts(now),
+    versions: demoVersions(now),
+    waiting,
+    pending,
+    tokens,
   };
-  const version = (ago: number, size: number) => ({
-    versionTime: iso(now - ago),
-    modTime: iso(now - ago - 300),
-    size,
-  });
-  const versions: Record<string, FileVersions[]> = {
-    projects: [
-      {
-        path: "haul/src/config.ts",
-        versions: [version(2 * 3600, 4_050), version(DAY, 3_900), version(9 * DAY, 3_700)],
-      },
-      { path: "README.md", versions: [version(3 * DAY, 12_400)] },
-    ],
-    documents: [{ path: "Taxes/2025/Receipts.pdf", versions: [version(5 * DAY, 2_400_000)] }],
-  };
-  const [waiting, tokens] = [demoWaiting(now), demoTokens(now)];
-  return { revision: 12, devices, folders, shares, events, conflicts, versions, waiting, tokens };
 }
 
 const folderView = (globalFiles: number, globalBytes: number, extra: Partial<FolderView> = {}) =>
@@ -341,10 +390,12 @@ export function demoLive(now: number): Live {
           laptop: done,
           office: { percent: 99.1, needBytes: 18_000_000, needItems: 12 },
           macbook: done,
+          pixel: { percent: 0, needBytes: 2_100_000_000, needItems: 3_912, share: "offered" },
         },
         photos: {
           workbench: { percent: 72.4, needBytes: 115_000_000_000, needItems: 18 },
           macbook: done,
+          pixel: { ...done, share: "accepted" },
         },
         music: { workbench: done, laptop: done },
         // The hub counts the Steamdeck's own save as missing, besides the update on its way.
@@ -357,8 +408,10 @@ export function demoLive(now: number): Live {
           },
         },
       },
+      peers: { pixel: { connected: true, since: now - 25 * 60, clientVersion: "v2.2.0" } },
     },
     conflicts: {},
     waiting: [],
+    pending: [],
   };
 }

@@ -47,7 +47,10 @@ const TOOLS: [Tool; 9] = [
         name: "list_devices",
         title: "List devices",
         description: "The paired devices: ID, name, operating system, whether it is online \
-                      or blocked, and when it was last seen.",
+                      or blocked, when it was last seen, and whether the Stellwerk agent runs \
+                      there. Without it (agent false: an Android phone with Syncthing-Fork) \
+                      the phone accepts each folder as an invitation in its app and picks the \
+                      path there; search_device and browse_device do not work on it.",
         input: no_input,
         manages: false,
         destructive: false,
@@ -216,7 +219,7 @@ fn to_value(value: impl serde::Serialize) -> CallResult {
 
 async fn list_devices(app: &App) -> CallResult {
     let config = app.store().config().await?;
-    to_value(views::devices(&config, &app.online_devices()))
+    to_value(views::devices(&config, &app.online_everywhere(&config)))
 }
 
 async fn list_folders(app: &App) -> CallResult {
@@ -318,7 +321,8 @@ async fn planned(
 ) -> Result<(Vec<views::PlannedChange>, Value), CallError> {
     let config = app.store().config().await?;
     let planned =
-        views::plan(&config, &app.online_devices(), &draft.changes).map_err(CallError::Failed)?;
+        views::plan(&config, &app.online_everywhere(&config), &draft.changes)
+            .map_err(CallError::Failed)?;
     let live = view(&config, &app.live(), &app.conflicts());
     let summary = views::describe(&planned, &live, &config);
     let described = json!({ "summary": summary, "changes": planned });

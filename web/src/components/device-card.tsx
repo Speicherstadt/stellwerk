@@ -15,6 +15,7 @@ import { m } from "../paraglide/messages.js";
 import { useAgentUpdate } from "./agent-update";
 import { DeviceActions } from "./device-actions";
 import { DeviceIcon } from "./device-icon";
+import { NoAgentBadge } from "./no-agent-badge";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -113,8 +114,9 @@ export const lastSeen = (device: Device, now: number) =>
       ? m.devices_never()
       : ago(device.lastSeen, now);
 
-/** The agent's version, marked when an update is due. */
+/** The agent's version, marked when an update is due; a phone without an agent says so. */
 export function AgentVersion({ overview, device }: { overview: Overview; device: Device }) {
+  if (!device.managed) return <NoAgentBadge />;
   if (!device.agentVersion) return null;
   const due = device.approved && agentOutdated(device, overview.version);
   return (
