@@ -20,7 +20,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale, type Locale, setLocale } from "../paraglide/runtime.js";
 import { ThemeSwitch } from "./theme-switch";
 import { Button } from "./ui/button";
-import { Select } from "./ui/input";
+import { Select } from "./ui/select";
 
 const navLink =
   "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-700 hover:bg-muted dark:text-zinc-300 [&_svg]:size-4";
@@ -157,12 +157,13 @@ export function Layout({ children }: { children: ReactNode }) {
             <Select
               aria-label={m.language()}
               value={getLocale()}
-              onChange={(e) => setLocale(e.target.value as Locale)}
+              onValueChange={(locale: Locale) => setLocale(locale)}
+              options={[
+                { value: "de", label: "Deutsch" },
+                { value: "en", label: "English" },
+              ]}
               className="flex-1"
-            >
-              <option value="de">Deutsch</option>
-              <option value="en">English</option>
-            </Select>
+            />
           </div>
           <ThemeSwitch />
           {!IS_DEMO_SITE && (

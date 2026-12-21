@@ -15,7 +15,8 @@ import { StatusDot } from "./device-icon";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
-import { Input, Select } from "./ui/input";
+import { Input } from "./ui/input";
+import { Select } from "./ui/select";
 import { WhyDialog } from "./why-dialog";
 
 const options = (): { value: CellMode; label: string }[] => [
@@ -171,10 +172,9 @@ function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
         disabled
         aria-label={m.folder_mode_for({ device: m.server() })}
         value="hub"
-        onChange={() => undefined}
-      >
-        <option value="hub">{m.folder_hub_mode()}</option>
-      </Select>
+        onValueChange={() => undefined}
+        options={[{ value: "hub", label: m.folder_hub_mode() }]}
+      />
       <Input
         disabled
         aria-label={m.folder_path_for({ device: m.server() })}
@@ -217,14 +217,9 @@ function DeviceRow({
       <Select
         aria-label={m.folder_mode_for({ device: device.name })}
         value={row.mode}
-        onChange={(e) => onChange({ mode: e.target.value as CellMode })}
-      >
-        {options().map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
+        onValueChange={(mode) => onChange({ mode })}
+        options={options()}
+      />
       <PathField
         device={device}
         label={m.folder_path_for({ device: device.name })}
