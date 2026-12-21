@@ -22,8 +22,9 @@ use crate::files;
 /// receives.
 const FLAG_LOCAL_RECEIVE_ONLY: u32 = 1 << 3;
 
-/// How many local changes a revert puts aside at most; Syncthing's own page size without
-/// `perpage` (lib/api/api.go, `getPagingParams`).
+/// How many local changes a revert asks for at once; Syncthing's own page size without
+/// `perpage` (lib/api/api.go, `getPagingParams`). Revert takes every one of them, so all pages
+/// are read.
 const REVERT_PAGE: u32 = 1 << 16;
 
 /// How many files are looked up one by one at most: local changes and what only the hub
@@ -279,6 +280,21 @@ pub async fn collect(
     })
 }
 
+/// Every local change of `folder`, page by page: Syncthing's revert takes all of them
+/// (lib/model/folder_recvonly.go, `revert`), not only the first page.
+async fn all_local_changes(client: &Client, folder: &str) -> Result<Vec<FileInfo>> {
+    let mut all = Vec::new();
+    for page in 1.. {
+        let files = client.local_changed_page(folder, page, REVERT_PAGE).await?;
+        let last = files.len() < REVERT_PAGE as usize;
+        all.extend(files);
+        if last {
+            break;
+        }
+    }
+    Ok(all)
+}
+
 /// Gives up the local changes of `folder` at `root`, a folder that only receives. A device
 /// has no versioning (Stellwerk keeps versions on the hub), and without it Syncthing deletes
 /// what it replaces (lib/model/folder_sendrecv.go, `deleteItemOnDisk`); so every changed or
@@ -292,7 +308,7 @@ pub async fn revert(
     now: i64,
     offset: impl Fn(i64) -> i64 + Send + 'static,
 ) -> Result<Reverted> {
-    let changed = client.local_changed(folder, REVERT_PAGE).await?;
+    let changed = all_local_changes(client, folder).await?;
     let names: Vec<String> = changed
         .into_iter()
         .filter(|f| !f.deleted)

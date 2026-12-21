@@ -191,12 +191,19 @@ impl Client {
     /// `GET /rest/db/localchanged?folder={id}&perpage={n}`: the items changed here in a folder
     /// that only receives (lib/model/model.go, `LocalChangedFolderFiles`).
     pub async fn local_changed(&self, folder: &str, per_page: u32) -> Result<Vec<FileInfo>> {
+        self.local_changed_page(folder, 1, per_page).await
+    }
+
+    /// One page of [`Self::local_changed`], counted from 1.
+    pub async fn local_changed_page(
+        &self,
+        folder: &str,
+        page: u32,
+        per_page: u32,
+    ) -> Result<Vec<FileInfo>> {
+        let path = ["rest", "db", "localchanged"];
         let reply: LocalChanged = self
-            .paged(
-                &["rest", "db", "localchanged"],
-                &[("folder", folder)],
-                per_page,
-            )
+            .page(&path, &[("folder", folder)], page, per_page)
             .await?;
         Ok(reply.files)
     }
@@ -251,10 +258,21 @@ impl Client {
         query: &[(&str, &str)],
         per_page: u32,
     ) -> Result<T> {
+        self.page(path, query, 1, per_page).await
+    }
+
+    /// One page of a paged list, counted from 1.
+    async fn page<T: DeserializeOwned>(
+        &self,
+        path: &[&str],
+        query: &[(&str, &str)],
+        page: u32,
+        per_page: u32,
+    ) -> Result<T> {
         let mut url = self.url(path);
         url.query_pairs_mut()
             .extend_pairs(query)
-            .append_pair("page", "1")
+            .append_pair("page", &page.to_string())
             .append_pair("perpage", &per_page.to_string());
         Ok(self.send_to(Method::GET, url, |r| r).await?.json().await?)
     }
