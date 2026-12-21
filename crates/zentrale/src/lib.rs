@@ -15,6 +15,7 @@ pub mod headers;
 pub mod healthcheck;
 pub mod hub;
 pub mod live;
+pub mod local_time;
 pub mod mcp;
 pub mod model;
 pub mod pairing;

@@ -1,0 +1,86 @@
+//! Eine Zentrale außerhalb von UTC (#92): Syncthing schreibt die Zeit in Namen von
+//! Konfliktkopien und Versionen als Ortszeit und liest sie so wieder
+//! (lib/model/folder_sendrecv.go, `conflictName`; lib/versioner/util.go, `ParseInLocation(…,
+//! time.Local)`). Der Test startet sich selbst noch einmal mit `TZ=Europe/Berlin`, damit
+//! Zentrale und Hub-Syncthing dieselbe Zone sehen wie im Betrieb, ohne die Umgebung des
+//! laufenden Prozesses zu ändern. Nur unter Unix: Unter Windows liest Go die Zone aus der
+//! Registry, nicht aus `TZ`, und die Zentrale läuft dort nicht.
+#![cfg(unix)]
+
+mod common;
+
+use std::path::Path;
+use std::process::Command;
+
+use common::{start_zentrale, wait_for};
+use stellwerk_engine::files::Keep;
+use stellwerk_zentrale::files;
+use stellwerk_zentrale::store::now;
+
+const ZONE: &str = "Europe/Berlin";
+
+/// Läuft der Test nicht in [`ZONE`], startet er sein eigenes Programm mit `TZ` neu und
+/// prüft dessen Ergebnis; `true` heißt, der Test läuft schon in der Zone.
+fn in_zone(test: &str) -> bool {
+    if std::env::var("TZ").as_deref() == Ok(ZONE) {
+        return true;
+    }
+    let status = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env("TZ", ZONE)
+        .status()
+        .unwrap();
+    assert!(status.success(), "{test} with TZ={ZONE}: {status}");
+    false
+}
+
+#[test]
+fn conflicts_and_versions_carry_the_right_time_outside_utc() {
+    if in_zone("conflicts_and_versions_carry_the_right_time_outside_utc") {
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(conflicts_and_versions());
+    }
+}
+
+async fn conflicts_and_versions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let folder = app.store().create_folder("Plan", now()).await.unwrap();
+    app.changed().await.unwrap();
+    let hub_dir = Path::new(&app.hub().folders_dir).join(&folder.syncthing_folder_id);
+    wait_for("the folder on the hub", || async {
+        hub_dir.join(".stfolder").exists().then_some(())
+    })
+    .await;
+
+    // 10:30 in Berlin im Dezember ist 09:30 UTC (MEZ, UTC+1).
+    std::fs::write(hub_dir.join("plan.txt"), "original\n").unwrap();
+    let copy = "plan.sync-conflict-20261221-103000-ABCDEFG.txt";
+    std::fs::write(hub_dir.join(copy), "copy, longer\n").unwrap();
+    files::scan(&app).await.unwrap();
+    let conflict = app.conflicts()[&folder.id][0].clone();
+    assert_eq!(conflict.path, copy);
+    assert_eq!(conflict.at, 1_797_845_400, "2026-12-21T09:30:00Z");
+
+    // Beim Lösen wandert die Kopie in die Versionen; Syncthing liest den Namen als Ortszeit.
+    let resolved_at = now();
+    files::resolve(&app, &folder.id, copy, Keep::Original)
+        .await
+        .unwrap();
+    let version = wait_for("the version to be listed", || async {
+        let listing = files::versions(&app, &folder.id).await.ok()?;
+        let archived = listing.into_iter().find(|f| f.path == copy)?;
+        archived.versions.into_iter().next()
+    })
+    .await;
+    let listed: jiff::Timestamp = version.version_time.parse().unwrap();
+    let off_by = (listed.as_second() - resolved_at).abs();
+    assert!(
+        off_by <= 5,
+        "Syncthing lists the version {off_by} s away from when it was made ({})",
+        version.version_time
+    );
+    zentrale.stop().await.unwrap();
+}

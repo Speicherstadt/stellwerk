@@ -11,6 +11,7 @@ use stellwerk_engine::files::{self, Conflict, Keep, safe_relative};
 
 use crate::app::App;
 use crate::desired::hub_path;
+use crate::local_time;
 use crate::model::{Config, Folder};
 use crate::store::{self, now};
 
@@ -114,7 +115,7 @@ pub async fn scan(app: &App) -> Result<()> {
     let found = tokio::task::spawn_blocking(move || {
         roots
             .into_iter()
-            .map(|(id, root)| (id, files::scan_conflicts(&root)))
+            .map(|(id, root)| (id, files::scan_conflicts(&root, &local_time::offset)))
             .filter(|(_, conflicts)| !conflicts.is_empty())
             .collect::<BTreeMap<_, _>>()
     })
@@ -189,7 +190,7 @@ fn read(root: &Path, path: &str) -> Result<Option<FileContent>> {
 pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictContent> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
-    let (original, _, _) = files::conflict_original(copy)
+    let (original, _, _) = files::conflict_original(copy, &local_time::offset)
         .ok_or_else(|| FilesError::Invalid(format!("not a conflict copy: {copy}")))?;
     let root = root(app, folder);
     Ok(ConflictContent {
@@ -202,14 +203,16 @@ pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictC
 pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Result<()> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
-    let label = files::conflict_original(copy)
+    let label = files::conflict_original(copy, &local_time::offset)
         .and_then(|(_, _, by)| device_by_short_id(&config, &by).map(|d| d.name.clone()))
         .unwrap_or_else(|| "conflict".into());
     let root = root(app, folder);
     let copy_owned = copy.to_string();
-    tokio::task::spawn_blocking(move || files::resolve(&root, &copy_owned, keep, &label, now()))
-        .await
-        .map_err(|err| FilesError::Failed(err.to_string()))??;
+    tokio::task::spawn_blocking(move || {
+        files::resolve(&root, &copy_owned, keep, &label, now(), &local_time::offset)
+    })
+    .await
+    .map_err(|err| FilesError::Failed(err.to_string()))??;
     app.hub_client()
         .scan(&folder.syncthing_folder_id)
         .await

@@ -311,10 +311,10 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
   (`name~YYYYMMDD-HHMMSS.ext`, lib/versioner/util.go), so it appears among the versions.
 
   Both names carry a time without a zone. Syncthing writes and reads it as local time
-  (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), Stellwerk as UTC.
-  In the Docker image both are UTC; on a machine in another time zone, the displayed time of the
-  conflict and the time of a version archived while resolving it are off by the zone's offset,
-  and staggered cleanup ages such a version by exactly that much.
+  (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), and so does
+  Stellwerk: the hub Syncthing runs with the server's environment, and the server takes the same
+  zone (`TZ`, otherwise `/etc/localtime`) with the offset valid at each time, daylight saving
+  included (`crates/zentrale/src/local_time.rs`). In the Docker image both are UTC.
 - **Versions.** The hub keeps staggered versions (one year by default). The UI lists them via
   `GET /rest/folder/versions` and restores one with `POST /rest/folder/versions`, which archives
   the current file first.
