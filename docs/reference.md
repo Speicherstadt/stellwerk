@@ -80,8 +80,9 @@ With `--json` it prints the agent's `status.json` with `"running": true`, or `"r
 when the agent is not running. `state` is `inSync`, `syncing`, `offline`, `waiting` or `problem`;
 `connection.state` is `connecting`, `connected`, `waiting` (with `fingerprint`), `offline` or
 `rejected` (with `reason`); every folder has `health` (`inSync`, `syncing`, `behind`, `failed`,
-`error`, `unknown`), `needFiles`, `needBytes`, `failedFiles` and `error`; `applyErrors` lists what
-failed when applying the configuration. Use the same `--data-dir` as the agent.
+`error`, `unknown`), `needFiles`, `needBytes`, `failedFiles` and, when it stopped, `error`;
+`applyErrors` lists what failed when applying the configuration. Use the same `--data-dir` as the
+agent.
 
 `service install` sets up the service for the binary it is run from and for the data directory it
 is given, and starts it. Run it again after moving the binary, or to restart the agent.
