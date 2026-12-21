@@ -244,6 +244,8 @@ pub async fn collect(
     let (paths, truncated) = paths_to_explain(&changed, &need, &hub, max);
     let mut items = Vec::with_capacity(paths.len());
     let mut lookups = 0;
+    // What is not looked up is left out, and the answer has to say so.
+    let mut skipped = false;
     for (path, listed) in paths {
         if listed.known() {
             items.push(needed_item(path, listed));
@@ -252,6 +254,8 @@ pub async fn collect(
             lookups += 1;
             let reply = client.file(folder, &path).await?;
             items.push(file_item(path, &listed, &reply));
+        } else {
+            skipped = true;
         }
     }
     // The time in a copy's name is only parsed here, not reported, so UTC is good enough.
@@ -275,7 +279,7 @@ pub async fn collect(
                 message: e.error,
             })
             .collect(),
-        truncated: truncated || conflicts.len() > max,
+        truncated: truncated || skipped || conflicts.len() > max,
         conflicts: conflicts.into_iter().take(max).map(conflict_copy).collect(),
     })
 }
