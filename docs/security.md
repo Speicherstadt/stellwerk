@@ -67,7 +67,10 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
   guessing in series. There is no lockout; use a long password, and if the login is public,
   consider restricting it in the proxy (e.g. only from your VPN).
 - The UI's live WebSocket (`/api/ws`) checks the session before every update and closes as soon
-  as the session is gone (sign-out, expiry, new password).
+  as the session is gone (sign-out, expiry, new password). It refuses (`403`) a page whose
+  `Origin` names a different host, even another subdomain of the same domain, where the browser
+  still sends the `SameSite=Strict` cookie; behind a proxy, `X-Forwarded-Host` counts as the own
+  host.
 - Behind a TLS proxy, the cookie only gets `Secure` if the proxy sets
   `X-Forwarded-Proto: https` (the examples in
   [Installation](installation.md#reverse-proxy-and-tls) do).

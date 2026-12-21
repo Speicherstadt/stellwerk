@@ -6,6 +6,7 @@ pub mod access;
 mod error;
 mod health;
 mod live;
+pub mod origin;
 mod routes;
 mod session;
 mod tokens;

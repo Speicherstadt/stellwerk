@@ -435,6 +435,42 @@ async fn the_live_socket_closes_once_the_session_is_gone() {
     );
 }
 
+/// Eine Seite eines anderen Hosts (auch derselben Site) darf den Live-Status nicht mitlesen,
+/// auch wenn der Browser das Cookie mitschickt; eine Seite dieses Hosts und Programme ohne
+/// `Origin` dürfen es (RFC 6455, 10.2).
+#[tokio::test]
+async fn the_live_socket_refuses_pages_of_other_hosts() {
+    use tokio_tungstenite::tungstenite::{self, client::IntoClientRequest};
+
+    let (router, app, _dir) = app().await;
+    let browser = logged_in(&router, &app).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(axum::serve(listener, router.clone()).into_future());
+    let cookie = browser.cookie.clone().unwrap();
+    let open = |origin: Option<String>| {
+        let mut request = format!("ws://{addr}/api/ws").into_client_request().unwrap();
+        request
+            .headers_mut()
+            .insert(header::COOKIE, cookie.parse().unwrap());
+        if let Some(origin) = origin {
+            request
+                .headers_mut()
+                .insert(header::ORIGIN, origin.parse().unwrap());
+        }
+        tokio_tungstenite::connect_async(request)
+    };
+
+    match open(Some("http://notes.example.org".into())).await {
+        Err(tungstenite::Error::Http(response)) => {
+            assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        }
+        other => panic!("expected 403, got {:?}", other.map(|(_, r)| r.status())),
+    }
+    assert!(open(Some(format!("http://{addr}"))).await.is_ok());
+    assert!(open(None).await.is_ok());
+}
+
 #[tokio::test]
 async fn parallel_wrong_logins_are_checked_one_after_another() {
     let (router, app, _dir) = app().await;
