@@ -356,6 +356,28 @@ async fn unknown_api_paths_are_404_and_everything_else_goes_to_the_ui() {
     assert!(status == StatusCode::OK || status == StatusCode::NOT_FOUND);
 }
 
+/// Jede Antwort trägt die Sicherheits-Header: die Oberfläche, die API und Fehler.
+#[tokio::test]
+async fn every_answer_carries_the_security_headers() {
+    let (router, _app, _dir) = app().await;
+    for path in ["/", "/folders/abc", "/api/session", "/api/nope"] {
+        let response = router
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let headers = response.headers();
+        let value = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+        let csp = value("content-security-policy").unwrap_or_default();
+        assert!(csp.contains("frame-ancestors 'none'"), "{path}: {csp}");
+        assert!(csp.contains("default-src 'self'"), "{path}: {csp}");
+        assert!(csp.contains("script-src 'self';"), "{path}: {csp}");
+        assert_eq!(value("x-content-type-options"), Some("nosniff"), "{path}");
+        assert_eq!(value("referrer-policy"), Some("no-referrer"), "{path}");
+        assert_eq!(value("x-frame-options"), Some("DENY"), "{path}");
+    }
+}
+
 /// A Zentrale behind a private CA serves it without login and puts its fingerprint, with the
 /// release to fetch the agent from, into every pairing code; without one, neither.
 #[tokio::test]

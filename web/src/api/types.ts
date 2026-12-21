@@ -2,6 +2,10 @@ import { z } from "zod";
 
 // The Zentrale's JSON, checked at the boundary (crates/zentrale/src/api).
 
+// Die Content-Security-Policy der Zentrale verbietet eval; ohne das probiert Zod beim ersten
+// Objekt `Function("")` und löst eine Meldung in der Konsole aus (crates/zentrale/src/headers.rs).
+z.config({ jitless: true });
+
 export const modeSchema = z.enum(["sendReceive", "sendOnly", "receiveOnly"]);
 export type Mode = z.infer<typeof modeSchema>;
 

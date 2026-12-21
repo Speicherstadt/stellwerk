@@ -10,6 +10,7 @@ pub mod ca;
 pub mod desired;
 pub mod discovery;
 pub mod files;
+pub mod headers;
 pub mod healthcheck;
 pub mod hub;
 pub mod live;

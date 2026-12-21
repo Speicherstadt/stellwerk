@@ -74,6 +74,11 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
 - Behind a TLS proxy, the cookie only gets `Secure` if the proxy sets
   `X-Forwarded-Proto: https` (the examples in
   [Installation](installation.md#reverse-proxy-and-tls) do).
+- Every answer carries security headers, with or without a proxy: a `Content-Security-Policy`
+  that allows scripts only from the server itself and no framing by other pages
+  (`frame-ancestors 'none'`, plus `X-Frame-Options: DENY` for older browsers), and
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. HSTS is up to the proxy
+  that terminates TLS.
 
 ## API tokens { #api-tokens }
 
