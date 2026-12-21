@@ -389,3 +389,33 @@ async fn a_client_of_2026_07_28_is_refused_when_headers_or_version_do_not_fit() 
     );
     zentrale.stop().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn update_folder_without_a_change_is_refused_and_changes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let store = zentrale.app.store();
+    store
+        .create_api_token("claude", Scope::Manage, &token_hash("stw_m"), now())
+        .await
+        .unwrap();
+    let mut client = Client {
+        router: router(zentrale.app.clone()),
+        token: "stw_m",
+        next_id: 0,
+    };
+    client
+        .call("create_folder", json!({ "label": "Projekte" }))
+        .await
+        .unwrap();
+    let before = store.config().await.unwrap().revision;
+
+    let refused = client
+        .call("update_folder", json!({ "folder": "Projekte" }))
+        .await
+        .unwrap_err();
+    assert!(refused.contains("ignorePatterns"), "{refused}");
+    assert_eq!(store.config().await.unwrap().revision, before);
+
+    zentrale.stop().await.unwrap();
+}
