@@ -45,12 +45,13 @@ fn conflicts_and_versions_carry_the_right_time_outside_utc() {
     if in_zone("conflicts_and_versions_carry_the_right_time_outside_utc") {
         tokio::runtime::Runtime::new()
             .unwrap()
-            .block_on(conflicts_and_versions());
+            .block_on(conflicts_and_versions(1_797_845_400));
     }
 }
 
 /// `TZ` als POSIX-Regel: Zentrale und Hub-Syncthing müssen dieselbe Ortszeit sehen, sonst liegen
-/// Versionen und Konfliktkopien um den Versatz daneben (#92).
+/// Versionen und Konfliktkopien um den Versatz daneben (#92). Go lädt die Regel nicht und rechnet
+/// in UTC, also liest auch die Zentrale den Namen als UTC.
 #[test]
 fn a_posix_rule_in_tz_gives_the_same_time_as_syncthing() {
     if in_zone_named(
@@ -59,11 +60,12 @@ fn a_posix_rule_in_tz_gives_the_same_time_as_syncthing() {
     ) {
         tokio::runtime::Runtime::new()
             .unwrap()
-            .block_on(conflicts_and_versions());
+            .block_on(conflicts_and_versions(1_797_849_000));
     }
 }
 
-async fn conflicts_and_versions() {
+/// `conflict_at`: die Zeit, die der Name `…-20261221-103000-…` in der Zone des Tests bedeutet.
+async fn conflicts_and_versions(conflict_at: i64) {
     let tmp = tempfile::tempdir().unwrap();
     let zentrale = start_zentrale(tmp.path()).await;
     let app = zentrale.app.clone();
@@ -75,14 +77,14 @@ async fn conflicts_and_versions() {
     })
     .await;
 
-    // 10:30 in Berlin im Dezember ist 09:30 UTC (MEZ, UTC+1).
+    // 10:30 in Berlin im Dezember ist 09:30 UTC (MEZ, UTC+1); in UTC 10:30 UTC.
     std::fs::write(hub_dir.join("plan.txt"), "original\n").unwrap();
     let copy = "plan.sync-conflict-20261221-103000-ABCDEFG.txt";
     std::fs::write(hub_dir.join(copy), "copy, longer\n").unwrap();
     files::scan(&app).await.unwrap();
     let conflict = app.conflicts()[&folder.id][0].clone();
     assert_eq!(conflict.path, copy);
-    assert_eq!(conflict.at, 1_797_845_400, "2026-12-21T09:30:00Z");
+    assert_eq!(conflict.at, conflict_at);
 
     // Beim Lösen wandert die Kopie in die Versionen; Syncthing liest den Namen als Ortszeit.
     let resolved_at = now();

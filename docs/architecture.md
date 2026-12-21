@@ -338,8 +338,10 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
   Both names carry a time without a zone. Syncthing writes and reads it as local time
   (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), and so does
   Stellwerk: the hub Syncthing runs with the server's environment, and the server takes the same
-  zone (`TZ`, otherwise `/etc/localtime`) with the offset valid at each time, daylight saving
-  included (`crates/zentrale/src/local_time.rs`). In the Docker image both are UTC.
+  zone with the offset valid at each time, daylight saving included
+  (`crates/zentrale/src/local_time.rs`). It reads `TZ` as Go does: a zone name such as
+  `Europe/Berlin` or a TZif file path; empty, or a POSIX rule Go cannot load, means UTC; without
+  `TZ`, `/etc/localtime`. In the Docker image both are UTC.
 - **Versions.** The hub keeps staggered versions, one year for a new folder; each folder can set
   another maximum age or none (`versioning`, `{ "type": "staggered", "max_age_days": 30 }` or
   `{ "type": "none" }`), and without versioning the list stays empty, since Syncthing then has no

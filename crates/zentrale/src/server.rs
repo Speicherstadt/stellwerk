@@ -81,10 +81,14 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
         discovery: false,
     })
     .await?;
+    // Syncthing legt es erst mit dem ersten Ordner an; der freie Platz soll vorher schon stehen.
+    let folders_dir = data_dir.join("folders");
+    std::fs::create_dir_all(&folders_dir)
+        .with_context(|| format!("creating {}", folders_dir.display()))?;
     let hub_info = Hub {
         syncthing_id: hub.client().my_id().await?,
         address: options.hub_address.clone(),
-        folders_dir: data_dir.join("folders").to_string_lossy().into_owned(),
+        folders_dir: folders_dir.to_string_lossy().into_owned(),
     };
     tracing::info!(id = %hub_info.syncthing_id, address = %hub_info.address, "hub Syncthing running");
 

@@ -142,8 +142,11 @@ pub async fn delete_folder(
         .map(|folder| folder.syncthing_folder_id.clone());
     app.store().delete_folder(&id).await?;
     app.changed().await?;
-    if let (Some(syncthing_id), Some("delete")) = (syncthing_id, removal.hub_copy.as_deref()) {
-        leftovers::delete_once_dropped(&app, &syncthing_id).await?;
+    // The folder is gone either way; a copy the hub does not let go of in time stays a leftover.
+    if let (Some(syncthing_id), Some("delete")) = (syncthing_id, removal.hub_copy.as_deref())
+        && let Err(err) = leftovers::delete_once_dropped(&app, &syncthing_id).await
+    {
+        tracing::warn!(%err, folder = %syncthing_id, "the copy on the hub stays a leftover");
     }
     Ok(StatusCode::NO_CONTENT)
 }

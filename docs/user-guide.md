@@ -242,7 +242,8 @@ get the restored file with the next sync.
   stays, with its versions, and shows up under [Leftovers on the server](#leftovers), so a folder
   removed by mistake can still be fetched from there. Ticking **Also delete the copy on the server
   with all versions** deletes it once the server's Syncthing has let go of the folder; if that takes
-  longer than 30 seconds, the dialog says so and the copy stays under Leftovers on the server.
+  longer than 30 seconds, the folder is removed all the same and the copy stays under Leftovers on
+  the server.
 
 ## Conflicts { #conflicts }
 
