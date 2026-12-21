@@ -33,6 +33,8 @@ export type Context = {
   missing: number;
   /** For a device that is offline: its own changes the others lack, as it last reported them. */
   lastKnown?: { count: number; at: number };
+  /** Whether "load more" can still fetch more files; true unless said otherwise. */
+  canLoadMore?: boolean;
 };
 
 const count = (items: readonly WhyItem[], ...reasons: WhyItem["reason"][]) =>
@@ -292,11 +294,20 @@ function summaryNotes(why: Why, context: Context): string[] {
         : context.device.online
           ? m.why_note_old_agent({ device })
           : m.why_note_offline({ device });
-  const notes: (string | undefined)[] = [
-    source,
-    why.truncated ? m.why_note_truncated() : undefined,
-  ];
+  const notes: (string | undefined)[] = [source, why.truncated ? cutNote(why, context) : undefined];
   return notes.filter((note): note is string => note !== undefined);
+}
+
+/** How many files a cut list shows of how many, and whether "load more" brings the rest. */
+function cutNote(why: Why, context: Context): string {
+  const listed = why.items.length;
+  const counts = {
+    listed: formatCount(listed),
+    total: formatCount(Math.max(listed, context.missing)),
+  };
+  return context.canLoadMore === false
+    ? m.why_note_truncated_max(counts)
+    : m.why_note_truncated(counts);
 }
 
 /** The button for an action. */

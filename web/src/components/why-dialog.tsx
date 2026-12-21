@@ -177,7 +177,8 @@ function WhyBody({
     );
   }
   const why = query.data;
-  const summary = summarize(why, context);
+  const canLoadMore = limit < MAX_LIMIT;
+  const summary = summarize(why, { ...context, canLoadMore });
   return (
     <>
       {done && <Done action={done} device={context.device.name} />}
@@ -196,9 +197,7 @@ function WhyBody({
         context={context}
         missing={hub}
         onMore={
-          why.truncated && limit < MAX_LIMIT
-            ? () => setLimit(Math.min(limit * 4, MAX_LIMIT))
-            : undefined
+          why.truncated && canLoadMore ? () => setLimit(Math.min(limit * 4, MAX_LIMIT)) : undefined
         }
       />
     </>

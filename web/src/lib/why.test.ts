@@ -112,7 +112,7 @@ describe("why a device is not at 100 %", () => {
     );
     expect(summary.notes).toEqual([
       "office-pc ist offline. Das ist die Sicht des Servers; genauer weiß es nur das Gerät selbst.",
-      "Es sind mehr Dateien betroffen, als hier stehen.",
+      "Die Liste zeigt 5 von 202 betroffenen Dateien. Weitere holt „Mehr Dateien laden“ unter der Liste.",
     ]);
     expect(summarize({ ...waiting, items: [], truncated: false }, offline).headline).toBe(
       "Nichts zu tun: office-pc hat alles.",
