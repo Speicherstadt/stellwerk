@@ -112,11 +112,13 @@ function failureText(item: WhyItem, device: string): string {
 
 /** What the box of a side says when it holds no version of the file. */
 export function missingText(item: WhyItem, side: "server" | "device"): string {
+  if (side === "server") return m.files_version_none();
+  // Zu löschen ist nur, was es dort noch gibt, auch wenn das Löschen fehlschlug.
+  const deleting = item.reason === "failed" && item.server?.deleted;
+  if (item.reason === "deletePending" || deleting) return m.files_version_still_there();
   // Von einer Datei, die unterwegs ist, kennt die Antwort den Stand auf dem Gerät nicht immer.
   const pending = ["transferring", "waiting", "failed"].includes(item.reason);
-  if (side === "device" && pending) return m.files_version_not_yet();
-  if (side === "device" && item.reason === "deletePending") return m.files_version_still_there();
-  return m.files_version_none();
+  return pending ? m.files_version_not_yet() : m.files_version_none();
 }
 
 /** What holds for the whole device, once above the files: offline, too old to ask, stopped. */
