@@ -31,8 +31,8 @@ export type DemoState = {
   /** Agents in the LAN waiting for approval. */
   waiting: WaitingDevice[];
   tokens: ApiToken[];
-  /** Directories on the hub that no folder uses any more. */
-  leftovers: Leftover[];
+  /** Directories on the hub that no folder uses any more; {@link demoLeftovers} if not given. */
+  leftovers?: Leftover[];
 };
 
 export const DEMO_CONFLICT_PATH = "haul/src/config.sync-conflict-20261012-103112-WORKBEN.ts";
@@ -83,6 +83,9 @@ const folder = (
   ignorePatterns,
   createdAt: now - 20 * DAY,
 });
+
+/** An old folder, removed without its copy on the hub: the leftovers until a state names its own. */
+export const demoLeftovers: Leftover[] = [{ name: "games-7k2m9", bytes: 3_400_000_000 }];
 
 export function demoState(now: number): DemoState {
   const devices = [
@@ -233,20 +236,7 @@ export function demoState(now: number): DemoState {
       lastUsedAt: now - 2 * 3600,
     },
   ];
-  // An old folder, removed without its copy on the hub.
-  const leftovers: Leftover[] = [{ name: "games-7k2m9", bytes: 3_400_000_000 }];
-  return {
-    revision: 12,
-    devices,
-    folders,
-    shares,
-    events,
-    conflicts,
-    versions,
-    waiting,
-    tokens,
-    leftovers,
-  };
+  return { revision: 12, devices, folders, shares, events, conflicts, versions, waiting, tokens };
 }
 
 const folderView = (globalFiles: number, globalBytes: number, extra: Partial<FolderView> = {}) =>
