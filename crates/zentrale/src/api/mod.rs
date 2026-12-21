@@ -5,6 +5,7 @@
 pub mod access;
 mod error;
 mod health;
+mod leftovers;
 mod live;
 pub mod origin;
 mod routes;
@@ -47,6 +48,8 @@ pub fn router() -> Router<App> {
             "/api/folders/{id}/versions/restore",
             post(routes::restore_version),
         )
+        .route("/api/leftovers", get(leftovers::list))
+        .route("/api/leftovers/{name}", delete(leftovers::delete))
         .route("/api/shares", post(routes::apply_shares))
         .route(
             "/api/devices/{id}",

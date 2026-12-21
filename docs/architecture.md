@@ -166,7 +166,8 @@ and a request with a token gets `403` there. A new password revokes every token.
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | login status, sign in, sign out | |
 | `GET /api/overview` | revision, hub, devices (with online state), folders, shares | R |
 | `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename, set ignore patterns or how long the hub keeps versions (`versioning`) | M |
-| `DELETE /api/folders/{id}` | remove a folder | |
+| `DELETE /api/folders/{id}` | remove a folder; with `?hubCopy=delete` also its copy on the hub, once the hub has dropped it | |
+| `GET /api/leftovers`, `DELETE /api/leftovers/{name}` | directories in the hub's folder directory that no folder uses, with their size; delete one | R |
 | `POST /api/shares` | apply a draft of modes and paths as one revision | M |
 | `PATCH`/`DELETE /api/devices/{id}` | rename, block, unblock, remove a device | |
 | `GET /api/devices/{id}/browse?path=` | the folder picker: a directory on a device that is online, asked of its agent (409 offline, 504 no answer) | R |
@@ -241,7 +242,8 @@ server's release build embeds `web/dist`; paths outside `/api` fall back to `ind
   **Pair device** creates a code, shows the command per operating system and waits until the
   device shows up, then asks for its folders.
 - **Folders**: mode and local path per device; versions per file with restore; conflicts side by
-  side; rename, ignore patterns (one per line, on every device and the hub), remove.
+  side; rename, ignore patterns (one per line, on every device and the hub), remove (keeping or
+  deleting the copy on the hub); leftovers on the hub that no folder uses, with size and delete.
 - **Conflicts**: every conflict of every folder in one list.
 - **API tokens**: create a token for a script or an assistant (shown once, with the command that
   adds the MCP server to Claude Code), see when each was last used, revoke it.

@@ -55,8 +55,8 @@ whether the live connection to the server is up (**Server online**) or being re-
 ### The status line { #die-karten-oben }
 
 Under the heading, one line sums up the state: how many devices are online, which one has been
-offline the longest, how many folders there are and how much the hub holds, the current revision
-and how many devices have not applied it yet.
+offline the longest, how many folders there are, how much the hub holds and how much space is still
+free where it keeps them, the current revision and how many devices have not applied it yet.
 
 ### The matrix { #the-matrix }
 
@@ -164,6 +164,13 @@ button (or type the path), and the folder is on that device too, in mode Both; t
 chosen folder. With **Only on the server for now** it is on no device until you share it in the
 matrix (or when pairing a device).
 
+### Leftovers on the server { #leftovers }
+
+A directory on the server that no folder uses any more, usually the copy of a removed folder, is
+listed under **Leftovers on the server** with its size, versions included. The card is only there
+when there is something. **Delete** (the bin) removes the directory with everything in it, after
+asking; this cannot be undone. Stellwerk never deletes one on its own.
+
 ### Picking a folder on a device { #picking-a-folder-on-a-device }
 
 The folder button next to a path opens the device's folders: the server asks the agent, which lists
@@ -230,7 +237,10 @@ get the restored file with the next sync.
   older ones at its next cleanup. **Off** also asks: new changes are no longer kept, and the
   versions already there stay on the server but are no longer listed.
 - **Remove folder** stops syncing everywhere and removes it from the server's configuration. The
-  files on the devices and on the server stay.
+  files on the devices stay. A dialog asks what happens to the copy on the server: by default it
+  stays, with its versions, and shows up under [Leftovers on the server](#leftovers), so a folder
+  removed by mistake can still be fetched from there. Ticking **Also delete the copy on the server
+  with all versions** deletes it as soon as the server's Syncthing has let go of the folder.
 
 ## Conflicts { #conflicts }
 

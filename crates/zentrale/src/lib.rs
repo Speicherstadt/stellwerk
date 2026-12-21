@@ -14,6 +14,7 @@ pub mod files;
 pub mod headers;
 pub mod healthcheck;
 pub mod hub;
+pub mod leftovers;
 pub mod live;
 pub mod local_time;
 pub mod mcp;

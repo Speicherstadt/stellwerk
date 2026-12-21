@@ -602,6 +602,37 @@ async fn a_token_with_manage_sets_how_long_the_hub_keeps_versions() {
     assert_eq!((status, versions), (StatusCode::OK, json!([])));
 }
 
+/// Reste auf dem Server löscht nur die Anmeldung im Browser; „Kopie behalten“ beim Entfernen
+/// fragt den Hub nicht; die Übersicht nennt den freien Platz.
+#[tokio::test]
+async fn leftovers_are_for_the_admin_and_removal_keeps_the_copy_by_default() {
+    let (router, app, _dir) = app().await;
+    let mut admin = logged_in(&router, &app).await;
+    let (mut manager, _) = script(&router, &mut admin, "manage").await;
+    let (status, _) = manager
+        .send(&router, "DELETE", "/api/leftovers/abc", None)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (_, folder) = admin
+        .send(
+            &router,
+            "POST",
+            "/api/folders",
+            Some(json!({ "label": "Alt" })),
+        )
+        .await;
+    let path = format!(
+        "/api/folders/{}?hubCopy=keep",
+        folder["id"].as_str().unwrap()
+    );
+    let (status, _) = admin.send(&router, "DELETE", &path, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, overview) = admin.send(&router, "GET", "/api/overview", None).await;
+    assert!(overview["hub"].get("freeBytes").is_some(), "{overview}");
+}
+
 #[tokio::test]
 async fn api_tokens_may_do_what_their_scope_allows() {
     let (router, app, _dir) = app().await;

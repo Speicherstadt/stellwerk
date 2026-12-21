@@ -14,6 +14,7 @@ use stellwerk_protocol::messages::{Directory, Matches, fingerprint};
 use crate::agents;
 use crate::app::App;
 use crate::files::{self, ConflictContent, FileVersions};
+use crate::leftovers;
 use crate::model::{Device, DeviceKind, Folder, Share};
 use crate::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
 use crate::proton;
@@ -35,6 +36,8 @@ pub struct DeviceView {
 pub struct HubView {
     syncthing_id: String,
     address: String,
+    /// Free space where the hub keeps the folders; `None` where it cannot be read.
+    free_bytes: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -68,6 +71,7 @@ pub async fn overview(State(app): State<App>, _: Reader) -> ApiResult<Json<Overv
         hub: HubView {
             syncthing_id: hub.syncthing_id.clone(),
             address: hub.address.clone(),
+            free_bytes: leftovers::free_bytes(std::path::Path::new(&hub.folders_dir)),
         },
         devices: config
             .devices
@@ -105,13 +109,32 @@ pub async fn update_folder(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Removal {
+    /// `delete`: the hub's copy with its versions goes too, once the hub has dropped the folder.
+    /// Anything else keeps it, and it shows up among the leftovers.
+    #[serde(default)]
+    hub_copy: Option<String>,
+}
+
 pub async fn delete_folder(
     State(app): State<App>,
     _: Admin,
     Path(id): Path<String>,
+    Query(removal): Query<Removal>,
 ) -> ApiResult<StatusCode> {
+    let config = app.store().config().await?;
+    let syncthing_id = config
+        .folders
+        .iter()
+        .find(|folder| folder.id == id)
+        .map(|folder| folder.syncthing_folder_id.clone());
     app.store().delete_folder(&id).await?;
     app.changed().await?;
+    if let (Some(syncthing_id), Some("delete")) = (syncthing_id, removal.hub_copy.as_deref()) {
+        leftovers::delete_once_dropped(&app, &syncthing_id).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

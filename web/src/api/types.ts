@@ -58,12 +58,22 @@ export const overviewSchema = z.object({
   /** The Zentrale's release. */
   version: z.string(),
   revision: z.number(),
-  hub: z.object({ syncthingId: z.string(), address: z.string() }),
+  hub: z.object({
+    syncthingId: z.string(),
+    address: z.string(),
+    /** Free space where the hub keeps the folders; null where the Zentrale cannot read it. */
+    freeBytes: z.number().nullable(),
+  }),
   devices: z.array(deviceSchema),
   folders: z.array(folderSchema),
   shares: z.array(shareSchema),
 });
 export type Overview = z.infer<typeof overviewSchema>;
+
+/** A directory on the hub that no folder uses any more, for example after a folder was removed. */
+export const leftoverSchema = z.object({ name: z.string(), bytes: z.number() });
+export type Leftover = z.infer<typeof leftoverSchema>;
+export const leftoversSchema = z.array(leftoverSchema);
 
 /** The answer to a change of shares: the revision it became. */
 export const revisionSchema = z.object({ revision: z.number() });
@@ -248,7 +258,11 @@ export type Api = {
   overview(): Promise<Overview>;
   createFolder(label: string): Promise<Folder>;
   updateFolder(id: string, patch: FolderPatch): Promise<void>;
-  deleteFolder(id: string): Promise<void>;
+  /** With `deleteHubCopy`, the copy on the hub goes too, with all its versions. */
+  deleteFolder(id: string, deleteHubCopy?: boolean): Promise<void>;
+  /** Directories on the hub that no folder uses any more. */
+  leftovers(): Promise<Leftover[]>;
+  deleteLeftover(name: string): Promise<void>;
   applyShares(changes: ShareChange[]): Promise<{ revision: number }>;
   updateDevice(id: string, patch: DevicePatch): Promise<Device>;
   deleteDevice(id: string): Promise<void>;
