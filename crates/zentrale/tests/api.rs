@@ -785,3 +785,44 @@ async fn angriff_ein_token_mit_manage_kuerzt_die_versionen_nicht() {
         Some(json!({ "type": "staggered", "max_age_days": 365 }))
     );
 }
+
+/// „Ordner entfernen“ mit „Kopie löschen“, wenn der Hub nicht antwortet (er startet gerade neu,
+/// oder lässt den Ordner nicht in 30 s los): Der Ordner ist trotzdem entfernt, die Kopie bleibt
+/// als Rest (#91). Die Antwort darf dann nicht „internal error“ sein: Die Oberfläche ließe den
+/// Dialog mit einem Fehler offen, und ein zweiter Klick bekäme 404 für einen Ordner, den es
+/// nicht mehr gibt.
+#[tokio::test]
+async fn removing_a_folder_with_its_copy_is_not_reported_as_failed_once_the_folder_is_gone() {
+    let (router, app, _dir) = app().await;
+    let mut admin = logged_in(&router, &app).await;
+    let (_, folder) = admin
+        .send(
+            &router,
+            "POST",
+            "/api/folders",
+            Some(json!({ "label": "Weg" })),
+        )
+        .await;
+    let id = folder["id"].as_str().unwrap();
+
+    let (status, body) = admin
+        .send(
+            &router,
+            "DELETE",
+            &format!("/api/folders/{id}?hubCopy=delete"),
+            None,
+        )
+        .await;
+
+    let (_, overview) = admin.send(&router, "GET", "/api/overview", None).await;
+    let gone = overview["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["id"] != id);
+    assert!(gone, "the folder was removed");
+    assert!(
+        status.is_success(),
+        "the folder is gone, but the removal answered {status}: {body}"
+    );
+}
