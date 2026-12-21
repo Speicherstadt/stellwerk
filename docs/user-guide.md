@@ -361,7 +361,8 @@ one sign per file in the column of the side it concerns. An empty cell means: sa
 A directory shows its worst sign and how many files have it. Directories where only files are still
 to come start folded. A click on a file shows both versions (date, size, who changed it), which one
 is newer, and the reason. The page lists up to 5,000 files. While the device is offline, does not
-answer or has no current agent, a line at the top says so, and you see the server's view only.
+answer or has no current agent, a line at the top says so, and you see the server's view only: the
+device's own changes then show as ↓, and the line says how many it last reported.
 
 **Changes on a device that only receives** are neither passed on nor overwritten, so the device stays
 below 100 % until you decide. Both buttons under such a file act on all of the device's own changes
