@@ -364,8 +364,8 @@ is newer, and the reason. The page lists up to 5,000 files. While the device is 
 answer or has no current agent, a line at the top says so, and you see the server's view only: the
 device's own changes then show as ↓, and the line says how many it last reported.
 
-**Changes on a device that only receives** are neither passed on nor overwritten, so the device stays
-below 100 % until you decide. Both buttons under such a file need the device online with a current
+**Changes on a device that only receives** are neither passed on nor overwritten; the matrix shows
+**own** until you decide. Both buttons under such a file need the device online with a current
 agent. They act on all of the device's own changes in the folder, say how many files that is and ask
 before anything happens:
 
