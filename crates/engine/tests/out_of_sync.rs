@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 use stellwerk_engine::download::ensure_syncthing;
 use stellwerk_engine::files::utc;
 use stellwerk_engine::monitor::{Options, Snapshot, snapshot};
-use stellwerk_engine::out_of_sync::{collect, revert};
+use stellwerk_engine::out_of_sync::{collect, revert, slashes};
 use stellwerk_engine::process::{Instance, SpawnOptions, start};
 use stellwerk_engine::{Client, reconcile};
 use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versioning};
@@ -157,7 +157,8 @@ async fn a_newer_local_save_is_reported_and_revert_brings_back_the_servers() {
         .remote_need(FOLDER, pair.b_id.as_str(), 50)
         .await
         .unwrap();
-    let missing: Vec<String> = missing.into_iter().map(|f| f.name).collect();
+    // Syncthing writes paths with the system's separator; the protocol carries `/`.
+    let missing: Vec<String> = missing.iter().map(|f| slashes(&f.name)).collect();
     assert_eq!(missing, [SAVE]);
 
     // … the deck itself says why: its own version, newer, kept and not passed on.
