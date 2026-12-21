@@ -63,7 +63,7 @@ function MobileBar({ conflicts, link }: { conflicts: number; link: LinkState }) 
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger
           className="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-muted"
-          aria-label={m.nav_open()}
+          aria-label={conflicts > 0 ? m.nav_open_conflicts({ count: conflicts }) : m.nav_open()}
         >
           <Menu className="size-5" aria-hidden="true" />
           <ConflictCount count={conflicts} className="absolute top-0.5 right-0" />

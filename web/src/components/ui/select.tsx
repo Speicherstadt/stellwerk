@@ -1,6 +1,6 @@
 import { Check, ChevronDown } from "lucide-react";
 import { Select as Primitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/utils";
 
 export type SelectOption<T extends string> = { value: T; label: ReactNode; disabled?: boolean };
@@ -36,15 +36,25 @@ export function Select<T extends string>({
   disabled?: boolean;
   "aria-label"?: string;
 }) {
+  // Named by the label and then by what it shows ("Sprache Deutsch"), so the name holds the
+  // visible text (WCAG 2.5.3, label in name), as a native select's does.
+  const ownId = useId();
+  const triggerId = id ?? ownId;
+  const labelId = `${triggerId}-label`;
   return (
     <Primitive.Root
       value={encode(value)}
       onValueChange={(next) => onValueChange(decode(next) as T)}
       disabled={disabled}
     >
+      {ariaLabel && (
+        <span id={labelId} hidden>
+          {ariaLabel}
+        </span>
+      )}
       <Primitive.Trigger
-        id={id}
-        aria-label={ariaLabel}
+        id={triggerId}
+        aria-labelledby={ariaLabel ? `${labelId} ${triggerId}` : undefined}
         className={cn(
           "flex h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-background pr-2.5 pl-3 text-left text-sm pointer-coarse:h-11 disabled:cursor-default disabled:bg-subtle disabled:text-muted-foreground data-[state=open]:border-border-strong",
           className,
