@@ -70,8 +70,10 @@ One row per folder, one column per device, plus the **Server** column to the lef
 - **waiting** in a cell means: the device is offline and has not applied the current revision yet.
   It gets the change and then the files as soon as it is back. There is nothing else to do.
 - **A percentage** in a cell (e.g. `72 %`) means that this device is not complete yet. **Click it**
-  to see why ([Why is a device not at 100 %?](#why-not-100)). **own** in its place: the device is
-  complete but keeps changes of its own; a click shows them too.
+  to see why ([Why is a device not at 100 %?](#why-not-100)). While anything is missing it never
+  reads 100 %, however close it is. **own** in its place: the device keeps changes of its own that
+  the others lack; that stays visible while the device is offline, as it last reported it, and a
+  click shows it too.
 - **Under the folder name**: its size and a badge: *In sync*, *Syncing · 72 %*, *Error*, *Own
   version* (a device that only receives keeps a version of its own) or the number of open
   conflicts.
@@ -265,7 +267,8 @@ show 50 files at a time. Each file shows why it is missing, the version on the d
 the server (date, size, who changed it last) and which one is newer. The first answer lists up to
 1,000 files, **Load more files** up to 5,000; the counts at the top always come from the server and
 cover all of them. The server asks the device itself; while it is offline or its agent is older,
-you see the server's view only, and the answer says so.
+you see the server's view only, and the answer says so; for a device that is offline and last
+reported changes of its own, the answer says that instead of calling them downloads.
 
 | What it says | What is going on | To do |
 |---|---|---|
