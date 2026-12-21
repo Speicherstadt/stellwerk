@@ -338,8 +338,8 @@ An assistant can see conflict copies in `list_folders`, but not resolve them.
 
 ### The tray icon on Linux { #tray-icon }
 
-On Linux the agent shows an icon in the panel's tray (system tray, notification area): a circle
-with the two arrows of the logo, in the color of its state.
+On Linux the agent shows an icon in the panel's tray (system tray, notification area): a rounded
+square with a folder in it, in the color of its state.
 
 | Icon | |
 |---|---|
