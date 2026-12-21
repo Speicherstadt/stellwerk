@@ -75,4 +75,18 @@ mod tests {
             "https://evil.example"
         )])));
     }
+
+    /// Angriff: Wer das Netz mitliest und verändert, liefert unter http://sync.example.org eine
+    /// eigene Seite aus (ohne HSTS). Sie öffnet wss://sync.example.org/api/ws; das Cookie ist
+    /// `Secure` und geht trotzdem mit, wo der Browser Schemata nicht trennt (Firefox). Die Seite
+    /// hat eine andere Herkunft als die Oberfläche hinter HTTPS und muss abgewiesen werden.
+    #[test]
+    fn angriff_eine_seite_ueber_http_ist_nicht_dieselbe_herkunft_wie_https() {
+        assert!(!same_origin(&headers(&[
+            ("host", "127.0.0.1:8080"),
+            ("x-forwarded-host", "sync.example.org"),
+            ("x-forwarded-proto", "https"),
+            ("origin", "http://sync.example.org"),
+        ])));
+    }
 }
