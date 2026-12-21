@@ -52,6 +52,17 @@ test("the sidebar shows the installed version, linked to its release notes", asy
   );
 });
 
+test("the sidebar runs the whole page down and its entries stay in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Freigaben" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(800);
+  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect((await page.getByRole("complementary").boundingBox())?.height).toBeGreaterThan(pageHeight - 1);
+  await page.mouse.wheel(0, pageHeight);
+  await expect(page.getByRole("link", { name: /^Geräte/ })).toBeInViewport();
+});
+
 test("logging out from the sidebar leads to the login", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Abmelden" }).click();

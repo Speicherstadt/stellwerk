@@ -198,16 +198,19 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
       {/* From lg the sidebar stays put at screen height, so it does not jump with the page
           length when switching pages. */}
-      <aside className="flex flex-wrap items-center gap-3 border-b border-line-2 bg-sidebar px-4 py-3 lg:sticky lg:top-0 lg:h-dvh lg:w-[232px] lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-7 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
-        <Link to="/" className="rounded-lg px-2">
-          <Brand />
-        </Link>
-        <Switches className="ml-auto lg:hidden" />
-        <NavLinks items={items} />
-        <div className="flex basis-full flex-col gap-3 lg:mt-auto lg:basis-auto">
-          {IS_DEMO_SITE && <DemoNotice />}
-          <Switches className="hidden lg:flex" />
-          <StatusBox link={link} />
+      {/* The column keeps the sidebar's colour down the whole page; its content stays in view */}
+      <aside className="border-b border-line-2 bg-sidebar lg:w-[232px] lg:shrink-0 lg:border-r lg:border-b-0">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-7 lg:overflow-y-auto lg:px-4 lg:py-6">
+          <Link to="/" className="rounded-lg px-2">
+            <Brand />
+          </Link>
+          <Switches className="ml-auto lg:hidden" />
+          <NavLinks items={items} />
+          <div className="flex basis-full flex-col gap-3 lg:mt-auto lg:basis-auto">
+            {IS_DEMO_SITE && <DemoNotice />}
+            <Switches className="hidden lg:flex" />
+            <StatusBox link={link} />
+          </div>
         </div>
       </aside>
       <main
