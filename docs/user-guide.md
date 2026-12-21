@@ -4,9 +4,9 @@ What each part of the web UI does and what happens on the devices when you use i
 available in German and English; it follows the browser's language, and **DE | EN** at the bottom
 of the sidebar switches it (the browser remembers the choice). Next to it, three buttons choose the
 colour scheme the same way: like the system, light or dark. Below them, a box shows the server's
-state, the current revision, the version of the installed server, linked to its release notes,
-and on wide screens the server's address. On narrow screens the sidebar becomes a bar at the top
-with the same entries; the login page has the language and colour scheme buttons too.
+state, its address, the current revision and the version of the installed server, linked to its
+release notes. On a phone, upright or sideways, the sidebar sits behind the menu button at the top
+left; the login page has the language and colour scheme buttons too.
 
 ## Terms { #begriffe }
 
@@ -80,6 +80,9 @@ One row per folder, one column per device, plus the **Server** column to the lef
   version* (a device that only receives keeps a version of its own) or the number of open
   conflicts.
 - **Under the device name**: online or how long offline, and its operating system.
+- **On a phone held upright** the matrix turns into one block per folder with its devices as a list. Each device
+  has a list to **pick its mode** instead of clicking through; the bar with **Apply** stays at the
+  bottom of the screen, and **72 % – Why?** under the device opens its reasons.
 
 A cell that brings a folder to a device for the first time asks below the draft **Where does it go
 on the device?**: pick the folder there with the folder button or type a path. If the field stays
@@ -122,8 +125,24 @@ which revision it has.
 
 ![The device list](screenshot-devices.png)
 
-The list of all paired devices with their state, the folders they hold, the agent and Syncthing
-versions, and when they were last seen. Search by name and filter by online or offline.
+One card per paired device, devices that need you first, then the online ones, then the offline
+ones; the server comes last. A card says, from top to bottom:
+
+- **its state in one word**: *Error in 1 folder*, *1 own version*, *Update available*, *Offline for
+  3 days*, *Syncing · 72 %*, *In sync* or *Blocked*;
+- its name and kind, and what it is doing now (“Receiving 18 changes · 72 %”);
+- how many folders it holds, and by name only those with a problem (“PAW Patrol World: own
+  version”);
+- in small print when it was last seen, its system and its agent version, marked when an update is
+  due;
+- at most one action: **Unblock**, **Look at** the folder with a problem, **Update** or **See the
+  update command**.
+
+A click on the card opens the device: its facts (status, last seen, fingerprint, Syncthing
+version), the agent update with the command for agents that cannot update themselves, and its
+folders with mode, path and progress. **Cards** and **List** at the top right switch to a denser
+list with the same order; the browser remembers the choice. Search by name and filter by online or
+offline. Rename, block and remove are in the **⋯** menu of each card, row and device page.
 
 | Action | What it does |
 |---|---|

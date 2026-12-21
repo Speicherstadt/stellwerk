@@ -80,13 +80,14 @@ test("a fixed theme is set before the app's scripts run", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("the switch in the bar shows the theme chosen in the sidebar", async ({ page }) => {
+test("the switch in the phone's menu shows the theme chosen in the sidebar", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/");
   const visibleTheme = page.getByRole("group", { name: "Farbschema" }).filter({ visible: true });
   await expect(visibleTheme).toHaveCount(1);
   await visibleTheme.getByRole("button", { name: "Dunkel" }).click();
   await page.setViewportSize({ width: 800, height: 900 });
+  await page.getByRole("button", { name: /Menü öffnen/ }).click();
   await expect(visibleTheme).toHaveCount(1);
   await expect(visibleTheme.getByRole("button", { name: "Dunkel" })).toHaveAttribute(
     "aria-pressed",

@@ -84,9 +84,10 @@ amber accent, with Haul and Namarr; the package checks the contrast (WCAG AA) of
 in `@theme inline`, and only there: the package already defines `--muted`, `--info`, `--warn` and others on
 `:root`. The theme is `data-theme` on `<html>` (`auto`, `light` or `dark`, `lib/theme.ts`);
 `public/theme-init.js`, a classic script in `<head>` (the CSP allows no inline script), sets a stored light or
-dark theme before the first paint. `components/layout.tsx` is the sidebar (a bar below 1024 px) with language
-and theme (`components/app-switches.tsx`) and the status box, built like Spielstand's, Haul's and Namarr's; the
-login card has the same head (`components/brand.tsx`).
+dark theme before the first paint. `components/sidebar.tsx` holds the sidebar's parts, built like Spielstand's,
+Haul's and Namarr's: the pages, language and theme (`components/app-switches.tsx`) and the status box;
+`components/layout.tsx` puts them beside the content or, on a phone (the `compact` variant), into the menu
+behind the bar at the top. The login card has the same head (`components/brand.tsx`).
 
 ## Tests { #tests }
 
