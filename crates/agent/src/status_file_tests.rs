@@ -170,7 +170,16 @@ fn a_folder_name_cannot_steer_the_terminal() {
     };
     let file = render(&status, &snapshot, &about(), 10);
     let text = describe(&Reading::Running(file), Language::English);
-    let controls: Vec<char> = text.chars().filter(|c| c.is_control() && *c != '\n').collect();
-    assert!(controls.is_empty(), "Steuerzeichen in der Ausgabe: {controls:?}\n{text:?}");
-    assert!(text.lines().all(|line| !line.starts_with("Falsch")), "{text}");
+    let controls: Vec<char> = text
+        .chars()
+        .filter(|c| c.is_control() && *c != '\n')
+        .collect();
+    assert!(
+        controls.is_empty(),
+        "Steuerzeichen in der Ausgabe: {controls:?}\n{text:?}"
+    );
+    assert!(
+        text.lines().all(|line| !line.starts_with("Falsch")),
+        "{text}"
+    );
 }

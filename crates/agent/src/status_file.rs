@@ -252,8 +252,17 @@ pub fn describe(reading: &Reading, language: Language) -> String {
         .into_iter()
         .chain(folders)
         .chain(applied)
+        .map(|line| printable(&line))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Die Zeile ohne Steuerzeichen: Ordnernamen und Fehler kommen von der Zentrale oder von
+/// Syncthing und dürfen im Terminal weder Escape-Sequenzen ausführen noch Zeilen vortäuschen.
+fn printable(line: &str) -> String {
+    line.chars()
+        .map(|c| if c.is_control() { '\u{FFFD}' } else { c })
+        .collect()
 }
 
 /// Der Zustand eines Ordners aus der Datei zurück, für seinen Text.
