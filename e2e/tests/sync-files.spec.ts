@@ -72,6 +72,22 @@ test("the search narrows the tree to matching files and opens it", async ({ page
   await expect(page.getByText("Keine Datei passt.")).toBeVisible();
 });
 
+test("the search shows its hits also in a directory folded before", async ({ page }) => {
+  await page.goto(PAGE);
+  // Opened and folded again by hand: the search still has to show what it finds in there.
+  await page.getByRole("button", { name: /^windows/ }).click();
+  await page.getByRole("button", { name: /^windows/ }).click();
+  await page.getByRole("button", { name: /^prefix/ }).click();
+  const search = page.getByRole("searchbox", { name: "In betroffenen Dateien suchen" });
+  await search.fill("file0001");
+  // One in each of the five directories of the update.
+  await expect(row(page, /^file0001\.dll/)).toHaveCount(5);
+  // Without the search the tree is as it was left.
+  await search.fill("");
+  await expect(row(page, /^prefix/)).toBeVisible();
+  await expect(row(page, /^windows/)).toHaveCount(0);
+});
+
 test("a file shows both versions, the newer one marked, and the reason", async ({ page }) => {
   await page.goto(PAGE);
   await page.getByRole("button", { name: save }).click();

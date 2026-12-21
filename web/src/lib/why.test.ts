@@ -129,6 +129,18 @@ describe("what holds for the whole device", () => {
     ]);
   });
 
+  it("names the device's own changes whenever it could not be asked", () => {
+    // Files only the device has are unknown to the server: 0 on the hub, 2 on the device.
+    const offline = { ...deck, online: false, lastSeen: now - 7_200 };
+    const onlyThere = own({ localChangesOnHub: 0, localChanges: 2 });
+    const note = "zuletzt 2 eigene Änderungen, die nicht weitergegeben werden";
+    expect(deviceNotes(server, offline, onlyThere, now)).toContain(note);
+    expect(deviceNotes({ ...server, deviceError: "timeout" }, deck, onlyThere, now)).toEqual([
+      "steamdeck antwortet nicht · nur Sicht des Servers",
+      note,
+    ]);
+  });
+
   it("names an error that stopped the folder there", () => {
     expect(deviceNotes(paw, deck, own({ error: "folder path missing" }), now)).toEqual([
       "Fehler: folder path missing",
