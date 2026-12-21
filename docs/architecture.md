@@ -364,7 +364,8 @@ when the device is online and its agent reports `can_explain`, the agent for its
 (`/rest/db/need`: running and queued transfers first, each with its global version), the local
 changes of a folder it only receives (`/rest/db/localchanged`), the failed files
 (`/rest/folder/errors`) and the conflict copies on disk, and looks up both versions of a local
-change or of a path only the hub named with `/rest/db/file` (at most 500 of them). Local changes
+change or of a path only the hub named with `/rest/db/file` (at most 500 of them; beyond that the
+answer is marked as cut). Local changes
 come first, so they are never cut off by the mass of a large transfer; at most 5,000 files per
 answer (`protocol::out_of_sync::MAX_FILES`).
 
@@ -382,7 +383,8 @@ versions of the local changes so the next pull replaces them, and deletes files 
 versioning, so Syncthing deletes what it replaces (lib/model/folder_sendrecv.go,
 `deleteItemOnDisk`). The agent therefore first hard-links, or copies where the file system has no
 links, every changed or added file into `.stversions` under Syncthing's version name
-(`engine::files::keep_copy`); Syncthing never syncs that directory. Setting the device to **Both**
+(`engine::files::keep_copy`), all pages of `/rest/db/localchanged`, and reverts only when every
+copy succeeded; Syncthing never syncs that directory. Setting the device to **Both**
 instead sends its versions, and a conflict goes to the newer one, the other becoming a conflict
 copy; both ways are tested against the pinned Syncthing in `crates/engine/tests/out_of_sync.rs`
 and end to end in `crates/zentrale/tests/why.rs`.
