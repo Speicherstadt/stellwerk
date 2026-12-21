@@ -39,6 +39,12 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["pty"] }
+
 [dev-dependencies]
 stellwerk-agent.workspace = true
 futures-util.workspace = true

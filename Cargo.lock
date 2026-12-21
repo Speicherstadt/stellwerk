@@ -2694,6 +2694,7 @@ dependencies = [
  "rand 0.10.4",
  "rcgen",
  "rust-embed",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",

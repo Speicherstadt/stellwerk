@@ -162,6 +162,7 @@ and a request with a token gets `403` there. A new password revokes every token.
 
 | Endpoint | Does | Token |
 |---|---|---|
+| `GET /api/health` | `200` if database and hub Syncthing answer, otherwise `503`; no login | |
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | login status, sign in, sign out | |
 | `GET /api/overview` | revision, hub, devices (with online state), folders, shares | R |
 | `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename or set ignore patterns | M |

@@ -7,7 +7,8 @@ variables (in parentheses); an option on the command line wins over the variable
 
 ```text
 stellwerk [OPTIONS]                       start the server (the default)
-stellwerk set-password                    set the admin password, read from stdin
+stellwerk set-password                    set the admin password
+stellwerk healthcheck                     exit 0 if the server at --listen is healthy (/api/health)
 stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR and verify it
 ```
 
@@ -23,8 +24,9 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 | `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
 | `--version`, `--help` | | |
 
-`set-password` reads one line from standard input, stores its argon2id hash and logs out every
-session.
+`set-password` stores the password's argon2id hash and logs out every session. At a terminal it
+asks twice and doesn't show what you type; otherwise it reads one line from standard input, e.g.
+`stellwerk set-password <<< 'a long password'`.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 

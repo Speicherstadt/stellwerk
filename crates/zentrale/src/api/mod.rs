@@ -1,8 +1,10 @@
-//! The HTTP API the web UI uses. Everything but the session endpoints needs the admin; reading,
-//! and changing folders and shares, also works with an API token ([`access`]).
+//! The HTTP API the web UI uses. Everything but the session endpoints and `/api/health` needs
+//! the admin; reading, and changing folders and shares, also works with an API token
+//! ([`access`]).
 
 pub mod access;
 mod error;
+mod health;
 mod live;
 mod routes;
 mod session;
@@ -17,6 +19,7 @@ use crate::app::App;
 
 pub fn router() -> Router<App> {
     Router::new()
+        .route("/api/health", get(health::health))
         .route("/api/session", get(session::info))
         .route("/api/login", post(session::login))
         .route("/api/logout", post(session::logout))

@@ -66,8 +66,11 @@ volumes:
 
 ```bash
 docker compose up -d
-docker compose exec -T stellwerk stellwerk set-password <<< 'a long password'
+docker compose exec stellwerk stellwerk set-password
 ```
+
+At a terminal it asks twice and doesn't show what you type. From a script, pipe the password in
+instead: `docker compose exec -T stellwerk stellwerk set-password <<< 'a long password'`.
 
 `STELLWERK_HUB_ADDRESS` tells the devices where to reach the hub. In a container the hostname is
 the container's, so always set the address. If you map the hub to a different port on the
@@ -89,6 +92,7 @@ Environment=STELLWERK_HUB_ADDRESS=tcp://sync.example.org:22001
 Environment=STELLWERK_PUBLIC_URL=https://sync.example.org
 Volume=stellwerk.volume:/data
 AutoUpdate=registry
+HealthCmd=["/usr/local/bin/stellwerk", "healthcheck"]
 
 [Service]
 Restart=always
@@ -101,7 +105,7 @@ WantedBy=multi-user.target
 
 ```bash
 systemctl daemon-reload && systemctl start stellwerk
-podman exec -i systemd-stellwerk stellwerk set-password <<< 'a long password'
+podman exec -it systemd-stellwerk stellwerk set-password
 ```
 
 `AutoUpdate=registry` lets `podman auto-update` (or its timer) pull new images.
@@ -119,7 +123,7 @@ The server is one file, `stellwerk`, with the UI built in. On first start it dow
 Syncthing into its data directory, or uses one you give it with `--syncthing`.
 
 ```bash
-stellwerk --data-dir /srv/stellwerk set-password      # once; reads the password from stdin
+stellwerk --data-dir /srv/stellwerk set-password      # once; asks for the password
 stellwerk --data-dir /srv/stellwerk \
   --listen 127.0.0.1:8080 \
   --hub-listen tcp://0.0.0.0:22001 \
@@ -154,6 +158,13 @@ systemctl enable --now stellwerk
 ```
 
 Every option is in the [Reference](reference.md#zentrale).
+
+### Health check { #health-check }
+
+`GET /api/health` answers `200` when the database and the hub Syncthing respond, otherwise
+`503`; it needs no login and says nothing else. The image runs `stellwerk healthcheck`, which asks
+the server at `--listen`, as its `HEALTHCHECK`, so `docker ps` shows it as `healthy`. Point
+external monitoring at the same address.
 
 ## Reverse proxy and TLS { #reverse-proxy-and-tls }
 

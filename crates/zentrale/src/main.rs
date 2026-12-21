@@ -1,12 +1,12 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use std::io::BufRead;
-
 use clap::{Parser, Subcommand};
 use stellwerk_engine::process::shutdown_signal;
 use stellwerk_zentrale::auth::hash_password;
 use stellwerk_zentrale::discovery::announce;
+use stellwerk_zentrale::healthcheck;
+use stellwerk_zentrale::password_prompt::read_password;
 use stellwerk_zentrale::server::{Options, start};
 use stellwerk_zentrale::store::Store;
 
@@ -25,8 +25,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Set the admin password, read from standard input; logs out every session.
+    /// Set the admin password: asked twice without echo at a terminal, otherwise one line from
+    /// standard input; logs out every session.
     SetPassword,
+    /// Exit 0 if the server at --listen is healthy (`/api/health`); for `HEALTHCHECK` in the
+    /// image.
+    Healthcheck,
     /// Download the pinned Syncthing, check it, and put binary and license into a directory
     /// (used when building the Docker image).
     FetchSyncthing {
@@ -85,6 +89,7 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Some(Command::SetPassword) => set_password(&cli.data_dir).await,
+        Some(Command::Healthcheck) => healthcheck::check(healthcheck::target(cli.serve.listen)),
         Some(Command::FetchSyncthing { dir }) => fetch_syncthing(&dir).await,
         None => serve(cli.data_dir, cli.serve).await,
     }
@@ -150,10 +155,8 @@ async fn fetch_syncthing(dir: &std::path::Path) -> anyhow::Result<()> {
 }
 
 async fn set_password(data_dir: &std::path::Path) -> anyhow::Result<()> {
-    eprintln!("New admin password (one line):");
-    let mut password = String::new();
-    std::io::stdin().lock().read_line(&mut password)?;
-    let hash = hash_password(password.trim_end_matches(['\r', '\n']))?;
+    let password = read_password()?;
+    let hash = hash_password(&password)?;
     std::fs::create_dir_all(data_dir)?;
     let store = Store::open(&data_dir.join("stellwerk.db")).await?;
     store.set_admin_password_hash(&hash).await?;
