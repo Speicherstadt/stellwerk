@@ -1,7 +1,6 @@
 import { Database } from "lucide-react";
 import type { Device, Live, Overview } from "../api/types";
-import type { DeviceState } from "../lib/device-state";
-import { osLabel } from "../lib/format";
+import { type DeviceState, deviceSystem } from "../lib/device-state";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { DeviceActions } from "./device-actions";
@@ -101,7 +100,7 @@ function DeviceRow({
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <DeviceName device={device} stretch />
-          <span className="text-xs text-muted-foreground">{osLabel(device.os)}</span>
+          <span className="text-xs text-muted-foreground">{deviceSystem(device)}</span>
         </div>
         <div className="relative z-10 md:hidden">
           <DeviceActions device={device} />

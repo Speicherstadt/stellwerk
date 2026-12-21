@@ -102,7 +102,10 @@ export function sortDevices(devices: readonly Device[], rank: (device: Device) =
  * agent (one that runs only Syncthing, as on Android) has no agent version and says nothing
  * about one.
  */
-export function deviceMeta(device: Pick<Device, "os"> & { agentVersion?: string | null }) {
+export function deviceMeta(device: Pick<Device, "os" | "agentVersion">) {
   const agent = device.agentVersion ? m.device_meta_agent({ version: device.agentVersion }) : "";
-  return [osLabel(device.os), agent].filter(Boolean).join(" · ");
+  return [deviceSystem(device), agent].filter(Boolean).join(" · ");
 }
+
+/** The system in words, the one place for cards, list and device page: "Linux", "Windows". */
+export const deviceSystem = (device: Pick<Device, "os">) => osLabel(device.os);

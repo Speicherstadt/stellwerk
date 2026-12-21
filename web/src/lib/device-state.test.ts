@@ -71,7 +71,6 @@ describe("deviceMeta", () => {
   });
 
   it("leaves the agent out for a device without one", () => {
-    expect(deviceMeta({ os: "android", agentVersion: null })).toBe("Android");
-    expect(deviceMeta({ os: "android" })).toBe("Android");
+    expect(deviceMeta({ os: "android", agentVersion: "" })).toBe("Android");
   });
 });

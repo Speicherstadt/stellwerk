@@ -4,9 +4,9 @@ import { Database } from "lucide-react";
 import type { Device, Live, Overview } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
-import { type DeviceState, folderIssues, issueText } from "../lib/device-state";
+import { type DeviceState, deviceSystem, folderIssues, issueText } from "../lib/device-state";
 import { agentOutdated } from "../lib/devices";
-import { ago, osLabel } from "../lib/format";
+import { ago } from "../lib/format";
 import { byCount } from "../lib/i18n";
 import { deviceFolderCount, deviceSummary, waitingChanges } from "../lib/live";
 import { isWaiting } from "../lib/matrix";
@@ -242,7 +242,7 @@ export function DeviceCard({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{m.device_seen({ when: lastSeen(device, now) })}</span>
           <span aria-hidden="true">·</span>
-          <span>{osLabel(device.os)}</span>
+          <span>{deviceSystem(device)}</span>
           <AgentVersion overview={overview} device={device} />
         </div>
         <MainAction overview={overview} live={live} device={device} />

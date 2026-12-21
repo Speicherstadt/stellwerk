@@ -24,7 +24,7 @@ import { Select } from "./ui/select";
 // What the sidebar holds: beside the content on a wide screen, in the menu on a phone.
 
 const navLink =
-  "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-700 hover:bg-muted pointer-coarse:min-h-11 dark:text-zinc-300 [&_svg]:size-4";
+  "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-2 text-muted-strong hover:bg-muted pointer-coarse:min-h-11 [&_svg]:size-4";
 const navActive = "bg-muted font-medium text-foreground";
 
 const INSTALLATION_URL = "https://speicherstadt.org/stellwerk/installation.html";
@@ -151,6 +151,13 @@ function DemoNotice() {
 export const linkDot = (link: LinkState) =>
   link === "open" ? "bg-ok" : link === "closed" ? "bg-danger" : "bg-offline";
 
+export const linkText = (link: LinkState) =>
+  link === "open"
+    ? m.server_online()
+    : link === "closed"
+      ? m.server_offline()
+      : m.server_connecting();
+
 /** Server status, language, theme, logout and version, under the pages. */
 export function SidebarFooter({ link }: { link: LinkState }) {
   const { data: overview } = useQuery(overviewQuery);
@@ -172,17 +179,13 @@ export function SidebarFooter({ link }: { link: LinkState }) {
       <div className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3">
         <div className="flex items-center gap-2 font-medium" role="status">
           <span className={cn("size-2 rounded-full", linkDot(link))} />
-          {link === "open"
-            ? m.server_online()
-            : link === "closed"
-              ? m.server_offline()
-              : m.server_connecting()}
+          {linkText(link)}
         </div>
         <span className="text-xs text-muted-foreground">
           {m.server_revision({ revision: overview?.revision ?? "…" })}
         </span>
       </div>
-      <div className="flex items-center gap-2.5 px-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+      <div className="flex items-center gap-2.5 px-2.5 text-sm text-muted-strong">
         <Languages className="size-4" aria-hidden="true" />
         <Select
           aria-label={m.language()}

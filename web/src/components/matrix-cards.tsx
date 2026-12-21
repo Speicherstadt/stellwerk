@@ -3,8 +3,7 @@ import { Clock, Database } from "lucide-react";
 import type { Device, Folder, Live, Overview } from "../api/types";
 import { cellState, explainable } from "../lib/cell";
 import { deviceStatus, nowSeconds } from "../lib/format";
-import { byCount } from "../lib/i18n";
-import { folderBadge, folderSize, holders } from "../lib/live";
+import { folderBadge, folderSubline } from "../lib/live";
 import { type CellMode, CYCLE, type Draft, modeLabel } from "../lib/matrix";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
@@ -80,7 +79,6 @@ function FolderBlock({
   onWhy: (deviceId: string) => void;
 }) {
   const badge = folderBadge(overview, live, folder.id);
-  const holderCount = holders(overview, folder.id).length;
   const now = nowSeconds();
   return (
     <li aria-label={folder.label} className="flex flex-col border-b border-border px-4 py-4">
@@ -95,10 +93,7 @@ function FolderBlock({
         <Badge tone={badge.tone}>{badge.text}</Badge>
       </div>
       <span className="text-xs text-muted-foreground">
-        {folderSize(live, folder.id) ??
-          byCount(holderCount, m.matrix_on_devices_one, () =>
-            m.matrix_on_devices_other({ count: holderCount }),
-          )}
+        {folderSubline(overview, live, folder.id)}
       </span>
       <ul className="mt-2 flex flex-col">
         <li className="flex min-h-12 items-center gap-3 border-b border-muted py-1.5 text-sm">

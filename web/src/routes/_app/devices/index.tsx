@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/devices/")({ component: Devices });
 const segment = (active: boolean) =>
   cn(
     "flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm pointer-coarse:h-10 [&_svg]:size-4",
-    active ? "bg-background font-medium shadow-sm" : "text-zinc-700 dark:text-zinc-300",
+    active ? "bg-background font-medium shadow-sm" : "text-muted-strong",
   );
 
 function Devices() {

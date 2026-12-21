@@ -128,7 +128,7 @@ One card per paired device, devices that need you first, then the online ones, t
 ones; the server comes last. A card says, from top to bottom:
 
 - **its state in one word**: *Error in 1 folder*, *1 own version*, *Update available*, *Offline for
-  3 days*, *Syncing · 72 %* or *In sync*;
+  3 days*, *Syncing · 72 %*, *In sync* or *Blocked*;
 - its name and kind, and what it is doing now (“Receiving 18 changes · 72 %”);
 - how many folders it holds, and by name only those with a problem (“PAW Patrol World: own
   version”);

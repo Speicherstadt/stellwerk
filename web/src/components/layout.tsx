@@ -6,7 +6,7 @@ import { type LinkState, useLiveUpdates } from "../backend/live";
 import { statusQuery } from "../backend/queries";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
-import { Brand, ConflictCount, linkDot, MainNav, SidebarFooter } from "./sidebar";
+import { Brand, ConflictCount, linkDot, linkText, MainNav, SidebarFooter } from "./sidebar";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { data: live } = useQuery(statusQuery);
@@ -45,13 +45,6 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
-const linkText = (link: LinkState) =>
-  link === "open"
-    ? m.server_online()
-    : link === "closed"
-      ? m.server_offline()
-      : m.server_connecting();
-
 /**
  * On a phone, upright or sideways: a slim bar on top with the menu, so every page starts with
  * its content. The menu holds the same as the sidebar and closes when a page is picked.
@@ -70,7 +63,10 @@ function MobileBar({ conflicts, link }: { conflicts: number; link: LinkState }) 
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col gap-5 overflow-y-auto border-r border-border bg-subtle px-3 py-2 shadow-xl">
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col gap-5 overflow-y-auto border-r border-border bg-subtle px-3 py-2 shadow-xl"
+          >
             <div className="flex items-center justify-between gap-2 pl-2">
               <Brand />
               <Dialog.Close
@@ -81,7 +77,6 @@ function MobileBar({ conflicts, link }: { conflicts: number; link: LinkState }) 
               </Dialog.Close>
             </div>
             <Dialog.Title className="sr-only">{m.nav_menu()}</Dialog.Title>
-            <Dialog.Description className="sr-only">{m.nav_menu()}</Dialog.Description>
             <MainNav conflicts={conflicts} onNavigate={() => setOpen(false)} />
             <SidebarFooter link={link} />
           </Dialog.Content>

@@ -11,7 +11,7 @@ export function Badge({
   ...props
 }: ComponentProps<"span"> & { tone?: "neutral" | "warn" | "info" | "ok" | "danger" }) {
   const tones = {
-    neutral: "border-border bg-muted text-zinc-700 dark:text-zinc-300",
+    neutral: "border-border bg-muted text-muted-strong",
     warn: "border-warn-border bg-warn text-warn-foreground",
     info: "border-info-border bg-info text-info-foreground",
     ok: "border-ok-border bg-ok-surface text-ok-foreground",

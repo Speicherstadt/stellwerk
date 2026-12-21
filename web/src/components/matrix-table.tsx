@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 import type { Device, Folder, Live, Overview } from "../api/types";
 import { deviceStatus, nowSeconds } from "../lib/format";
-import { byCount } from "../lib/i18n";
-import { folderBadge, folderSize, holders } from "../lib/live";
+import { folderBadge, folderSubline } from "../lib/live";
 import type { Draft } from "../lib/matrix";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
@@ -121,7 +120,6 @@ function FolderRow({
   onCycle: (folderId: string, deviceId: string) => void;
   onWhy: (folderId: string, deviceId: string) => void;
 }) {
-  const holderCount = holders(overview, folder.id).length;
   const badge = folderBadge(overview, live, folder.id);
   return (
     <tr className="group border-b border-muted hover:bg-subtle">
@@ -141,10 +139,7 @@ function FolderRow({
             <Badge tone={badge.tone}>{badge.text}</Badge>
           </div>
           <span className="text-xs text-muted-foreground">
-            {folderSize(live, folder.id) ??
-              byCount(holderCount, m.matrix_on_devices_one, () =>
-                m.matrix_on_devices_other({ count: holderCount }),
-              )}
+            {folderSubline(overview, live, folder.id)}
           </span>
         </div>
       </th>

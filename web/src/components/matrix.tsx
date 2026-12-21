@@ -30,7 +30,7 @@ import { WhyDialog } from "./why-dialog";
 
 export function Legend() {
   return (
-    <div className="flex flex-wrap gap-3 text-xs text-zinc-700 dark:text-zinc-300">
+    <div className="flex flex-wrap gap-3 text-xs text-muted-strong">
       {(["sendReceive", "sendOnly", "receiveOnly", "off"] as const).map((mode) => (
         <span key={mode} className="inline-flex items-center gap-1.5">
           <span
