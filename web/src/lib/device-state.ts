@@ -3,7 +3,7 @@ import { m } from "../paraglide/messages.js";
 import { agentOutdated } from "./devices";
 import { osLabel, since } from "./format";
 import { byCount } from "./i18n";
-import { deviceProgress, keepsOwn, type Tone } from "./live";
+import { deviceProgress, keepsOwn, type Tone, waitingChanges } from "./live";
 
 // A device in one word, for its card and its line in the list: does someone have to do
 // something? Pure functions, tested without React.
@@ -83,7 +83,8 @@ export function deviceState(
     return { tone: "warn", text: m.update_available(), rank: 0 };
   }
   const percent = deviceProgress(overview, live, device.id);
-  if (percent !== undefined) {
+  // Below 100 % with nothing to fetch, only deletions are left: in sync, as `deviceSummary` says.
+  if (percent !== undefined && waitingChanges(overview, live, device.id) > 0) {
     return { tone: "info", text: m.badge_running_percent({ percent }), rank: 1 };
   }
   return { tone: "ok", text: m.device_in_sync(), rank: 1 };
