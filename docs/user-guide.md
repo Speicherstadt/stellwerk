@@ -276,8 +276,8 @@ type the path instead.
   device: Syncthing scans the new place, keeps files that are already there and fetches the rest.
   The files at the old path stay where they are; Stellwerk never moves or deletes them.
 - **Status**: in sync, syncing with progress, error, or how much is waiting for a device that is
-  offline. **View files** next to it opens the files
-  that are not in sync ([Files that are not in sync](#why-not-100)).
+  offline. **View files** next to it opens the
+  [files that are not in sync](#why-not-100).
 
 Changes to modes and paths collect until you click **Save**; that applies them as one revision.
 
@@ -347,8 +347,8 @@ The devices get restored files with the next sync.
 
 A click on the percentage or on **own** in the matrix, on **View files** on the folder page or on
 **Show** under **Needs you** opens a page with the files of that folder that are not in sync on that
-device, and only those. The numbers at the top count them; the tree below shows where they are, with
-one sign per file in the column of the side it concerns. An empty cell means: same as on the server.
+device. The numbers at the top count them; the tree below shows where they are, with
+a sign in the column of the side it concerns. An empty cell means: nothing is wrong on that side.
 
 | Sign | Meaning |
 |---|---|
@@ -361,19 +361,20 @@ one sign per file in the column of the side it concerns. An empty cell means: sa
 A directory shows its worst sign and how many files have it. Directories where only files are still
 to come start folded. A click on a file shows both versions (date, size, who changed it), which one
 is newer, and the reason. The page lists up to 5,000 files. While the device is offline, does not
-answer or has no current agent, a line at the top says so, and you see the server's view only.
+answer or has no current agent, a line at the top says so, and you see the server's view only: the
+device's own changes then show as ↓, and the line says how many it last reported.
 
-**Changes on a device that only receives** are neither passed on nor overwritten, so the device stays
-below 100 % until you decide. Both buttons under such a file act on all of the device's own changes
-in the folder; they say how many files that is and ask before anything happens:
+**Changes on a device that only receives** are neither passed on nor overwritten; the matrix shows
+**own** until you decide. Both buttons under such a file need the device online with a current
+agent. They act on all of the device's own changes in the folder, say how many files that is and ask
+before anything happens:
 
 - **Use the device's version everywhere** sets the device to **Both** in this folder. Its changes and
   deletions go to every device, now and from then on; where versions differ, the newer one wins and
   the other stays as a conflict copy. Set it back to Receive only later if you want.
 - **Get the server's version** replaces the device's own changes and removes files only the device
   has. Stellwerk first puts a copy of each changed or added file into `.stversions` inside the folder
-  on the device (`name~YYYYMMDD-HHMMSS.ext`, time in UTC). Needs the device online with a current
-  agent.
+  on the device (`name~YYYYMMDD-HHMMSS.ext`, time in UTC).
 
 ## Conflicts { #conflicts }
 
