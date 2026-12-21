@@ -365,16 +365,16 @@ answer or has no current agent, a line at the top says so, and you see the serve
 device's own changes then show as ↓, and the line says how many it last reported.
 
 **Changes on a device that only receives** are neither passed on nor overwritten, so the device stays
-below 100 % until you decide. Both buttons under such a file act on all of the device's own changes
-in the folder; they say how many files that is and ask before anything happens:
+below 100 % until you decide. Both buttons under such a file need the device online with a current
+agent. They act on all of the device's own changes in the folder, say how many files that is and ask
+before anything happens:
 
 - **Use the device's version everywhere** sets the device to **Both** in this folder. Its changes and
   deletions go to every device, now and from then on; where versions differ, the newer one wins and
   the other stays as a conflict copy. Set it back to Receive only later if you want.
 - **Get the server's version** replaces the device's own changes and removes files only the device
   has. Stellwerk first puts a copy of each changed or added file into `.stversions` inside the folder
-  on the device (`name~YYYYMMDD-HHMMSS.ext`, time in UTC). Needs the device online with a current
-  agent.
+  on the device (`name~YYYYMMDD-HHMMSS.ext`, time in UTC).
 
 ## Conflicts { #conflicts }
 
