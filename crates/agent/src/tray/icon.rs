@@ -62,9 +62,11 @@ fn in_folder(point: Point) -> bool {
         to: (25.5, 24.5),
         radius: 2.0,
     };
+    // Reicht bis zum Boden des Körpers, damit die linke Kante wie im Pfad gerade durchläuft und
+    // zwischen Reiter und Körper keine Kerbe bleibt.
     const TAB: Rounded = Rounded {
         from: (6.5, 8.5),
-        to: (12.5, 12.5),
+        to: (12.5, 24.5),
         radius: 2.0,
     };
     BODY.contains(point) || TAB.contains(point) || in_slope(point)
@@ -172,6 +174,18 @@ mod tests {
             assert_eq!(pixel(&drawn, 8, 9), [255, 255, 255, 255], "{look:?}");
             assert_eq!(pixel(&drawn, 20, 8), [255, r, g, b], "{look:?}");
         }
+    }
+
+    /// Der Pfad hat links eine gerade Kante von y=10,5 bis 22,5 (nur oben und unten gerundet);
+    /// zwischen Reiter und Körper darf keine Kerbe sein.
+    #[test]
+    fn the_left_edge_of_the_folder_is_straight() {
+        for y in [11.2_f32, 11.7, 12.2] {
+            assert!(in_folder((6.7, y)), "Kerbe bei (6,7|{y})");
+        }
+        // Bei 64 px deckt Pixel 13 den Streifen x 6,5..7 ab, im Pfad zur Hälfte weiß.
+        let drawn = render(Look::Problem, 64);
+        assert_eq!(pixel(&drawn, 13, 23), pixel(&drawn, 13, 30));
     }
 
     #[test]
