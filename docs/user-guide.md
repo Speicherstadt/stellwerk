@@ -302,8 +302,7 @@ every tool that changes something. Applying only changes the configuration: if y
 a device to **Off**, its files stay where they are. A device has to be online to be searched or
 browsed; an agent older than v0.1.10 does not answer a search.
 
-Conflicts, versions, removing devices and pairing stay in the browser: an assistant can see
-conflict copies in `list_folders`, but not resolve them.
+An assistant can see conflict copies in `list_folders`, but not resolve them.
 
 ### Scripts and assistants on a device { #scripts-and-assistants-on-a-device }
 
