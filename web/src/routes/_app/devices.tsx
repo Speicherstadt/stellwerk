@@ -62,9 +62,7 @@ function Devices() {
               onClick={() => setFilter(f)}
               className={cn(
                 "h-8 cursor-pointer rounded-md px-3 text-sm",
-                filter === f
-                  ? "bg-background font-medium shadow-sm"
-                  : "text-zinc-700 dark:text-zinc-300",
+                filter === f ? "bg-background font-medium shadow-sm" : "text-subtle-foreground",
               )}
             >
               {{

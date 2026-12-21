@@ -126,9 +126,7 @@ function Waiting({
               onClick={() => setOs(tab)}
               className={cn(
                 "h-9 flex-1 cursor-pointer rounded-md text-sm",
-                tab === os
-                  ? "bg-background font-medium shadow-sm"
-                  : "text-zinc-700 dark:text-zinc-300",
+                tab === os ? "bg-background font-medium shadow-sm" : "text-subtle-foreground",
               )}
             >
               {osLabel(tab)}
