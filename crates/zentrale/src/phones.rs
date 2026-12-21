@@ -2,7 +2,7 @@
 //! and waits for approval, who is connected, when one came or went. Pure functions over the
 //! hub's snapshot; the side effects are in [`record_connections`] and the API.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use serde::Serialize;
 use stellwerk_engine::peers::{PeerConnection, PendingDevice};
@@ -22,19 +22,6 @@ pub struct PendingView {
     pub address: String,
     /// When it last knocked, seconds since the epoch.
     pub since: i64,
-}
-
-/// The hub's connection to a device without an agent; agents report themselves.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PeerView {
-    pub connected: bool,
-    /// Since when, while connected.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub since: Option<i64>,
-    /// The Syncthing version the device announced, e.g. `v2.2.0`; empty before its first
-    /// connection since the hub started.
-    pub client_version: String,
 }
 
 /// Seconds since the epoch of an RFC 3339 time; Go's zero time and garbage are `None`.
@@ -68,26 +55,6 @@ pub fn pending_views(config: &Config, hub_id: &str, pending: &[PendingDevice]) -
 
 fn unmanaged(config: &Config) -> impl Iterator<Item = &Device> {
     config.devices.iter().filter(|d| !d.managed)
-}
-
-/// Device ID → the hub's connection, for the devices without an agent.
-pub fn peer_views(config: &Config, connections: &[PeerConnection]) -> BTreeMap<String, PeerView> {
-    unmanaged(config)
-        .filter_map(|device| {
-            let connection = connections
-                .iter()
-                .find(|c| c.device == device.syncthing_id)?;
-            let view = PeerView {
-                connected: connection.connected,
-                since: connection
-                    .connected
-                    .then(|| seconds(&connection.started_at))
-                    .flatten(),
-                client_version: connection.client_version.clone(),
-            };
-            Some((device.id.clone(), view))
-        })
-        .collect()
 }
 
 /// Since when a device without an agent is connected to the hub; `None` while it is not.
@@ -202,19 +169,6 @@ mod tests {
         // 2026-12-21T10:01:00Z, worked out with `date -d … +%s`
         assert_eq!(views[0].since, 1_797_847_260);
         assert_eq!(views[0].name, "name of ST-NEWEST");
-    }
-
-    #[test]
-    fn only_devices_without_an_agent_get_the_hubs_connection() {
-        let connections = [connection("ST-LAPTOP", true), connection("ST-PIXEL", true)];
-        let views = peer_views(&config(), &connections);
-        assert_eq!(views.keys().collect::<Vec<_>>(), ["pixel"]);
-        assert_eq!(views["pixel"].since, Some(1_797_847_200));
-        assert_eq!(views["pixel"].client_version, "v2.2.0");
-
-        let gone = peer_views(&config(), &[connection("ST-PIXEL", false)]);
-        assert_eq!(gone["pixel"].since, None);
-        assert!(!gone["pixel"].connected);
     }
 
     #[test]

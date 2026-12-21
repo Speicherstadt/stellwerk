@@ -269,7 +269,7 @@
   "phone_badge_hint": "This phone runs Syncthing-Fork without the Stellwerk agent. Stellwerk sets up the server; folders are accepted in the app, where the path and folder type are set.",
   "phone_camera": "Back up the camera",
   "phone_camera_folder": "Camera {device}",
-  "phone_camera_hint": "New folder “{folder}”: the phone sends its photos, the server keeps them with versions.",
+  "phone_camera_hint": "New folder “{folder}”: the phone sends its photos, the server keeps them with versions. Deleting on the phone deletes on the server too; the old copy stays in the versions for a year.",
   "phone_conditions": "Whether it syncs only on Wi-Fi or only while charging is set in the app under Settings → Run conditions.",
   "phone_copy_address": "Copy address",
   "phone_copy_id": "Copy device ID",

@@ -206,6 +206,8 @@ taps once.
    Instead of waiting for the knock, you can paste the phone's device ID into the dialog.
 5. Pick the folders. **Back up the camera** is checked: a new folder *Camera &lt;name&gt;* that the
    phone only sends and the server keeps with versions. Existing folders go to the phone as Both.
+   *Send Only* sends deletions too: a photo deleted on the phone to free space goes from the
+   server as well and stays only in its versions, one year by default.
 6. In the app, each folder arrives as an **invitation** (“Device … wants to share folder …”, as a
    notification or at the top of the folder list). Tap **Accept**, pick the folder on the phone
    (for the camera `DCIM/Camera`) and set the **folder type** the dialog names, e.g. *Send Only*.

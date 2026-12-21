@@ -10,9 +10,6 @@ export const SYNCTHING_FORK_URL =
 export const SYNCTHING_FORK_FDROID =
   "https://f-droid.org/packages/com.github.catfriend1.syncthingfork";
 
-/** A device the agent does not run on: Stellwerk can't browse it, update it or revert there. */
-export const withoutAgent = (device: Device): boolean => !device.managed;
-
 /**
  * The first two blocks of a Syncthing ID (`P56IOI7-MZJNU2Y`), what the Zentrale shows as the
  * phone's fingerprint: enough to compare with the ID the app shows.

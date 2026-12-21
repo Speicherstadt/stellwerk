@@ -179,13 +179,6 @@ export const pendingPhoneSchema = z.object({
 });
 export type PendingPhone = z.infer<typeof pendingPhoneSchema>;
 
-/** The hub's connection to a phone without an agent. */
-export const peerSchema = z.object({
-  connected: z.boolean(),
-  since: z.number().optional(),
-  clientVersion: z.string(),
-});
-
 /** What is happening right now (crates/zentrale/src/live.rs), by the Zentrale's IDs. */
 export const liveSchema = z.object({
   devices: z.record(
@@ -201,8 +194,6 @@ export const liveSchema = z.object({
   hub: z.object({
     folders: z.record(z.string(), folderViewSchema),
     completion: z.record(z.string(), z.record(z.string(), completionSchema)),
-    /** Device ID → the hub's connection, for phones without an agent. */
-    peers: z.record(z.string(), peerSchema).default({}),
   }),
   conflicts: z.record(z.string(), z.array(conflictSchema)),
   waiting: z.array(waitingSchema).default([]),

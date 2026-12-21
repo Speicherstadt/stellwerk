@@ -55,7 +55,7 @@ describe("phones without an agent", () => {
   it("name the folder type to pick in the app", () => {
     expect(appFolderType("sendOnly")).toBe("In der App: Ordnertyp „Nur senden“");
     expect(appFolderType("receiveOnly")).toBe("In der App: Ordnertyp „Nur empfangen“");
-    expect(appFolderType("sendReceive")).toBe("In der App: Ordnertyp „Senden & Empfangen“");
+    expect(appFolderType("sendReceive")).toBe("In der App: Ordnertyp „Senden und Empfangen“");
   });
 
   it("need someone for a knock and an open invitation, never for an agent that never came", () => {

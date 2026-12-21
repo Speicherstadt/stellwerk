@@ -384,7 +384,6 @@ export function demoLive(now: number): Live {
           },
         },
       },
-      peers: { pixel: { connected: true, since: now - 25 * 60, clientVersion: "v2.2.0" } },
     },
     conflicts: {},
     waiting: [],

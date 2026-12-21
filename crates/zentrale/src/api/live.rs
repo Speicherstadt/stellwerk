@@ -122,7 +122,7 @@ mod tests {
                 "online": ["laptop"],
                 "status": {
                     "devices": {},
-                    "hub": { "folders": {}, "completion": {}, "peers": {} },
+                    "hub": { "folders": {}, "completion": {} },
                     "conflicts": {},
                     "waiting": [],
                     "pending": [],
