@@ -276,8 +276,8 @@ type the path instead.
   device: Syncthing scans the new place, keeps files that are already there and fetches the rest.
   The files at the old path stay where they are; Stellwerk never moves or deletes them.
 - **Status**: in sync, syncing with progress, error, or how much is waiting for a device that is
-  offline. **View files** next to it opens the files
-  that are not in sync ([Files that are not in sync](#why-not-100)).
+  offline. **View files** next to it opens the
+  [files that are not in sync](#why-not-100).
 
 Changes to modes and paths collect until you click **Save**; that applies them as one revision.
 
@@ -347,7 +347,7 @@ The devices get restored files with the next sync.
 
 A click on the percentage or on **own** in the matrix, on **View files** on the folder page or on
 **Show** under **Needs you** opens a page with the files of that folder that are not in sync on that
-device, and only those. The numbers at the top count them; the tree below shows where they are, with
+device. The numbers at the top count them; the tree below shows where they are, with
 a sign in the column of the side it concerns. An empty cell means: nothing is wrong on that side.
 
 | Sign | Meaning |
