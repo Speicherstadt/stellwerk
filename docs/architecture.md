@@ -226,7 +226,7 @@ token the tools of its scope. A request with an `Origin` from another host is re
 |---|---|
 | `rpc` | JSON-RPC messages, errors, version negotiation, the answer to `initialize` |
 | `modern` | protocol 2026-07-28: telling it apart, checking `_meta` and headers, `server/discover`, `resultType` and caching hints |
-| `tools` | the nine tools with their annotations (`readOnlyHint`, `destructiveHint`) and what each calls on the server |
+| `tools` | the tools with their annotations (`readOnlyHint`, `destructiveHint`) and what each calls on the server |
 | `schemas` | the JSON schemas of the tools' arguments |
 | `activity` | the activity feed for `list_activity`, with device and folder names |
 | `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share), and a description with the folder's size |
