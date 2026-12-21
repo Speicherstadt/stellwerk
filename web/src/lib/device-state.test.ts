@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Device, Overview } from "../api/types";
 import { demoLive, demoState } from "../demo/fixtures";
 import { deviceMeta, deviceState, folderIssues, issueText, sortDevices } from "./device-state";
+import { deviceSummary } from "./live";
 
 // The demo: laptop fails 2 files in Documents, the Steamdeck keeps its own save in PAW Patrol
 // World, office-pc is offline for 3 days, every agent but the Steamdeck's (0.1.18) is 0.1.0.
@@ -25,6 +26,28 @@ describe("deviceState", () => {
     const current = { ...overview, version: "0.1.0" };
     expect(text("workbench", current)).toBe("Läuft · 72 %");
     expect(text("macbook", current)).toBe("Synchron");
+  });
+
+  it("calls a device with only deletions left in sync, as its status line does", () => {
+    // Syncthing reports 95 % when nothing is left to fetch but deletions (lib/model/model.go,
+    // setCompletionPct); needItems leaves the deletions out.
+    const deletions = {
+      ...live,
+      hub: {
+        ...live.hub,
+        completion: {
+          ...live.hub.completion,
+          photos: {
+            ...live.hub.completion.photos,
+            workbench: { percent: 95, needBytes: 0, needItems: 0 },
+          },
+        },
+      },
+    };
+    const current = { ...overview, version: "0.1.0" };
+    const workbench = byId("workbench");
+    expect(deviceSummary(current, deletions, workbench)).toBe("Synchron");
+    expect(deviceState(current, deletions, workbench, NOW).text).toBe("Synchron");
   });
 
   it("calls a blocked device blocked, whatever else holds", () => {
