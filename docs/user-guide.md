@@ -67,7 +67,8 @@ One row per folder, one column per device, plus the **Server** column to the lef
 - **Click a cell** to change its mode. Each click moves on: Off → Both → Send only → Receive only →
   Off.
 - **Changes are a draft.** They collect in a blue bar (“2 unsaved changes.”). **Apply** sends them
-  all out as one new revision; **Discard** forgets them. If you leave the page, none of it is kept.
+  all out as one new revision; **Discard** forgets them. They stay while you look at other pages; reloading
+  the page forgets them too.
 - **The Server column cannot be switched.** The hub holds every folder; its cells show **Stores**.
 - **waiting** in a cell means: the device is offline and has not applied the current revision yet.
   It gets the change and then the files as soon as it is back. There is nothing else to do.
@@ -279,7 +280,8 @@ type the path instead.
   offline. **View files** next to it opens the
   [files that are not in sync](#why-not-100).
 
-Changes to modes and paths collect until you click **Save**; that applies them as one revision.
+Changes to modes and paths are a draft as [in the matrix](#the-matrix): **Save** applies them as one
+revision, **Discard** forgets them.
 
 The **Server** row shows the hub's full copy with versions.
 
