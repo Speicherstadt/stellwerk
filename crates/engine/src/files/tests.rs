@@ -177,3 +177,21 @@ fn a_kept_copy_survives_when_the_file_is_replaced() {
         ".stversions/Saved/Game~19700101-000001.sav"
     );
 }
+
+#[test]
+fn a_kept_copy_stays_inside_the_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("folder");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(dir.path().join("outside.txt"), "fremd").unwrap();
+    for path in ["../outside.txt", "Saved/../../outside.txt"] {
+        assert!(keep_copy(&root, path, 0, &utc).is_err(), "{path}");
+    }
+    let escaped: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(escaped.len(), 2, "{escaped:?}");
+    assert!(!root.join(".stversions").exists());
+}
