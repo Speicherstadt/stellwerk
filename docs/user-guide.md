@@ -25,10 +25,11 @@ path**:
 | **Off** | the folder is not on the device | – |
 
 **Hub.** The hub Syncthing on the server is in every folder, always in mode Both, and keeps old
-versions of changed and deleted files (one year by default). The devices sync only with the hub,
-never directly with each other: the hub passes a change from one device on to all the others. That
-is why a device that was off for a week still gets everything as soon as it is back on, even if the
-device that made the change is off by then.
+versions of changed and deleted files (one year unless the folder's
+[settings](#settings-rename-ignore-patterns-remove) say otherwise). The devices sync only with the
+hub, never directly with each other: the hub passes a change from one device on to all the others.
+That is why a device that was off for a week still gets everything as soon as it is back on, even if
+the device that made the change is off by then.
 
 **Revision.** Every change you make (a share, a path, a new folder, a blocked device) raises the
 configuration's revision number by one. Every device reports which revision it has applied, so the
@@ -197,7 +198,7 @@ get the restored file with the next sync.
 
 **Conflicts** tab: this folder's open conflicts ([Conflicts](#conflicts)).
 
-### Settings: rename, ignore patterns, remove { #settings-rename-ignore-patterns-remove }
+### Settings: rename, versions, ignore patterns, remove { #settings-rename-ignore-patterns-remove }
 
 - **Rename** changes the folder's label everywhere. Paths and the Syncthing ID stay.
 - **Ignore**: files that should not be synced, one pattern per line, the same on every device and
@@ -223,7 +224,11 @@ get the restored file with the next sync.
   files itself (for example [Spielstand](https://github.com/firsttris/spielstand) with save games)
   asks the agent on that device to leave exactly those files alone
   ([Reference](reference.md#exclusions-from-other-programs)).
-- **Versions on the server** shows how long the hub keeps old versions.
+- **Versions on the server** sets how long the hub keeps earlier states of changed and deleted
+  files: off, 30 or 90 days, one or three years (one year for a new folder), staggered so that
+  older times keep fewer versions. Keeping them shorter asks first, because Syncthing deletes the
+  older ones at its next cleanup. **Off** also asks: new changes are no longer kept, and the
+  versions already there stay on the server but are no longer listed.
 - **Remove folder** stops syncing everywhere and removes it from the server's configuration. The
   files on the devices and on the server stay.
 

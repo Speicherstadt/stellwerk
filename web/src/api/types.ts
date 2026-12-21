@@ -34,6 +34,7 @@ export const versioningSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   z.object({ type: z.literal("staggered"), max_age_days: z.number() }),
 ]);
+export type Versioning = z.infer<typeof versioningSchema>;
 
 export const folderSchema = z.object({
   id: z.string(),
@@ -236,7 +237,7 @@ export type ShareChange = {
   path?: string;
 };
 
-export type FolderPatch = { label?: string; ignorePatterns?: string[] };
+export type FolderPatch = { label?: string; ignorePatterns?: string[]; versioning?: Versioning };
 
 export type DevicePatch = { name?: string; kind?: DeviceKind; approved?: boolean };
 

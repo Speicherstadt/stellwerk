@@ -548,6 +548,60 @@ async fn script(router: &Router, admin: &mut Browser, scope: &str) -> (Browser, 
     (script, created["id"].as_str().unwrap().to_string())
 }
 
+/// Wie lange der Hub Versionen hält, ist eine Einstellung des Ordners wie sein Name: Ein Token
+/// mit „Verwalten“ setzt sie, eines mit „Lesen“ nicht.
+#[tokio::test]
+async fn a_token_with_manage_sets_how_long_the_hub_keeps_versions() {
+    let (router, app, _dir) = app().await;
+    let mut admin = logged_in(&router, &app).await;
+    let (mut reader, _) = script(&router, &mut admin, "read").await;
+    let (mut manager, _) = script(&router, &mut admin, "manage").await;
+    let (_, folder) = manager
+        .send(
+            &router,
+            "POST",
+            "/api/folders",
+            Some(json!({ "label": "Fotos" })),
+        )
+        .await;
+
+    let folder_path = format!("/api/folders/{}", folder["id"].as_str().unwrap());
+    let keep_30_days = Some(json!({ "versioning": { "type": "staggered", "max_age_days": 30 } }));
+    let (status, _) = reader
+        .send(&router, "PATCH", &folder_path, keep_30_days.clone())
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = manager
+        .send(&router, "PATCH", &folder_path, keep_30_days)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, overview) = reader.send(&router, "GET", "/api/overview", None).await;
+    let versioning = overview["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == folder["id"])
+        .map(|f| f["versioning"].clone());
+    assert_eq!(
+        versioning,
+        Some(json!({ "type": "staggered", "max_age_days": 30 }))
+    );
+    // Without versions the list is empty, without asking the hub (it has no versioner then).
+    let (status, _) = manager
+        .send(
+            &router,
+            "PATCH",
+            &folder_path,
+            Some(json!({ "versioning": { "type": "none" } })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, versions) = admin
+        .send(&router, "GET", &format!("{folder_path}/versions"), None)
+        .await;
+    assert_eq!((status, versions), (StatusCode::OK, json!([])));
+}
+
 #[tokio::test]
 async fn api_tokens_may_do_what_their_scope_allows() {
     let (router, app, _dir) = app().await;

@@ -6,12 +6,13 @@ import { api } from "../backend";
 import { refresh } from "../backend/queries";
 import { errorMessage } from "../lib/errors";
 import { m } from "../paraglide/messages.js";
+import { FolderVersioning } from "./folder-versioning";
 import { ProtonTemplate } from "./proton-template";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Field, Input } from "./ui/input";
 
-/** Name, ignore patterns and removal of a folder. */
+/** Name, versions on the server, ignore patterns and removal of a folder. */
 export function FolderSettings({ folder }: { folder: Folder }) {
   const [label, setLabel] = useState(folder.label);
   const [ignores, setIgnores] = useState(folder.ignorePatterns.join("\n"));
@@ -40,10 +41,6 @@ export function FolderSettings({ folder }: { folder: Folder }) {
     .filter(Boolean);
   const saveIgnores = useMutation(patchFolder({ ignorePatterns: ignoreLines }));
   const ignoresChanged = ignoreLines.join("\n") !== folder.ignorePatterns.join("\n");
-  const keep =
-    folder.versioning.type === "staggered"
-      ? m.settings_keep_staggered({ days: folder.versioning.max_age_days })
-      : m.settings_keep_none();
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,8 +64,8 @@ export function FolderSettings({ folder }: { folder: Folder }) {
         {renameFolder.error && (
           <p className="text-sm text-danger">{errorMessage(renameFolder.error)}</p>
         )}
-        <p className="text-[13px] text-muted-foreground">{m.settings_versions({ keep })}</p>
       </Card>
+      <FolderVersioning folder={folder} />
       <Card className="flex flex-col gap-3 p-5">
         <h2 className="text-base font-semibold">{m.settings_ignore()}</h2>
         <ProtonTemplate

@@ -9,6 +9,8 @@ use serde::Serialize;
 use stellwerk_engine::client::FileVersion;
 use stellwerk_engine::files::{self, Conflict, Keep, safe_relative};
 
+use stellwerk_protocol::Versioning;
+
 use crate::app::App;
 use crate::desired::hub_path;
 use crate::local_time;
@@ -237,10 +239,14 @@ pub struct FileVersions {
     pub versions: Vec<FileVersion>,
 }
 
-/// Every archived version on the hub, by file, newest first.
+/// Every archived version on the hub, by file, newest first. None while the folder keeps no
+/// versions: Syncthing then has no versioner to ask (lib/model/model.go, `errNoVersioner`).
 pub async fn versions(app: &App, folder_id: &str) -> Result<Vec<FileVersions>> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
+    if folder.versioning == Versioning::None {
+        return Ok(Vec::new());
+    }
     let listing = app
         .hub_client()
         .versions(&folder.syncthing_folder_id)

@@ -17,7 +17,7 @@ use crate::files::{self, ConflictContent, FileVersions};
 use crate::model::{Device, DeviceKind, Folder, Share};
 use crate::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
 use crate::proton;
-use crate::store::{DeviceUpdate, Event, ShareChange, now};
+use crate::store::{DeviceUpdate, Event, FolderUpdate, ShareChange, now};
 use crate::waiting::Decision;
 
 #[derive(Debug, Serialize)]
@@ -94,26 +94,13 @@ pub async fn create_folder(
     Ok((StatusCode::CREATED, Json(folder)))
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderPatch {
-    label: Option<String>,
-    ignore_patterns: Option<Vec<String>>,
-}
-
 pub async fn update_folder(
     State(app): State<App>,
     _: Manager,
     Path(id): Path<String>,
-    Json(patch): Json<FolderPatch>,
+    Json(update): Json<FolderUpdate>,
 ) -> ApiResult<StatusCode> {
-    app.store()
-        .update_folder(
-            &id,
-            patch.label.as_deref(),
-            patch.ignore_patterns.as_deref(),
-        )
-        .await?;
+    app.store().update_folder(&id, &update).await?;
     app.changed().await?;
     Ok(StatusCode::NO_CONTENT)
 }

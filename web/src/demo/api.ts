@@ -128,6 +128,7 @@ export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
         label: patch.label?.trim() || folder.label,
         ignorePatterns:
           patch.ignorePatterns?.map((l) => l.trimEnd()).filter(Boolean) ?? folder.ignorePatterns,
+        versioning: patch.versioning ?? folder.versioning,
       };
       state = { ...state, folders: state.folders.map((f) => (f.id === id ? updated : f)) };
       bump();

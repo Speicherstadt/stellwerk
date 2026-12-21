@@ -165,7 +165,7 @@ and a request with a token gets `403` there. A new password revokes every token.
 | `GET /api/health` | `200` if database and hub Syncthing answer, otherwise `503`; no login | |
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | login status, sign in, sign out | |
 | `GET /api/overview` | revision, hub, devices (with online state), folders, shares | R |
-| `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename or set ignore patterns | M |
+| `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename, set ignore patterns or how long the hub keeps versions (`versioning`) | M |
 | `DELETE /api/folders/{id}` | remove a folder | |
 | `POST /api/shares` | apply a draft of modes and paths as one revision | M |
 | `PATCH`/`DELETE /api/devices/{id}` | rename, block, unblock, remove a device | |
@@ -315,7 +315,10 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
   Stellwerk: the hub Syncthing runs with the server's environment, and the server takes the same
   zone (`TZ`, otherwise `/etc/localtime`) with the offset valid at each time, daylight saving
   included (`crates/zentrale/src/local_time.rs`). In the Docker image both are UTC.
-- **Versions.** The hub keeps staggered versions (one year by default). The UI lists them via
+- **Versions.** The hub keeps staggered versions, one year for a new folder; each folder can set
+  another maximum age or none (`versioning`, `{ "type": "staggered", "max_age_days": 30 }` or
+  `{ "type": "none" }`), and without versioning the list stays empty, since Syncthing then has no
+  versioner to ask (lib/model/model.go, `errNoVersioner`). The UI lists them via
   `GET /rest/folder/versions` and restores one with `POST /rest/folder/versions`, which archives
   the current file first.
 
