@@ -1,7 +1,7 @@
-//! Das Tray-Icon, im Code gezeichnet: das abgerundete Quadrat des Logos (`docs/assets/icon.svg`),
-//! gefüllt in der Farbe des Zustands, mit einem weißen Zeichen darin; beim Synchronisieren sind
-//! es die beiden Pfeile des Logos. Als Pixmaps im Protokoll übertragen, so kommt das Icon mit dem
-//! Programm, und ein Update, das nur das Programm ersetzt, hält es richtig.
+//! Das Tray-Icon, im Code gezeichnet: ein Kreis in der Farbe des Zustands mit den beiden weißen
+//! Pfeilen des Logos (`docs/assets/icon.svg`). Der Kreis unterscheidet Stellwerk in der Leiste vom
+//! Schild von Spielstand, das dieselben Farben trägt. Als Pixmaps im Protokoll übertragen, so kommt
+//! das Icon mit dem Programm, und ein Update, das nur das Programm ersetzt, hält es richtig.
 
 use std::sync::OnceLock;
 
@@ -15,9 +15,12 @@ pub type Pixmap = (i32, i32, Vec<u8>);
 const SIZES: [u32; 5] = [16, 22, 32, 48, 64];
 /// Abtastpunkte je Pixel und Achse, für glatte Kanten.
 const SAMPLES: u32 = 4;
-/// Der Eckradius des Logos in seinem 32×32-Kasten.
-const RADIUS: f32 = 7.0;
-const STROKE: f32 = 3.0;
+/// Der Radius des Kreises im 32×32-Kasten: knapp unter dem Rand, damit er neben dem Schild von
+/// Spielstand gleich groß wirkt.
+const RADIUS: f32 = 14.3;
+/// Die Pfeile, verkleinert auf diesen Anteil, damit sie mit Abstand in den Kreis passen.
+const ARROWS_SCALE: f32 = 0.85;
+const STROKE: f32 = 2.8;
 
 const LOOKS: [Look; 5] = [
     Look::Problem,
@@ -43,29 +46,28 @@ fn arc(center: Point, radius: f32, from: f32, to: f32) -> Vec<Point> {
 }
 
 /// Die Pfeile des Logos, um 4 verschoben wie dort: `M21 12a9 9 0 0 1-15.5 6.3L3 16`,
-/// `M3 21v-5h5`, `M3 12a9 9 0 0 1 15.5-6.3L21 8`, `M21 3v5h-5`. Die Bögen enden bei 136° und
-/// 316°, wo die Pfade sie zu den Spitzen weiterführen.
+/// `M3 21v-5h5`, `M3 12a9 9 0 0 1 15.5-6.3L21 8`, `M21 3v5h-5`, um die Mitte auf
+/// [`ARROWS_SCALE`] verkleinert. Die Bögen enden bei 136° und 316°, wo die Pfade sie zu den
+/// Spitzen weiterführen.
 fn arrows() -> Vec<Vec<Point>> {
+    let shrink = |(x, y): Point| {
+        (
+            16.0 + (x - 16.0) * ARROWS_SCALE,
+            16.0 + (y - 16.0) * ARROWS_SCALE,
+        )
+    };
     let center = (16.0, 16.0);
     let lower = [arc(center, 9.0, 0.0, 136.0), vec![(7.0, 20.0)]].concat();
     let upper = [arc(center, 9.0, 180.0, 316.0), vec![(25.0, 12.0)]].concat();
-    vec![
+    [
         lower,
         vec![(7.0, 25.0), (7.0, 20.0), (12.0, 20.0)],
         upper,
         vec![(25.0, 7.0), (25.0, 12.0), (20.0, 12.0)],
     ]
-}
-
-/// Das Zeichen im Quadrat, als Striche (Linienzüge); ein Strich aus einem Punkt ist ein Punkt.
-fn sign(look: Look) -> Vec<Vec<Point>> {
-    match look {
-        Look::InSync => vec![vec![(9.5, 16.5), (14.0, 21.0), (22.5, 12.0)]],
-        Look::Syncing => arrows(),
-        Look::Offline => vec![vec![(10.0, 16.0), (22.0, 16.0)]],
-        Look::Waiting => vec![vec![(9.5, 16.0)], vec![(16.0, 16.0)], vec![(22.5, 16.0)]],
-        Look::Problem => vec![vec![(16.0, 8.5), (16.0, 18.0)], vec![(16.0, 23.0)]],
-    }
+    .into_iter()
+    .map(|line| line.into_iter().map(shrink).collect())
+    .collect()
 }
 
 /// Die Füllung, in den 600er-Tönen von Tailwind wie in der Oberfläche: grün synchron, blau beim
@@ -80,11 +82,9 @@ fn colour(look: Look) -> [u8; 3] {
     }
 }
 
-/// Ob `(x, y)` im abgerundeten Quadrat liegt, das den 32×32-Kasten füllt.
+/// Ob `(x, y)` im Kreis um die Mitte des 32×32-Kastens liegt.
 fn inside((x, y): Point) -> bool {
-    let nearest = |v: f32| v.clamp(RADIUS, 32.0 - RADIUS);
-    let (dx, dy) = (x - nearest(x), y - nearest(y));
-    (0.0..=32.0).contains(&x) && (0.0..=32.0).contains(&y) && dx * dx + dy * dy <= RADIUS * RADIUS
+    (x - 16.0).powi(2) + (y - 16.0).powi(2) <= RADIUS * RADIUS
 }
 
 fn distance_to_segment((px, py): Point, (ax, ay): Point, (bx, by): Point) -> f32 {
@@ -107,7 +107,7 @@ fn on_stroke(strokes: &[Vec<Point>], point: Point) -> bool {
     })
 }
 
-/// Ein Pixel: wie viele seiner Abtastpunkte im Quadrat und wie viele davon auf dem Zeichen liegen.
+/// Ein Pixel: wie viele seiner Abtastpunkte im Kreis und wie viele davon auf dem Zeichen liegen.
 fn coverage(strokes: &[Vec<Point>], (px, py): (u32, u32), scale: f32) -> (u32, u32) {
     let offset =
         |pixel: u32, sample: u32| (pixel as f32 + (sample as f32 + 0.5) / SAMPLES as f32) * scale;
@@ -121,7 +121,7 @@ fn coverage(strokes: &[Vec<Point>], (px, py): (u32, u32), scale: f32) -> (u32, u
 
 /// Zeichnet einen Zustand in einer Größe.
 pub fn render(look: Look, size: u32) -> Pixmap {
-    let (strokes, [r, g, b]) = (sign(look), colour(look));
+    let (strokes, [r, g, b]) = (arrows(), colour(look));
     let scale = 32.0 / size as f32;
     let data = (0..size * size)
         .flat_map(|i| {
@@ -171,24 +171,26 @@ mod tests {
     }
 
     #[test]
-    fn the_corners_are_transparent_and_the_square_is_filled_in_the_state_colour() {
+    fn a_circle_filled_in_the_state_colour_with_transparent_corners() {
         let drawn = render(Look::Problem, 32);
+        // Die Ecken und die Ecken eines Quadrats, das der Kreis nicht füllt.
         assert_eq!(pixel(&drawn, 0, 0)[0], 0);
         assert_eq!(pixel(&drawn, 31, 31)[0], 0);
-        // Mitten an der Kante, wo keine Ecke rundet.
-        assert_eq!(pixel(&drawn, 0, 16), [255, 0xdc, 0x26, 0x26]);
-        // Links vom Ausrufezeichen.
-        assert_eq!(pixel(&drawn, 8, 12), [255, 0xdc, 0x26, 0x26]);
-        // Auf dem Ausrufezeichen.
-        assert_eq!(pixel(&drawn, 15, 12), [255, 255, 255, 255]);
+        assert_eq!(pixel(&drawn, 3, 3)[0], 0);
+        // Am Rand des Kastens bleibt Luft, gleich daneben ist der Kreis gefüllt.
+        assert_eq!(pixel(&drawn, 0, 16)[0], 0);
+        assert_eq!(pixel(&drawn, 3, 16), [255, 0xdc, 0x26, 0x26]);
     }
 
     #[test]
-    fn syncing_shows_the_arrows_of_the_logo() {
-        let drawn = render(Look::Syncing, 32);
-        // Auf dem oberen Bogen (Mitte 16/16, Radius 9, bei 270°) und in der leeren Mitte.
-        assert_eq!(pixel(&drawn, 15, 7), [255, 255, 255, 255]);
-        assert_eq!(pixel(&drawn, 15, 15), [255, 0x25, 0x63, 0xeb]);
+    fn every_state_shows_the_arrows_of_the_logo() {
+        for look in LOOKS {
+            let drawn = render(look, 32);
+            let [r, g, b] = colour(look);
+            // Auf dem oberen Bogen (Mitte 16/16, Radius 9 · 0,85, bei 270°) und in der leeren Mitte.
+            assert_eq!(pixel(&drawn, 15, 8), [255, 255, 255, 255], "{look:?}");
+            assert_eq!(pixel(&drawn, 15, 15), [255, r, g, b], "{look:?}");
+        }
     }
 
     #[test]
