@@ -98,6 +98,9 @@ pub async fn watch(app: App, client: Client, activity_window: Duration) {
         let before = app.live().hub.connections;
         let after = snapshot.connections.clone();
         app.set_hub_snapshot(snapshot);
+        if before == after {
+            continue;
+        }
         if let Ok(config) = app.store().config().await {
             let changes = phones::connection_changes(&config, &before, &after);
             phones::record_connections(&app, &changes).await;

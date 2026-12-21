@@ -320,9 +320,8 @@ async fn planned(
     draft: &Draft,
 ) -> Result<(Vec<views::PlannedChange>, Value), CallError> {
     let config = app.store().config().await?;
-    let planned =
-        views::plan(&config, &app.online_everywhere(&config), &draft.changes)
-            .map_err(CallError::Failed)?;
+    let planned = views::plan(&config, &app.online_everywhere(&config), &draft.changes)
+        .map_err(CallError::Failed)?;
     let live = view(&config, &app.live(), &app.conflicts());
     let summary = views::describe(&planned, &live, &config);
     let described = json!({ "summary": summary, "changes": planned });
