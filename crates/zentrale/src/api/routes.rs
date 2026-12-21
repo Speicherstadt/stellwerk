@@ -16,7 +16,7 @@ use crate::agents;
 use crate::app::App;
 use crate::files::{self, ConflictContent, FileVersions};
 use crate::leftovers;
-use crate::model::{Device, DeviceKind, Folder, Share};
+use crate::model::{DeviceKind, Folder, Share};
 use crate::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
 use crate::proton;
 use crate::store::{DeviceUpdate, Event, ShareChange, now};
