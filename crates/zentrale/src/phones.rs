@@ -62,7 +62,7 @@ pub fn pending_views(config: &Config, hub_id: &str, pending: &[PendingDevice]) -
             since: seconds(&p.time).unwrap_or_default(),
         })
         .collect();
-    views.sort_by(|a, b| b.since.cmp(&a.since));
+    views.sort_by_key(|v| std::cmp::Reverse(v.since));
     views
 }
 
@@ -108,9 +108,8 @@ pub fn connection_changes(
     before: &[PeerConnection],
     after: &[PeerConnection],
 ) -> Vec<(String, bool)> {
-    let connected = |list: &[PeerConnection], id: &str| {
-        list.iter().any(|c| c.device == id && c.connected)
-    };
+    let connected =
+        |list: &[PeerConnection], id: &str| list.iter().any(|c| c.device == id && c.connected);
     unmanaged(config)
         .filter_map(|device| {
             let now = connected(after, &device.syncthing_id);
@@ -126,7 +125,10 @@ pub async fn record_connections(app: &App, changes: &[(String, bool)]) {
     for (device, online) in changes {
         let kind = if *online { "online" } else { "offline" };
         let _ = app.store().touch_device(device, at).await;
-        let _ = app.store().add_event(at, Some(device), None, kind, "").await;
+        let _ = app
+            .store()
+            .add_event(at, Some(device), None, kind, "")
+            .await;
     }
 }
 
@@ -221,14 +223,24 @@ mod tests {
         let [laptop, pixel] = [&config.devices[0], &config.devices[1]];
         let connections = [connection("ST-LAPTOP", true), connection("ST-PIXEL", true)];
         assert_eq!(connected_since(pixel, &connections), Some(1_797_847_200));
-        assert_eq!(connected_since(laptop, &connections), None, "agents report themselves");
-        assert_eq!(connected_since(pixel, &[connection("ST-PIXEL", false)]), None);
+        assert_eq!(
+            connected_since(laptop, &connections),
+            None,
+            "agents report themselves"
+        );
+        assert_eq!(
+            connected_since(pixel, &[connection("ST-PIXEL", false)]),
+            None
+        );
     }
 
     #[test]
     fn comings_and_goings_of_phones_are_noticed_once() {
         let config = config();
-        let off = [connection("ST-PIXEL", false), connection("ST-LAPTOP", false)];
+        let off = [
+            connection("ST-PIXEL", false),
+            connection("ST-LAPTOP", false),
+        ];
         let on = [connection("ST-PIXEL", true), connection("ST-LAPTOP", true)];
         assert_eq!(
             connection_changes(&config, &off, &on),

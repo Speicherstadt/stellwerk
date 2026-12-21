@@ -204,9 +204,18 @@ mod tests {
 
         assert_eq!(for_device(&config, &hub(), "phone"), None);
         let state = for_hub(&config, &hub());
-        assert!(state.peers.iter().any(|p| p.device_id.as_str() == "ST-phone"));
+        assert!(
+            state
+                .peers
+                .iter()
+                .any(|p| p.device_id.as_str() == "ST-phone")
+        );
         let fotos = &state.folders[1];
-        assert_eq!(fotos.mode, FolderMode::SendReceive, "the hub never follows a phone's mode");
+        assert_eq!(
+            fotos.mode,
+            FolderMode::SendReceive,
+            "the hub never follows a phone's mode"
+        );
         let shared: Vec<_> = fotos.shared_with.iter().map(|d| d.as_str()).collect();
         assert_eq!(shared, ["ST-a", "ST-phone"]);
     }

@@ -9,6 +9,7 @@ mod health;
 mod leftovers;
 mod live;
 pub mod origin;
+mod phones;
 mod routes;
 mod session;
 mod tokens;
@@ -72,6 +73,11 @@ pub fn router() -> Router<App> {
         .route(
             "/api/waiting/{fingerprint}/reject",
             post(routes::reject_waiting),
+        )
+        .route("/api/phones", post(phones::add))
+        .route(
+            "/api/phones/pending/{syncthing_id}",
+            delete(phones::dismiss),
         )
         .route("/api/enrollments", post(routes::create_enrollment))
         .route("/api/enrollments/status", post(routes::enrollment_status))
