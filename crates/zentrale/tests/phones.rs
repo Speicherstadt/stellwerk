@@ -233,3 +233,48 @@ async fn is_removed_from_the_hub(world: &World, device_id: &str) {
     })
     .await;
 }
+
+/// Eine abgetippte Geräte-ID mit Tippfehler ist ein Fehler der Eingabe (400), kein Ausfall des
+/// Hubs (502) – beim Annehmen wie beim Verwerfen eines Anklopfens. Die eigene ID des Hubs wird
+/// nicht als Handy angenommen, auch nicht klein und ohne Striche geschrieben.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mistyped_device_id_is_a_bad_request_not_a_dead_hub() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let router = router(app.clone());
+    let mut admin = logged_in(&router, &app).await;
+
+    let (status, answer) = admin
+        .send(
+            &router,
+            "DELETE",
+            "/api/phones/pending/P56IOI7-MZJNU2Y",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let (status, answer) = admin
+        .send(
+            &router,
+            "POST",
+            "/api/phones",
+            Some(json!({ "syncthingId": "P56IOI7-MZJNU2Y" })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+
+    let own = app.hub().syncthing_id.replace('-', "").to_lowercase();
+    let (status, answer) = admin
+        .send(
+            &router,
+            "POST",
+            "/api/phones",
+            Some(json!({ "syncthingId": own })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert!(app.store().config().await.unwrap().devices.is_empty());
+
+    zentrale.stop().await.unwrap();
+}
