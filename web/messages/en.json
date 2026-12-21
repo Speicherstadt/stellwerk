@@ -161,7 +161,7 @@
   "files_sign_different": "different from the server",
   "files_sign_failed": "error",
   "files_sign_gone": "missing",
-  "files_sign_same": "same as on the server",
+  "files_sign_none": "nothing to report",
   "files_summary": "Summary",
   "files_table": "Files not in sync",
   "files_use_device": "Use the device's version everywhere",

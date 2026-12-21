@@ -29,12 +29,12 @@ function SignIcon({ sign, count }: { sign: Sign; count?: number }) {
   );
 }
 
-/** Eine Zelle im Baum: leer, wenn die Datei dort wie auf dem Server ist. */
+/** Eine Zelle im Baum: leer, wenn auf dieser Seite nichts zu melden ist. */
 export function SignCell({ sign, count }: { sign: Sign | undefined; count?: number }) {
   return (
     <td className="px-1 py-1 text-center" title={sign && signLabel(sign)}>
       {sign && <SignIcon sign={sign} count={count} />}
-      <span className="sr-only">{sign ? ` ${cellLabel(sign, count)}` : m.files_sign_same()}</span>
+      <span className="sr-only">{sign ? ` ${cellLabel(sign, count)}` : m.files_sign_none()}</span>
     </td>
   );
 }

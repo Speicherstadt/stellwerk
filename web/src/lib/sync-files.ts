@@ -12,7 +12,7 @@ export type Side = "server" | "device";
 
 export type ConflictCopy = Why["conflicts"][number];
 
-/** Eine Datei im Baum; ohne Zeichen ist sie dort wie auf dem Server. */
+/** Eine Datei im Baum; ohne Zeichen ist auf der Seite nichts zu melden. */
 export type SyncFile = { path: string; size: number; server?: Sign; device?: Sign } & (
   | { item: WhyItem; copy?: undefined }
   | { copy: ConflictCopy; item?: undefined }
