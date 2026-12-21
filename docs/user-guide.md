@@ -304,13 +304,6 @@ browsed; an agent older than v0.1.10 does not answer a search.
 
 An assistant can see conflict copies in `list_folders`, but not resolve them.
 
-### Scripts and assistants on a device { #scripts-and-assistants-on-a-device }
-
-On the device itself, `stellwerk-agent status` tells a script or an assistant such as Claude Code
-whether the agent is connected and each folder in sync, without a token and without the server.
-`--json` prints it for programs, and the exit code says it in one number, `0` for in sync. See
-[Reference](reference.md#agent) for the fields and codes.
-
 ## What happens on a device { #was-auf-einem-gerat-passiert }
 
 - The agent runs in the background as the user who installed it, without administrator rights
@@ -352,3 +345,10 @@ agent as a system service of your own (it has no session bus), there is no icon 
 without it. To leave it out, add `Environment=STELLWERK_TRAY=0` with
 `systemctl --user edit stellwerk-agent` and restart the service. macOS and Windows have no icon
 yet; [`stellwerk-agent status`](reference.md#agent) shows the same on every system.
+
+### Scripts and assistants on a device { #scripts-and-assistants-on-a-device }
+
+On the device itself, `stellwerk-agent status` tells a script or an assistant such as Claude Code
+whether the agent is connected and each folder in sync, without a token and without the server.
+`--json` prints it for programs, and the exit code says it in one number, `0` for in sync. See
+[Reference](reference.md#agent) for the fields and codes.
