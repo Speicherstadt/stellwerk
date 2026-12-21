@@ -3,6 +3,7 @@
 //! ([`access`]).
 
 pub mod access;
+mod devices;
 mod error;
 mod folders;
 mod health;

@@ -7,8 +7,8 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Deserialize;
 
+use super::devices::{DeviceView, device_view};
 use super::error::{ApiError, ApiResult};
-use super::routes::{DeviceView, device_view};
 use super::session::Admin;
 use crate::app::App;
 use crate::store::now;

@@ -13,8 +13,8 @@ use stellwerk_protocol::FolderMode;
 use stellwerk_protocol::out_of_sync::MAX_FILES;
 
 use super::access::Reader;
+use super::devices::needs_agent;
 use super::error::{ApiError, ApiResult};
-use super::routes::needs_agent;
 use super::session::Admin;
 use crate::app::App;
 use crate::model::{Config, Device, Folder};
