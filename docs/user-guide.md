@@ -233,7 +233,7 @@ off for the camera.
 type, browse it, revert its changes or update the app. The mode in the matrix only says which
 folder type to set in the app; Stellwerk doesn't see the one the phone uses. If the phone uses
 another type, the server still takes what it sends, and the versions on the server keep what was
-overwritten. **Why not 100 %?** only has the server's view.
+overwritten. The page of [files that are not in sync](#why-not-100) only has the server's view.
 
 **iPhone and iPad** are not supported. Syncthing has no official app for iOS; the iOS apps on
 Syncthing's [list of community apps](https://docs.syncthing.net/users/contrib.html), such as
