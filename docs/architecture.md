@@ -434,4 +434,4 @@ removing a folder leaves its files alone.
 | 0 · Spike ✅ | Engine starts Syncthing, reconciler applies a fixed desired state | Integration test “file from A arrives on B” is green |
 | 1 · MVP ✅ | Server with SQLite, agent over WebSocket, pairing with one-time code, hub Syncthing, matrix and device list in the UI | Test with 3 nodes and a device that is offline green (`crates/zentrale/tests/phase1_gate.rs`), own devices in daily use for a week (open) |
 | 2 · Comfort ✅ | Live status, activity, conflicts on the hub, versions, ignore patterns, German and English | E2E green, conflict and restore in the integration test (`crates/zentrale/tests/phase2_gate.rs`) |
-| 3 · Distribution | Docker image and Quadlet ✅, LAN discovery ✅, agent as a service and Windows installer ✅, CI on Linux, Windows and macOS ✅; agent self-update on Linux and macOS ✅, on Windows (open) | v1.0 released via `release.yml` |
+| 3 · Distribution | Docker image and Quadlet ✅, LAN discovery ✅, agent as a service and Windows installer ✅, CI on Linux, Windows and macOS ✅; agent self-update on Linux, macOS and Windows ✅ | v1.0 released via `release.yml` |

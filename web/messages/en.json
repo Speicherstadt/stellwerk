@@ -335,7 +335,7 @@
   "update_copy_command": "Copy the update command for {device}",
   "update_hint": "Downloads the new version from GitHub and restarts the agent.",
   "update_manual": "Agents before v0.1.12 cannot update themselves. Run this once in the device's terminal, the pairing stays; after that a click here does it:",
-  "update_manual_windows": "On Windows the agent does not update itself. Run this in PowerShell on the device, the pairing stays:",
+  "update_manual_windows": "Agents on Windows before v0.1.17 cannot update themselves. Run this once in PowerShell on the device, the pairing stays; after that a click here does it:",
   "update_offline": "The device is offline. Once it is connected, it can be updated here.",
   "update_running": "Downloading the new version …",
   "update_sent": "Updated. The device reports back with the new version shortly.",

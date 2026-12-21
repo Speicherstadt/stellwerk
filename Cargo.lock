@@ -2698,6 +2698,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "zbus",
+ "zip",
 ]
 
 [[package]]

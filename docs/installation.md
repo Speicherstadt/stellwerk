@@ -380,22 +380,29 @@ the binary, run `service install` again from the new location.
 compose up -d`, or `podman auto-update`). The database is migrated on start. The agents
 reconnect on their own within 30 seconds.
 
-**Agents.** On Linux and macOS, **Devices** shows “Update available” next to an agent that is
-older than the server, with a button that updates it: the agent downloads the server's version
-from the GitHub release, checks it against `SHA256SUMS` and that it runs, replaces itself, and
-the service restarts it. So the device needs access to github.com. **Update all** at the top of
-**Devices** does this for every online agent that can. The agent must run as a service.
+**Agents.** **Devices** shows “Update available” next to an agent that is older than the server,
+with a button that updates it: the agent downloads the server's version from the GitHub release,
+checks it against `SHA256SUMS` and that it runs, replaces itself, and the service restarts it. So
+the device needs access to github.com. **Update all** at the top of **Devices** does this for
+every online agent that can. The agent must run as a service. If the checksum or the new program
+fails, nothing is replaced and the old agent keeps running.
 
-Agents before v0.1.12 cannot update themselves, nor can agents on Windows. For them **Devices**
-shows the command to copy instead: the install script of the server's version, given only the
-server's address, which replaces the agent and keeps its pairing.
+On Windows the agent takes the release's zip with both programs. Windows does not let a running
+program be overwritten, but renamed: the running files move aside as `stellwerk-agent.old.exe` and
+`stellwerk-agent-background.old.exe`, the new ones take their place, and the agent exits. The
+task starts it again within a minute (its restart interval), and the new agent removes the `.old`
+files. The entry under **Settings → Apps** keeps showing the version of the installer.
+
+Agents before v0.1.12, and on Windows before v0.1.17, cannot update themselves. For them
+**Devices** shows the command to copy instead: the install script of the server's version, given
+only the server's address, which replaces the agent and keeps its pairing.
 
 ```sh
 curl -fsSL https://github.com/Speicherstadt/stellwerk/releases/download/vX.Y.Z/install.sh | sh -s -- https://sync.example.org
 ```
 
 On Windows the same in PowerShell with `install.ps1`. After this one update by hand, the button
-does it on Linux and macOS. On Linux and macOS without access to github.com: put the new binary in
+does it. On Linux and macOS without access to github.com: put the new binary in
 place with `install -m 755 <file> ~/.local/bin/stellwerk-agent` (on macOS also `xattr -d
 com.apple.quarantine ~/.local/bin/stellwerk-agent`), as `install.sh` does, then run
 `stellwerk-agent service install`, which restarts it.
