@@ -1,8 +1,8 @@
 //! Ein Android-Handy ohne Agent, gespielt von einem isolierten Syncthing: Es bekommt die
 //! Geräte-ID und Adresse des Hubs (wie nach dem QR-Scan in Syncthing-Fork), klopft am Hub an,
 //! wird in der Zentrale angenommen, bekommt den Ordner als Einladung, nimmt sie per REST an und
-//! sendet. Fortschritt, Gründe und Online kommen aus Sicht des Hubs; Entfernen nimmt es auch
-//! dem Hub.
+//! sendet; das Foto kommt über den Hub auf einem Laptop mit Agent an. Fortschritt, Gründe und
+//! Online kommen aus Sicht des Hubs; Entfernen nimmt es auch dem Hub.
 
 mod common;
 
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use axum::Router;
 use axum::http::StatusCode;
 use common::browser::{Browser, logged_in};
-use common::{start_zentrale, syncthing_binary, wait_for, wait_for_file};
+use common::{pair_agent, start_zentrale, syncthing_binary, wait_for, wait_for_file};
 use serde_json::json;
 use stellwerk_engine::process::{Instance, SpawnOptions, start as start_syncthing};
 use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versioning};
@@ -28,6 +28,8 @@ struct World {
     admin: Browser,
     phone: Instance,
     phone_id: String,
+    /// Ein Laptop mit Agent, der die Fotos empfängt.
+    laptop: String,
     dir: PathBuf,
 }
 
@@ -57,13 +59,28 @@ impl World {
     }
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn a_phone_without_an_agent_is_approved_invited_and_seen_through_the_hub() {
     let tmp = tempfile::tempdir().unwrap();
     let zentrale = start_zentrale(tmp.path()).await;
     let app = zentrale.app.clone();
     let router = router(app.clone());
     let admin = logged_in(&router, &app).await;
+    let agent = pair_agent(&zentrale, tmp.path().join("laptop")).await;
+    let laptop = wait_for("the laptop to pair", || async {
+        let device = app
+            .store()
+            .config()
+            .await
+            .ok()?
+            .devices
+            .into_iter()
+            .next()?;
+        app.online_devices()
+            .contains_key(&device.id)
+            .then_some(device.id)
+    })
+    .await;
     let home = tmp.path().join("phone-home");
     let phone = start_syncthing(&SpawnOptions::isolated(syncthing_binary().await, home).unwrap())
         .await
@@ -75,6 +92,7 @@ async fn a_phone_without_an_agent_is_approved_invited_and_seen_through_the_hub()
         router,
         admin,
         phone,
+        laptop,
         dir: tmp.path().to_path_buf(),
     };
 
@@ -84,6 +102,7 @@ async fn a_phone_without_an_agent_is_approved_invited_and_seen_through_the_hub()
     is_removed_from_the_hub(&world, &device_id).await;
 
     world.phone.stop().await.unwrap();
+    agent.stop().await;
     zentrale.stop().await.unwrap();
 }
 
@@ -127,18 +146,28 @@ async fn knocks_and_is_approved(world: &World) -> String {
     device_id
 }
 
-/// „Kamera sichern“: ein neuer Ordner, den das Handy sendet. Die Einladung ist offen, bis das
-/// Handy sie annimmt; danach kommt das Foto am Hub an.
+/// „Kamera sichern“: ein neuer Ordner, den das Handy sendet und der Laptop empfängt. Die
+/// Einladung ist offen, bis das Handy sie annimmt; danach kommt das Foto am Hub und auf dem
+/// Laptop an.
 async fn accepts_the_invitation(world: &World, device_id: &str) -> model::Folder {
     let store = world.app.store();
     let folder = store.create_folder("Kamera", now()).await.unwrap();
-    let change = ShareChange {
-        folder_id: folder.id.clone(),
-        device_id: device_id.to_string(),
-        mode: Some(FolderMode::SendOnly),
-        path: None,
-    };
-    store.apply_shares(&[change]).await.unwrap();
+    let on_laptop = world.dir.join("laptop-Kamera");
+    let changes = [
+        ShareChange {
+            folder_id: folder.id.clone(),
+            device_id: device_id.to_string(),
+            mode: Some(FolderMode::SendOnly),
+            path: None,
+        },
+        ShareChange {
+            folder_id: folder.id.clone(),
+            device_id: world.laptop.clone(),
+            mode: Some(FolderMode::ReceiveOnly),
+            path: Some(on_laptop.to_string_lossy().into_owned()),
+        },
+    ];
+    store.apply_shares(&changes).await.unwrap();
     world.app.changed().await.unwrap();
     wait_for("the invitation to be open", || async {
         (world.share(&folder.id, device_id).await? == "offered").then_some(())
@@ -160,6 +189,7 @@ async fn accepts_the_invitation(world: &World, device_id: &str) -> model::Folder
     world.configure_phone(vec![accepted]).await;
     let hub_dir = Path::new(&world.hub.folders_dir).join(&folder.syncthing_folder_id);
     wait_for_file(&hub_dir.join("IMG_0001.jpg"), "a photo").await;
+    wait_for_file(&on_laptop.join("IMG_0001.jpg"), "a photo").await;
     wait_for("the invitation to be accepted", || async {
         (world.share(&folder.id, device_id).await? == "accepted").then_some(())
     })

@@ -61,6 +61,10 @@ test("an open invitation shows on the folder and needs someone", async ({ page }
     }),
   ).toBeVisible();
 
+  // In der Matrix: Einladung offen, und der Titel sagt, was in der App einzustellen ist.
+  const cell = page.getByRole("button", { name: /^Documents auf pixel-9: Empfangen Einladung/ });
+  await expect(cell).toHaveAttribute("title", /In der App: Ordnertyp „Nur empfangen“$/);
+
   await page.getByRole("link", { name: "Documents" }).first().click();
   const path = page.getByLabel("Pfad auf pixel-9");
   await expect(path).toBeDisabled();

@@ -170,6 +170,7 @@
   "matrix_hub_cell": "Stores",
   "matrix_hub_cell_title": "{folder} on the server: always stored",
   "matrix_hub_status": "Hub · always online",
+  "matrix_invited": "invited",
   "matrix_label": "Share matrix",
   "matrix_local_changes": "own",
   "matrix_mode_for": "Mode for {folder} on {device}",

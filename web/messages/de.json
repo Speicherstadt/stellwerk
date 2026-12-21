@@ -170,6 +170,7 @@
   "matrix_hub_cell": "Speichert",
   "matrix_hub_cell_title": "{folder} auf dem Server: immer gespeichert",
   "matrix_hub_status": "Hub · immer online",
+  "matrix_invited": "Einladung",
   "matrix_label": "Freigabe-Matrix",
   "matrix_local_changes": "eigene",
   "matrix_mode_for": "Modus für {folder} auf {device}",
