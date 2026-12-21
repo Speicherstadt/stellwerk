@@ -90,3 +90,22 @@ test("folders and devices show what is happening right now", async ({ page }) =>
   await expect(page.getByText("Lädt 18 Änderungen · 72 %")).toBeVisible();
   await expect(page.getByText("214 Änderungen warten auf dem Server")).toBeVisible();
 });
+
+test("a draft outlives a look at the files of a device", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await page.getByRole("textbox", { name: "Photos auf laptop" }).fill("D:\\Pictures");
+  await page.getByRole("link", { name: /PAW Patrol World.*steamdeck/ }).click();
+  await expect(page).toHaveURL(/\/folders\/[^/]+\/devices\//);
+  await page.goBack();
+  await expect(page.getByText("1 ungespeicherte Änderung.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Photos auf laptop" })).toHaveValue(
+    "D:\\Pictures",
+  );
+
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("link", { name: "Photos", exact: true }).click();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: /^Photos auf laptop: Aus/ })).toBeVisible();
+  await expect(page.getByText("ungespeicherte Änderung")).toBeHidden();
+});
