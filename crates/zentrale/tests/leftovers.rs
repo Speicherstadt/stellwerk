@@ -74,7 +74,9 @@ async fn the_copy_of_a_removed_folder_goes_now_or_stays_as_a_leftover() {
 
 /// Der freie Platz auf dem Server steht in der Übersicht schon bei einer frischen Zentrale, bevor
 /// es den ersten Ordner gibt (#91): Das Ordnerverzeichnis des Hubs legt erst Syncthing mit dem
-/// ersten Ordner an, der Datenträger darunter ist aber längst da.
+/// ersten Ordner an, der Datenträger darunter ist aber längst da. Den freien Platz kennt die
+/// Zentrale nur unter Unix (`statvfs`); unter Windows bleibt er leer.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_fresh_server_already_shows_its_free_space() {
     use axum::body::{Body, to_bytes};
