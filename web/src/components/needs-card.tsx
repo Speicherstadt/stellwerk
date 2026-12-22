@@ -31,7 +31,7 @@ function Row({ icon, text, action }: { icon: ReactNode; text: ReactNode; action:
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
         {icon}
       </span>
-      <p className="min-w-48 flex-1 text-sm">{text}</p>
+      <p className="min-w-48 flex-1 text-sm break-words">{text}</p>
       <Button variant="outline" size="sm" className={actionClass} asChild>
         {action}
       </Button>
