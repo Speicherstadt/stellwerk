@@ -70,9 +70,10 @@ impl Client {
         }
     }
 
-    /// `GET /rest/system/ping`
+    /// `GET /rest/system/ping`. Nur JSON zählt: Während einer Migration beantwortet Syncthing jeden
+    /// Pfad mit 200 und einem Text (cmd/syncthing/main.go, `migratingAPI`).
     pub async fn ping(&self) -> Result<()> {
-        self.send(Method::GET, &["rest", "system", "ping"], |r| r)
+        self.get_json::<BTreeMap<String, String>>(&["rest", "system", "ping"])
             .await
             .map(drop)
     }

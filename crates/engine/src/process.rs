@@ -19,7 +19,8 @@ use crate::error::{Error, Result, io_at};
 /// Syncthing's defaults for the GUI and for sync connections; never used here.
 pub const STANDARD_PORTS: [u16; 2] = [8384, 22000];
 
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
+/// So viele Minuten darf Syncthing bis zu seiner API brauchen.
+const STARTUP_MINUTES: u64 = 30;
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 const LOG_FILE: &str = "stellwerk-syncthing.log";
 
@@ -139,25 +140,46 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
     Ok(instance)
 }
 
+/// Wartet, solange Syncthing läuft: Vor der API passt es nach einem Update seine Datenbank an, in
+/// einer Transaktion (internal/db/sqlite/basedb.go, `openBase`). Es dabei zu beenden machte sie
+/// rückgängig, und der nächste Start begänne von vorn.
 async fn wait_until_ready(instance: &mut Instance) -> Result<()> {
-    let deadline = tokio::time::Instant::now() + STARTUP_TIMEOUT;
-    loop {
-        if let Some(status) = instance.child.try_wait().map_err(io_at(&instance.home))? {
-            return Err(Error::Startup(format!(
-                "exited with {status}\n{}",
-                log_tail(&instance.home)
-            )));
+    let Instance {
+        child,
+        client,
+        home,
+        ..
+    } = instance;
+    tokio::select! {
+        status = child.wait() => {
+            let status = status.map_err(io_at(&*home))?;
+            Err(Error::Startup(format!("exited with {status}\n{}", log_tail(home))))
         }
-        if instance.client.ping().await.is_ok() {
-            return Ok(());
-        }
-        if tokio::time::Instant::now() > deadline {
-            return Err(Error::Startup(format!(
-                "API did not answer within {STARTUP_TIMEOUT:?}\n{}",
-                log_tail(&instance.home)
-            )));
-        }
+        () = answers(client) => Ok(()),
+        () = report_waiting(home) => Err(Error::Startup(format!(
+            "API did not answer within {} min\n{}",
+            STARTUP_MINUTES,
+            log_tail(home)
+        ))),
+    }
+}
+
+/// Completes as soon as the API answers.
+async fn answers(client: &Client) {
+    while client.ping().await.is_err() {
         tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Meldet jede Minute, dass Syncthing noch startet; endet nach [`STARTUP_MINUTES`].
+async fn report_waiting(home: &Path) {
+    for minutes in 1..=STARTUP_MINUTES {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        tracing::info!(
+            minutes,
+            log = %home.join(LOG_FILE).display(),
+            "Syncthing is still starting, probably migrating its database; waiting"
+        );
     }
 }
 
