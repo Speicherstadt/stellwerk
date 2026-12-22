@@ -220,3 +220,48 @@ async fn only_new_errors_of_a_device_are_reported() {
     .await;
     agent.close().await;
 }
+
+/// Im Verlauf stehen höchstens 20 Fehler eines Geräts einzeln, die übrigen als Zahl. Sind von den
+/// 20 welche behoben, rücken die übrigen nach; bleibt alles, wie es ist, kommt nichts dazu.
+#[tokio::test]
+async fn errors_cut_from_a_report_are_logged_once_there_is_room() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    let device = add_laptop(&app).await;
+    let all: Vec<String> = (1..=25).map(|n| format!("folder {n} broken")).collect();
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    let mut agent = FakeAgent::connect(addr).await;
+    agent.applied(&app, &device, 1, &all).await;
+    let first = log(&app, "error").await;
+    assert_eq!(first[..20], all[..20]);
+    assert_eq!(first[20..], ["5 more errors not shown"]);
+
+    agent.applied(&app, &device, 2, &all).await;
+    assert_eq!(log(&app, "error").await.len(), 21, "nothing changed");
+
+    agent.applied(&app, &device, 3, &all[20..]).await;
+    assert_eq!(log(&app, "error").await[21..], all[20..]);
+    agent.close().await;
+}
+
+/// Was ein Gerät an Fehlern meldet, füllt die Datenbank nicht, und auch ein sehr langer Fehler
+/// steht nur einmal im Verlauf.
+#[tokio::test]
+async fn a_huge_error_is_stored_short_and_reported_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    let device = add_laptop(&app).await;
+    let huge = "x".repeat(15 * 1024 * 1024);
+    let mut agent = FakeAgent::connect(addr).await;
+    agent.applied(&app, &device, 1, &[&huge]).await;
+    agent.applied(&app, &device, 2, &[&huge]).await;
+    agent.close().await;
+    assert_eq!(log(&app, "error").await.len(), 1);
+    let size: u64 = std::fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("stellwerk.db"))
+        .map(|e| e.metadata().unwrap().len())
+        .sum();
+    assert!(size < 2 * 1024 * 1024, "database: {size} bytes");
+}
