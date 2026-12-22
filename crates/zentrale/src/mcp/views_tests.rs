@@ -145,6 +145,11 @@ fn a_plan_refuses_what_cannot_be_applied() {
         change("games", "LAPTOP", Wanted::Off, None),
     ];
     assert!(refused(&twice).contains("twice"));
+    let same_directory = [
+        change("Games", "laptop", Wanted::SendOnly, Some("~/Spiele")),
+        change("Serien", "laptop", Wanted::SendOnly, Some("~/Spiele/")),
+    ];
+    assert!(refused(&same_directory).contains("share a directory on laptop"));
 }
 
 #[test]
