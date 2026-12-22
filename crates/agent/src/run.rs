@@ -53,7 +53,13 @@ const REJECTED_PAUSE: Duration = Duration::from_secs(60);
 pub async fn run(options: Options, shutdown: impl Future<Output = ()>) -> anyhow::Result<()> {
     let data_dir = &options.data_dir;
     let mut config = config::load(data_dir)?;
-    let mut syncthing = start_syncthing(&options).await?;
+    tokio::pin!(shutdown);
+    // Der erste Start lädt Syncthing, einer nach einem Update passt die Datenbank an: Beides kann
+    // dauern. Fallengelassen, beendet der Start das Syncthing, das er gestartet hat.
+    let mut syncthing = tokio::select! {
+        started = start_syncthing(&options) => started?,
+        () = &mut shutdown => return Ok(()),
+    };
     let client = syncthing.client().clone();
     let report = Report {
         name: options.name.clone().unwrap_or_else(host_name),
@@ -103,7 +109,7 @@ pub async fn run(options: Options, shutdown: impl Future<Output = ()>) -> anyhow
             updated = true;
             None
         }
-        () = shutdown => None,
+        () = &mut shutdown => None,
         status = syncthing.exited() => Some(status),
     };
     // Warten, bis die Aufgaben beendet sind: Sonst schriebe eine die Statusdatei nach dem
