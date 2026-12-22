@@ -1,5 +1,6 @@
 //! The running monitor against a stand-in for Syncthing that counts what it is asked.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,9 +15,20 @@ use super::*;
 struct Fake {
     /// Path and query of every request, in order.
     asked: Arc<Mutex<Vec<String>>>,
-    /// Events not delivered yet, for the masks that name their type.
-    events: Arc<Mutex<Vec<Value>>>,
+    /// The events kept per mask, from the first request for it on (lib/api/api.go, `getEventSub`).
+    kept: Arc<Mutex<BTreeMap<String, Kept>>>,
+    /// The folder that changes while the first snapshot reads the last one.
+    changes_early: Option<&'static str>,
 }
+
+#[derive(Default)]
+struct Kept {
+    last_id: u64,
+    events: Vec<Value>,
+}
+
+/// lib/api/api.go, `EventSubBufferSize`
+const BUFFER: usize = 1000;
 
 impl Fake {
     async fn start(&self) -> Client {
@@ -43,6 +55,12 @@ impl Fake {
         let body = if asked.starts_with("/rest/events") {
             self.next_events(asked).await
         } else {
+            if let Some(folder) = self.changes_early
+                && asked.starts_with(SMALL)
+                && self.count(SMALL) == 1
+            {
+                self.happens("StateChanged", json!({ "folder": folder }));
+            }
             reply(asked)
         };
         let body = body.to_string();
@@ -54,25 +72,34 @@ impl Fake {
     }
 
     async fn next_events(&self, asked: &str) -> Value {
+        let url: reqwest::Url = format!("http://fake{asked}").parse().unwrap();
+        let query: BTreeMap<_, _> = url.query_pairs().into_owned().collect();
+        let since: u64 = query["since"].parse().unwrap();
+        let until = Instant::now() + Duration::from_secs(query["timeout"].parse().unwrap());
         loop {
             let found: Vec<Value> = {
-                let mut events = self.events.lock().unwrap();
-                let (wanted, others) = std::mem::take(&mut *events)
-                    .into_iter()
-                    .partition(|e| asked.contains(e["type"].as_str().unwrap()));
-                *events = others;
-                wanted
+                let mut kept = self.kept.lock().unwrap();
+                let mask = kept.entry(query["events"].clone()).or_default();
+                let new = |e: &&Value| e["id"].as_u64().unwrap() > since;
+                mask.events.iter().filter(new).cloned().collect()
             };
-            if !found.is_empty() {
+            if !found.is_empty() || Instant::now() >= until {
                 return found.into();
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     }
 
-    fn happens(&self, id: u64, kind: &str, data: Value) {
-        let event = json!({ "id": id, "type": kind, "data": data });
-        self.events.lock().unwrap().push(event);
+    fn happens(&self, kind: &str, data: Value) {
+        for (mask, kept) in self.kept.lock().unwrap().iter_mut() {
+            if mask.contains(kind) {
+                kept.last_id += 1;
+                let event = json!({ "id": kept.last_id, "type": kind, "data": data });
+                kept.events.push(event);
+                let dropped = kept.events.len().saturating_sub(BUFFER);
+                kept.events.drain(..dropped);
+            }
+        }
     }
 
     fn count(&self, part: &str) -> usize {
@@ -122,7 +149,8 @@ async fn watch_fake(fake: &Fake) -> (watch::Receiver<Snapshot>, Changes) {
     let options = Options { completion: true };
     tokio::spawn(run(client, options, snapshots, Some(changes)));
     fake.wait_for(SMALL, 1).await;
-    fake.wait_for("/rest/events", 1).await;
+    fake.wait_for("events=StateChanged", 1).await;
+    fake.wait_for("events=RemoteChangeDetected", 1).await;
     (shown, arrived)
 }
 
@@ -130,13 +158,9 @@ async fn watch_fake(fake: &Fake) -> (watch::Receiver<Snapshot>, Changes) {
 async fn an_event_of_one_folder_leaves_the_others_unread() {
     let fake = Fake::default();
     let (shown, _changes) = watch_fake(&fake).await;
-    fake.happens(1, "LocalIndexUpdated", json!({ "folder": "small" }));
+    fake.happens("LocalIndexUpdated", json!({ "folder": "small" }));
     fake.wait_for(SMALL, 2).await;
-    fake.happens(
-        2,
-        "StateChanged",
-        json!({ "folder": "small", "to": "idle" }),
-    );
+    fake.happens("StateChanged", json!({ "folder": "small", "to": "idle" }));
     fake.wait_for(SMALL, 3).await;
 
     assert_eq!(fake.count(BIG), 1);
@@ -151,7 +175,28 @@ async fn an_event_of_one_folder_leaves_the_others_unread() {
 async fn an_event_without_a_folder_reads_everything() {
     let fake = Fake::default();
     let (_shown, _changes) = watch_fake(&fake).await;
-    fake.happens(1, "DeviceConnected", json!({ "id": "LAPTOP" }));
+    fake.happens("DeviceConnected", json!({ "id": "LAPTOP" }));
+    fake.wait_for(BIG, 2).await;
+}
+
+#[tokio::test]
+async fn a_change_during_the_first_snapshot_is_read() {
+    let fake = Fake {
+        changes_early: Some("big"),
+        ..Fake::default()
+    };
+    let (_shown, _changes) = watch_fake(&fake).await;
+    fake.wait_for(BIG, 2).await;
+}
+
+#[tokio::test]
+async fn events_that_fell_out_of_the_buffer_make_it_read_everything() {
+    let fake = Fake::default();
+    let (_shown, _changes) = watch_fake(&fake).await;
+    fake.happens("StateChanged", json!({ "folder": "big" }));
+    for _ in 0..BUFFER {
+        fake.happens("LocalIndexUpdated", json!({ "folder": "small" }));
+    }
     fake.wait_for(BIG, 2).await;
 }
 
@@ -161,9 +206,9 @@ async fn remote_changes_arrive_without_waiting_for_a_snapshot() {
     let fake = Fake::default();
     let (_shown, mut changes) = watch_fake(&fake).await;
     let start = tokio::time::Instant::now();
-    for id in 1..=5 {
+    for _ in 1..=5 {
         let data = json!({ "folder": "small", "path": "a", "modifiedBy": "X" });
-        fake.happens(id, "RemoteChangeDetected", data);
+        fake.happens("RemoteChangeDetected", data);
         changes.recv().await.unwrap();
     }
     assert!(start.elapsed() < THROTTLE, "took {:?}", start.elapsed());
