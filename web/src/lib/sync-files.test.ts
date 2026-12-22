@@ -172,7 +172,11 @@ describe("the tree", () => {
       answer({ items: [item("a", "waiting"), item("b", "waiting"), item("z", "failed")] }),
       [],
     );
-    expect(pressingFirst({ dirs: [], files: mixed }).files.map((f) => f.path)).toEqual(["z", "a", "b"]);
+    expect(pressingFirst({ dirs: [], files: mixed }).files.map((f) => f.path)).toEqual([
+      "z",
+      "a",
+      "b",
+    ]);
   });
 
   it("is searched by every word in the path, without case", () => {

@@ -164,11 +164,9 @@ function DirContent({ dir, depth, rows, context, search }: RowsProps & { search:
       {dirs.slice(0, shown).map((d) => (
         <DirRow key={d.path} dir={d} depth={depth} rows={rows} context={context} search={search} />
       ))}
-      {files
-        .slice(0, shown)
-        .map((file) => (
-          <FileRow key={file.path} file={file} depth={depth} rows={rows} context={context} />
-        ))}
+      {files.slice(0, shown).map((file) => (
+        <FileRow key={file.path} file={file} depth={depth} rows={rows} context={context} />
+      ))}
       {next > 0 && (
         <tr className="border-t border-muted">
           <td colSpan={3} className={INDENT} style={indent(depth)}>
