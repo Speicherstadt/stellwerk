@@ -129,7 +129,8 @@ fn a_directory_is_searched_whatever_its_name_and_a_linked_one_never() {
 #[test]
 fn keeping_the_original_archives_the_copy() {
     let (dir, copy) = folder_with_conflict();
-    resolve(dir.path(), &copy, Keep::Original, "laptop", 0, &utc).unwrap();
+    let changed = resolve(dir.path(), &copy, Keep::Original, "laptop", 0, &utc).unwrap();
+    assert_eq!(changed, [copy.as_str()]);
     assert_eq!(
         std::fs::read_to_string(dir.path().join("src/config.ts")).unwrap(),
         "mine"
@@ -145,7 +146,8 @@ fn keeping_the_original_archives_the_copy() {
 #[test]
 fn keeping_the_copy_archives_the_original() {
     let (dir, copy) = folder_with_conflict();
-    resolve(dir.path(), &copy, Keep::Copy, "laptop", 0, &utc).unwrap();
+    let changed = resolve(dir.path(), &copy, Keep::Copy, "laptop", 0, &utc).unwrap();
+    assert_eq!(changed, [copy.as_str(), "src/config.ts"]);
     assert_eq!(
         std::fs::read_to_string(dir.path().join("src/config.ts")).unwrap(),
         "theirs"
@@ -165,7 +167,8 @@ fn keeping_the_copy_archives_the_original() {
 #[test]
 fn keeping_both_names_the_copy_after_its_device() {
     let (dir, copy) = folder_with_conflict();
-    resolve(dir.path(), &copy, Keep::Both, "büro pc", 0, &utc).unwrap();
+    let changed = resolve(dir.path(), &copy, Keep::Both, "büro pc", 0, &utc).unwrap();
+    assert_eq!(changed, [copy.as_str(), "src/config.büro-pc.ts"]);
     assert_eq!(
         std::fs::read_to_string(dir.path().join("src/config.ts")).unwrap(),
         "mine"

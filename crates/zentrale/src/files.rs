@@ -229,7 +229,9 @@ pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictC
     })
 }
 
-/// Resolves on the hub, rescans the folder there so Syncthing sends the result out at once.
+/// Resolves on the hub. The hub then rescans what changed, so Syncthing sends it out at once;
+/// nobody waits for that, and it is no failure of the resolving: without it, Syncthing finds the
+/// change by its watcher or its next full scan.
 pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Result<()> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
@@ -238,15 +240,11 @@ pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Resu
         .unwrap_or_else(|| "conflict".into());
     let root = root(app, folder);
     let copy_owned = copy.to_string();
-    tokio::task::spawn_blocking(move || {
+    let changed = tokio::task::spawn_blocking(move || {
         files::resolve(&root, &copy_owned, keep, &label, now(), &local_time::offset)
     })
     .await
     .map_err(|err| FilesError::Failed(err.to_string()))??;
-    app.hub_client()
-        .scan(&folder.syncthing_folder_id)
-        .await
-        .map_err(FilesError::from)?;
     let text = match keep {
         Keep::Original => "original",
         Keep::Copy => "copy",
@@ -256,7 +254,26 @@ pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Resu
         .store()
         .add_event(now(), None, Some(folder_id), "resolved", text)
         .await;
-    scan(app).await
+    tokio::spawn(rescan(
+        app.clone(),
+        folder.syncthing_folder_id.clone(),
+        changed,
+    ));
+    if let Err(err) = scan(app).await {
+        tracing::warn!(%err, "could not search for conflicts after resolving one");
+    }
+    Ok(())
+}
+
+/// Lässt das Syncthing des Hubs `paths` neu einlesen.
+async fn rescan(app: App, syncthing_folder_id: String, paths: Vec<String>) {
+    if let Err(err) = app
+        .hub_client()
+        .scan_paths(&syncthing_folder_id, &paths)
+        .await
+    {
+        tracing::warn!(%err, folder = %syncthing_folder_id, "could not rescan after resolving a conflict");
+    }
 }
 
 // The only test needs symbolic links, which Windows creates only with extra rights.

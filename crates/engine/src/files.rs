@@ -255,7 +255,8 @@ fn version_target(root: &Path, path: &str, now: i64, offset: &Offset) -> Result<
 }
 
 /// Resolves a conflict copy in place; Syncthing then sends the result to every device.
-/// `label` names the copy for [`Keep::Both`] (usually the device it came from).
+/// `label` names the copy for [`Keep::Both`] (usually the device it came from). Returns the paths
+/// in the folder that changed, for a rescan.
 pub fn resolve(
     root: &Path,
     copy: &str,
@@ -263,7 +264,7 @@ pub fn resolve(
     label: &str,
     now: i64,
     offset: &Offset,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let (original, _, _) = conflict_original(copy, offset)
         .ok_or_else(|| Error::Archive(format!("not a conflict copy: {copy}")))?;
     let relative = safe_relative(copy)?;
@@ -278,20 +279,26 @@ pub fn resolve(
             "conflict copy is gone or not a file: {copy}"
         )));
     }
-    match keep {
-        Keep::Original => archive(root, copy, now, offset).map(drop),
+    let renamed_to = match keep {
+        Keep::Original => {
+            archive(root, copy, now, offset)?;
+            None
+        }
         Keep::Copy => {
             if root.join(&original).exists() {
                 archive(root, &original, now, offset)?;
             }
-            let target = root.join(safe_relative(&original)?);
-            std::fs::rename(&copy_path, &target).map_err(io_at(&copy_path))
+            Some(original)
         }
-        Keep::Both => {
-            let target = root.join(safe_relative(&free_name(root, &original, label))?);
-            std::fs::rename(&copy_path, &target).map_err(io_at(&copy_path))
-        }
+        Keep::Both => Some(free_name(root, &original, label)),
+    };
+    if let Some(name) = &renamed_to {
+        let target = root.join(safe_relative(name)?);
+        std::fs::rename(&copy_path, &target).map_err(io_at(&copy_path))?;
     }
+    Ok(std::iter::once(copy.to_string())
+        .chain(renamed_to)
+        .collect())
 }
 
 /// `dir/name.label.ext`, or with a counter when that exists too.
