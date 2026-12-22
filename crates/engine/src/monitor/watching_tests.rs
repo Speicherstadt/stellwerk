@@ -214,3 +214,13 @@ async fn remote_changes_arrive_without_waiting_for_a_snapshot() {
     assert!(start.elapsed() < THROTTLE, "took {:?}", start.elapsed());
     assert_eq!(fake.count(SMALL), 1, "a remote change alone reads nothing");
 }
+
+#[tokio::test(start_paused = true)]
+async fn waiting_for_events_ends_with_the_next_full_read() {
+    let full_at = Instant::now();
+    assert_eq!(wait_secs(full_at), 30);
+    tokio::time::advance(Duration::from_secs(20)).await;
+    assert_eq!(wait_secs(full_at), 10);
+    tokio::time::advance(Duration::from_secs(20)).await;
+    assert_eq!(wait_secs(full_at), 0);
+}

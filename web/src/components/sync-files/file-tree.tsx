@@ -155,15 +155,16 @@ function DirRow({ dir, depth, rows, context, search }: RowsProps & { search: str
   );
 }
 
-/** Die Verzeichnisse, dann die Dateien eines Verzeichnisses, die auffälligen zuerst. */
+/** Die Verzeichnisse, dann die Dateien eines Verzeichnisses, je die auffälligen zuerst. */
 function DirContent({ dir, depth, rows, context, search }: RowsProps & { search: string }) {
   const { shown, next, more } = usePaged(PAGE, dir.dirs, dir.files);
+  const { dirs, files } = useMemo(() => pressingFirst(dir), [dir]);
   return (
     <>
-      {dir.dirs.slice(0, shown).map((d) => (
+      {dirs.slice(0, shown).map((d) => (
         <DirRow key={d.path} dir={d} depth={depth} rows={rows} context={context} search={search} />
       ))}
-      {pressingFirst(dir.files)
+      {files
         .slice(0, shown)
         .map((file) => (
           <FileRow key={file.path} file={file} depth={depth} rows={rows} context={context} />

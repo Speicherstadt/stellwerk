@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { it } from "vitest";
 import type { Device, Folder, Why } from "../../api/types";
 import { pathTree } from "../../lib/path-tree";
 import type { SyncFile } from "../../lib/sync-files";

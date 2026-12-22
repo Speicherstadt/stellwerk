@@ -40,7 +40,12 @@ const GZIP_FROM: usize = 1024;
 fn file(path: &str, gzip: bool) -> Option<Response> {
     let path = if path.is_empty() { "index.html" } else { path };
     let asset = Assets::get(path)?;
-    let mime = asset.metadata.mimetype().to_string();
+    let mime = asset.metadata.mimetype();
+    let hash = asset.metadata.sha256_hash();
+    Some(answer(path, mime, hash, asset.data.into_owned(), gzip))
+}
+
+fn answer(path: &str, mime: &str, hash: [u8; 32], data: Vec<u8>, gzip: bool) -> Response {
     // Vite puts a content hash into every file under assets/; index.html must always be fresh.
     let cache = if path.starts_with("assets/") {
         "public, max-age=31536000, immutable"
@@ -48,16 +53,15 @@ fn file(path: &str, gzip: bool) -> Option<Response> {
         "no-cache"
     };
     let headers = [
-        (header::CONTENT_TYPE, mime.clone()),
+        (header::CONTENT_TYPE, mime.to_string()),
         (header::CACHE_CONTROL, cache.to_string()),
         (header::VARY, "accept-encoding".to_string()),
     ];
-    if gzip && asset.data.len() >= GZIP_FROM && compressible(&mime) {
+    if gzip && data.len() >= GZIP_FROM && compressible(mime) {
         let encoding = [(header::CONTENT_ENCODING, "gzip")];
-        let body = compressed(asset.metadata.sha256_hash(), &asset.data);
-        return Some((headers, encoding, body).into_response());
+        return (headers, encoding, compressed(hash, &data)).into_response();
     }
-    Some((headers, asset.data.into_owned()).into_response())
+    (headers, data).into_response()
 }
 
 /// Text; images and fonts are compressed already.
@@ -139,5 +143,29 @@ mod tests {
         std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&*gzipped), &mut unpacked)
             .unwrap();
         assert_eq!(unpacked, data);
+    }
+
+    async fn sent(data: &[u8], gzip: bool) -> (HeaderMap, Bytes) {
+        let hash = [u8::try_from(data.len() % 251).unwrap(); 32];
+        let response = answer("assets/a.js", "text/javascript", hash, data.to_vec(), gzip);
+        let headers = response.headers().clone();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await;
+        (headers, body.unwrap())
+    }
+
+    /// Without the header, the browser would take the packed bytes for a script.
+    #[tokio::test]
+    async fn a_compressed_answer_says_so() {
+        let data = b"stellwerk ".repeat(500);
+        let (headers, body) = sent(&data, true).await;
+        assert_eq!(headers[header::CONTENT_ENCODING], "gzip");
+        assert_eq!(headers[header::VARY], "accept-encoding");
+        assert!(body.len() < data.len());
+        for (data, gzip) in [(&data[..], false), (b"short", true)] {
+            let (headers, body) = sent(data, gzip).await;
+            assert!(!headers.contains_key(header::CONTENT_ENCODING));
+            assert_eq!(headers[header::VARY], "accept-encoding");
+            assert_eq!(body, data);
+        }
     }
 }

@@ -17,9 +17,9 @@ use crate::syncthing_config::FolderConfig;
 
 /// At most one fresh read per second, as the plan's status messages need.
 pub const THROTTLE: Duration = Duration::from_secs(1);
-/// Read everything again after this long, whatever the events say.
+/// Read everything again after about this long, whatever the events say.
 const FULL_REFRESH: Duration = Duration::from_secs(30);
-/// How long to wait for events.
+/// How long to wait for events at most.
 const EVENTS_WAIT_SECS: u32 = 30;
 const RETRY: Duration = Duration::from_secs(5);
 /// Failed reads in a row before the monitor warns: one can fail while a folder is removed.
@@ -286,9 +286,15 @@ async fn forward_changes(client: &Client, changes: &mpsc::UnboundedSender<Vec<Re
     }
 }
 
-/// Keeps `snapshots` up to date until nobody listens.
+/// Keeps `snapshots` up to date until nobody listens. The IDs of a mask's events count up by one, so
+/// a gap means that some fell out of Syncthing's buffer: then everything is read.
 async fn follow(client: &Client, options: Options, snapshots: &watch::Sender<Snapshot>) {
-    let mut since = 0;
+    // Syncthing keeps events of a mask from its first request on (lib/api/api.go, `getEventSub`):
+    // ask once before the first read, or a change during it is lost.
+    let mut since = match client.events(0, EVENTS, 0).await {
+        Ok(events) => events.last().map_or(0, |event| event.id),
+        Err(_) => 0,
+    };
     let mut failures = 0_u32;
     let mut scope = Scope::All;
     let mut full_at = Instant::now();
@@ -296,7 +302,6 @@ async fn follow(client: &Client, options: Options, snapshots: &watch::Sender<Sna
         if full_at.elapsed() >= FULL_REFRESH {
             scope = Scope::All;
         }
-        let started = Instant::now();
         let last = snapshots.borrow().clone();
         let read = refresh(client, options, &last, &scope).await;
         note_failures(&mut failures, read.as_ref().err());
@@ -304,7 +309,8 @@ async fn follow(client: &Client, options: Options, snapshots: &watch::Sender<Sna
         let complete = read.is_ok();
         if let Ok(fresh) = read {
             if scope == Scope::All {
-                full_at = started;
+                // From its end on: a read that takes longer than that still gets a pause after it.
+                full_at = Instant::now();
             }
             snapshots.send_if_modified(|current| {
                 let modified = *current != fresh;
@@ -315,10 +321,16 @@ async fn follow(client: &Client, options: Options, snapshots: &watch::Sender<Sna
         if snapshots.is_closed() {
             return;
         }
-        match client.events(since, EVENTS, EVENTS_WAIT_SECS).await {
+        let wait = if complete {
+            wait_secs(full_at)
+        } else {
+            EVENTS_WAIT_SECS
+        };
+        match client.events(since, EVENTS, wait).await {
             Ok(events) => {
+                let gapless = events.first().is_some_and(|event| event.id == since + 1);
                 since = events.last().map_or(since, |event| event.id);
-                scope = if complete && !events.is_empty() {
+                scope = if complete && gapless {
                     Scope::of(&events)
                 } else {
                     Scope::All
@@ -332,6 +344,12 @@ async fn follow(client: &Client, options: Options, snapshots: &watch::Sender<Sna
             }
         }
     }
+}
+
+/// How long to wait for events, so that the next full read is not late.
+fn wait_secs(full_at: Instant) -> u32 {
+    let left = FULL_REFRESH.saturating_sub(full_at.elapsed()).as_secs();
+    u32::try_from(left).unwrap_or(EVENTS_WAIT_SECS)
 }
 
 /// Counts failed reads in a row and warns once there are [`FAILURES_TO_WARN`].
