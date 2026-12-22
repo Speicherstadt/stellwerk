@@ -190,6 +190,10 @@ async fn follow_zentrale(
         if matches!(result, Ok(End::Updated)) {
             return;
         }
+        // Kam die Sitzung zustande, ist der Ausfall davor vorbei: Die Pausen beginnen von vorn.
+        if session.feed.link() == Link::Connected {
+            pause = MIN_PAUSE;
+        }
         session
             .feed
             .update(|shown| shown.link = link_after(result.as_ref().ok()));
@@ -218,7 +222,8 @@ async fn follow_zentrale(
 
 /// How long to wait before connecting again after a session that `ended` (`None`: failed), and
 /// the pause for the failure after that: 1 s, doubling up to 30 s while connecting fails; a
-/// minute after being turned away. A session that ended without an error starts over at 1 s.
+/// minute after being turned away. A session that ended without an error starts over at 1 s, and
+/// so does one that was welcomed before it failed ([`follow_zentrale`]).
 fn backoff(ended: Option<&End>, pause: Duration) -> (Duration, Duration) {
     match ended {
         Some(End::Closed | End::Updated) => (MIN_PAUSE, MIN_PAUSE),
