@@ -330,7 +330,8 @@ quiet for 25 seconds.
 `src/api/types.ts` checks every response with Zod. `bun run dev:demo` starts the UI with fixtures
 (`src/demo/`) without a server. The Playwright tests in `e2e/` and the screenshots
 (`bun run screenshots` or **Actions → Update screenshots**) use the same demo mode, so they need
-neither Rust nor Syncthing.
+neither Rust nor Syncthing. What the demo cannot show, such as a lost connection or a failing
+server, is tested in `e2e/tests/server/` with the real build; the tests answer its requests.
 
 ## Live status and activity { #live-status-und-aktivitat }
 
