@@ -269,3 +269,48 @@ async fn a_conflict_is_resolved_even_if_the_hub_cannot_scan() {
     assert_eq!(log(&app, "resolved").await, ["original"]);
     assert!(app.conflicts().is_empty(), "the UI no longer shows it");
 }
+
+/// Nach „Kopie behalten“ hat die zweite Kopie ein anderes Original; die Liste zeigt das bald und
+/// nicht erst mit der nächsten Suche nach 30 Sekunden.
+#[tokio::test]
+async fn resolving_makes_the_watch_search_again_soon() {
+    let dir = tempfile::tempdir().unwrap();
+    let (hub, _) = fake_hub(StatusCode::OK).await;
+    let app = app_without_syncthing(dir.path(), &hub).await;
+    let (folder, root) = folder_with_conflict(&app).await;
+    let second = "notes/plan.sync-conflict-20261222-090000-ABCDEFG.txt";
+    std::fs::write(root.join(second), "second").unwrap();
+    let watch = tokio::spawn(files::watch(app.clone()));
+    wait_for("both copies", || async {
+        (app.conflicts().get(&folder.id)?.len() == 2).then_some(())
+    })
+    .await;
+
+    files::resolve(&app, &folder.id, COPY, Keep::Copy)
+        .await
+        .unwrap();
+    let kept = u64::try_from("copy".len()).unwrap();
+    let searched = wait_for("the new original", || async {
+        (app.conflicts().get(&folder.id)?.first()?.original_size == Some(kept)).then_some(())
+    });
+    tokio::time::timeout(Duration::from_secs(10), searched)
+        .await
+        .expect("the search should not wait for its interval");
+    watch.abort();
+}
+
+/// Holt jemand die Kopie aus den Versionen zurück, ist der Konflikt wieder da.
+#[tokio::test]
+async fn a_copy_put_back_is_shown_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (hub, _) = fake_hub(StatusCode::OK).await;
+    let app = app_without_syncthing(dir.path(), &hub).await;
+    let (folder, root) = folder_with_conflict(&app).await;
+    files::scan(&app).await.unwrap();
+    files::resolve(&app, &folder.id, COPY, Keep::Original)
+        .await
+        .unwrap();
+    std::fs::write(root.join(COPY), "copy").unwrap();
+    files::scan(&app).await.unwrap();
+    assert_eq!(app.conflicts().get(&folder.id).map(Vec::len), Some(1));
+}

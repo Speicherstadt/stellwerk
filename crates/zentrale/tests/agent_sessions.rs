@@ -277,11 +277,14 @@ async fn a_running_zentrale_keeps_noting_who_is_online() {
     let agent = FakeAgent::connect(zentrale.addr).await;
     store.touch_device(&device, 1).await.unwrap();
 
-    wait_for("last_seen to be current", || async {
+    // Nach 90 s trennt die Zentrale den stummen Agenten und schreibt `last_seen` dabei selbst.
+    let noted = wait_for("last_seen to be current", || async {
         let seen = store.device(&device).await.ok()?.last_seen?;
         (seen >= connected).then_some(())
-    })
-    .await;
+    });
+    tokio::time::timeout(Duration::from_secs(20), noted)
+        .await
+        .expect("last_seen should be noted while connected");
     agent.close().await;
     zentrale.stop().await.unwrap();
 }
