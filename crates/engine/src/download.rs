@@ -27,11 +27,7 @@ pub async fn ensure_syncthing(cache_dir: &Path) -> Result<PathBuf> {
     }
 
     tracing::info!(url = asset.url(), "downloading Syncthing");
-    let archive = reqwest::get(asset.url())
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
+    let archive = fetch(&asset.url()).await?;
     check_sha256(&asset.file_name(), &archive, asset.sha256)?;
 
     let files = tokio::task::spawn_blocking(move || extract(&asset, &archive))
@@ -42,6 +38,11 @@ pub async fn ensure_syncthing(cache_dir: &Path) -> Result<PathBuf> {
         write_atomically(&dir.join(name), &contents, name == asset.binary)?;
     }
     Ok(binary)
+}
+
+async fn fetch(url: &str) -> Result<Vec<u8>> {
+    let response = reqwest::get(url).await?.error_for_status()?;
+    Ok(response.bytes().await?.to_vec())
 }
 
 /// Fails unless `data` has the expected SHA-256 (lower-case hex).
@@ -166,6 +167,8 @@ fn make_executable(_: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -176,6 +179,45 @@ mod tests {
             check_sha256("x", b"x", empty),
             Err(Error::Checksum { .. })
         ));
+    }
+
+    /// Ein Server, der `chunks` Stücke zu je einem Byte im Abstand von 30 s schickt und danach
+    /// schweigt; angekündigt sind zehn.
+    async fn slow_server(chunks: usize) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 1024]).await.unwrap();
+            let head = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n";
+            socket.write_all(head.as_bytes()).await.unwrap();
+            for _ in 0..chunks {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                socket.write_all(b"x").await.unwrap();
+            }
+            std::future::pending::<()>().await;
+        });
+        url
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_download_that_stalls_ends_with_an_error() {
+        for chunks in [0, 3] {
+            let url = slow_server(chunks).await;
+            let ended = tokio::time::timeout(Duration::from_secs(600), fetch(&url)).await;
+            assert!(
+                matches!(ended, Ok(Err(_))),
+                "after {chunks} bytes: {ended:?}"
+            );
+        }
+    }
+
+    /// Fünf Minuten für zehn Bytes: langsam, aber es geht voran.
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_download_gets_through() {
+        let url = slow_server(10).await;
+        assert_eq!(fetch(&url).await.unwrap(), b"xxxxxxxxxx");
     }
 
     #[cfg(unix)]
