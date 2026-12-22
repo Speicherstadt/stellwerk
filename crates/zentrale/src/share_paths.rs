@@ -55,8 +55,8 @@ fn overlap(a: &str, b: &str, os: &str) -> bool {
     a.iter().zip(&b).all(|(a, b)| a == b)
 }
 
-/// The components of a path, a leading `/` as one of its own. Windows and macOS ignore case by
-/// default, and Windows separates with both slashes.
+/// The components of a path, a leading `/` as one of its own, `.` and `..` resolved. Windows and
+/// macOS ignore case by default, and Windows separates with both slashes.
 fn parts(path: &str, os: &str) -> Vec<String> {
     let windows = os == "windows";
     let separator = |c: char| c == '/' || (windows && c == '\\');
@@ -65,12 +65,24 @@ fn parts(path: &str, os: &str) -> Vec<String> {
     } else {
         path.to_string()
     };
-    let root = path.starts_with(separator).then(|| "/".to_string());
-    let names = path
-        .split(separator)
+    let root: Vec<String> = path
+        .starts_with(separator)
+        .then(|| "/".to_string())
+        .into_iter()
+        .collect();
+    path.split(separator)
         .filter(|name| !matches!(*name, "" | "."))
-        .map(str::to_string);
-    root.into_iter().chain(names).collect()
+        .fold(root, |mut parts, name| {
+            match (name, parts.last().map(String::as_str)) {
+                ("..", Some("/")) => {}
+                // What lies above the home directory is not known here.
+                ("..", Some(last)) if last != "~" && last != ".." => {
+                    parts.pop();
+                }
+                _ => parts.push(name.to_string()),
+            }
+            parts
+        })
 }
 
 /// `path` with a leading `~` replaced by the home directory that `other` lies in. The Zentrale
@@ -86,13 +98,16 @@ fn expand_home(path: &[String], other: &[String], os: &str) -> Vec<String> {
 }
 
 /// The home directory an absolute path lies in, by where the systems keep them; for a path
-/// outside of all of them the usual place, with an unknown user.
+/// outside of all of them the usual place, with an unknown user. `/Users/Shared` and
+/// `C:\Users\Public` lie there too, but are nobody's home.
 fn home_of(path: &[String], os: &str) -> Vec<String> {
     let path: Vec<&str> = path.iter().map(String::as_str).collect();
     let home = match (os, path.as_slice()) {
-        ("windows", [drive, "users", user, ..]) => vec![*drive, "users", *user],
+        ("windows", [drive, "users", user, ..]) if *user != "public" => {
+            vec![*drive, "users", *user]
+        }
         ("windows", _) => vec!["c:", "users", "~"],
-        ("macos", ["/", "users", user, ..]) => vec!["/", "users", *user],
+        ("macos", ["/", "users", user, ..]) if *user != "shared" => vec!["/", "users", *user],
         ("macos", _) => vec!["/", "users", "~"],
         (_, ["/", "root", ..]) => vec!["/", "root"],
         (_, ["/", "home", user, ..]) => vec!["/", "home", *user],

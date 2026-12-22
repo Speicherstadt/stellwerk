@@ -14,8 +14,9 @@ export async function saveNewFolder(
   onCreated: (folder: Folder) => void,
 ): Promise<void> {
   const folder = created ?? (await api.createFolder(label));
-  if (!created) onCreated(folder);
-  if (created && label.trim() !== created.label) await api.updateFolder(created.id, { label });
+  // The name may have changed in every try so far, so it is always sent again.
+  if (created) await api.updateFolder(created.id, { label });
+  else onCreated(folder);
   if (!device) return;
   await api.applyShares([
     {
