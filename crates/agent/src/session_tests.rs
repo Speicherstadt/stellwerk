@@ -95,6 +95,20 @@ async fn a_silent_zentrale_counts_as_lost() {
     assert!(ended.expect("the session noticed the silence").is_err());
 }
 
+/// Takes the connection and never answers the WebSocket handshake, like a proxy whose Zentrale
+/// hangs.
+#[tokio::test]
+async fn a_zentrale_that_never_answers_the_handshake_counts_as_lost() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let _silent = tokio::spawn(async move {
+        let _open = listener.accept().await.unwrap();
+        std::future::pending::<()>().await;
+    });
+    let ended = tokio::time::timeout(Duration::from_secs(5), session(url)).await;
+    assert!(ended.expect("the session noticed the silence").is_err());
+}
+
 #[tokio::test]
 async fn pings_keep_a_quiet_connection_open() {
     let (pings_tx, pings_rx) = tokio::sync::oneshot::channel();
@@ -328,6 +342,9 @@ async fn a_running_search_does_not_hold_up_a_browse_request() {
     running.abort();
     assert_eq!(first, 2, "the listing should not wait for the search");
 }
+
+#[path = "session_retry_tests.rs"]
+mod retry;
 
 #[path = "session_tray_tests.rs"]
 mod tray;
