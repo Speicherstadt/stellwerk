@@ -45,7 +45,7 @@ export function PairDialog({ variant = "outline" }: { variant?: "outline" | "def
 function PairDialogContent({ onDone }: { onDone: () => void }) {
   const [tab, setTab] = useState<Tab>("linux");
   const [phone, setPhone] = useState<Device | undefined>();
-  const agent = useAgentPairing(tab !== "android");
+  const agent = useAgentPairing();
   return (
     <DialogContent
       title={m.pair_device()}
@@ -53,7 +53,7 @@ function PairDialogContent({ onDone }: { onDone: () => void }) {
     >
       {phone ? (
         <PhoneSetup device={phone} onDone={onDone} />
-      ) : agent.device ? (
+      ) : agent.device && tab !== "android" ? (
         <NewDevice device={agent.device} onDone={onDone} />
       ) : (
         <Tabs.Root
@@ -91,8 +91,8 @@ function OsTabs() {
   );
 }
 
-/** A code for an agent, and the device that signed in with it while the dialog is `waiting`. */
-function useAgentPairing(waiting: boolean) {
+/** A code for an agent, and the device once it signed in with it. */
+function useAgentPairing() {
   // A query, not an effect: one code per opened dialog, also under StrictMode; dropped on close.
   const enrollment = useQuery({
     queryKey: ["new-enrollment"],
@@ -107,11 +107,11 @@ function useAgentPairing(waiting: boolean) {
   const status = useQuery({
     queryKey: ["enrollment", code],
     queryFn: () => api.enrollmentStatus(code ?? ""),
-    enabled: waiting && code !== undefined && !expired,
+    enabled: code !== undefined && !expired,
     refetchInterval: (query) => (query.state.data?.device ? false : 2_000),
   });
   return {
-    device: waiting ? status.data?.device : undefined,
+    device: status.data?.device,
     enrollment: enrollment.data,
     expired,
     onNewCode: () => void enrollment.refetch(),
