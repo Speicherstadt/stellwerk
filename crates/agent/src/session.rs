@@ -41,6 +41,14 @@ pub enum End {
     Updated,
 }
 
+/// Wie eine Sitzung endete.
+#[derive(Debug)]
+pub struct Ended {
+    /// Die Zentrale hatte den Agenten eingelassen.
+    pub welcomed: bool,
+    pub how: anyhow::Result<End>,
+}
+
 /// How the agent notices a connection that died without a word (suspend, NAT timeout, Wi-Fi
 /// roaming), which TCP alone notices only after hours: it pings `every` so often, and a
 /// connection without any frame from the Zentrale for `silence` counts as lost.
@@ -69,9 +77,9 @@ pub async fn run(
     status: &mut watch::Receiver<Snapshot>,
     feed: &Feed,
     heartbeat: Heartbeat,
-) -> anyhow::Result<End> {
+) -> Ended {
     let mut applying = Applying::new(syncthing.clone(), data_dir, heartbeat.lists);
-    let ended = follow(
+    let how = follow(
         data_dir,
         config,
         &mut applying,
@@ -81,8 +89,22 @@ pub async fn run(
         heartbeat,
     )
     .await;
+    let welcomed = feed.link() == Link::Connected;
+    // Vor dem Warten: Tray und Statusdatei sollen die Trennung gleich zeigen.
+    feed.update(|shown| shown.link = link_after(how.as_ref().ok()));
     applying.settle(heartbeat.silence).await;
-    ended
+    Ended { welcomed, how }
+}
+
+/// Die Verbindung nach einer Sitzung, die so `ended` (`None`: gescheitert). Nach einer Abweisung
+/// bleibt der Grund stehen, bis der nächste Versuch durchkommt.
+fn link_after(ended: Option<&End>) -> Link {
+    match ended {
+        Some(End::Rejected(reason)) => Link::Rejected {
+            reason: reason.clone(),
+        },
+        Some(End::Closed | End::Updated) | None => Link::Offline,
+    }
 }
 
 #[expect(

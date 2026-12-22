@@ -15,8 +15,8 @@ use stellwerk_engine::pin::SYNCTHING_VERSION;
 use stellwerk_engine::process::{Instance, SpawnOptions, free_port, start};
 
 use crate::config::{self, AgentConfig};
-use crate::session::{self, End, Report};
-use crate::status::{Feed, Link};
+use crate::session::{self, End, Ended, Report};
+use crate::status::Feed;
 use crate::status_file;
 
 /// Where the agent's Syncthing accepts sync connections.
@@ -183,7 +183,7 @@ async fn follow_zentrale(
     let mut pause = MIN_PAUSE;
     let mut last_problem: Option<String> = None;
     loop {
-        let result = session::run(
+        let Ended { welcomed, how } = session::run(
             session.data_dir,
             config,
             session.client,
@@ -193,17 +193,14 @@ async fn follow_zentrale(
             session::HEARTBEAT,
         )
         .await;
-        if matches!(result, Ok(End::Updated)) {
+        if matches!(how, Ok(End::Updated)) {
             return;
         }
         // Kam die Sitzung zustande, ist der Ausfall davor vorbei: Die Pausen beginnen von vorn.
-        if session.feed.link() == Link::Connected {
+        if welcomed {
             pause = MIN_PAUSE;
         }
-        session
-            .feed
-            .update(|shown| shown.link = link_after(result.as_ref().ok()));
-        let problem = match &result {
+        let problem = match &how {
             Ok(End::Closed | End::Updated) => None,
             Ok(End::Rejected(reason)) => {
                 Some(format!("the Zentrale turned the agent away: {reason}"))
@@ -220,7 +217,7 @@ async fn follow_zentrale(
             }
         }
         last_problem = problem;
-        let (wait, next) = backoff(result.as_ref().ok(), pause);
+        let (wait, next) = backoff(how.as_ref().ok(), pause);
         pause = next;
         tokio::time::sleep(wait).await;
     }
@@ -235,17 +232,6 @@ fn backoff(ended: Option<&End>, pause: Duration) -> (Duration, Duration) {
         Some(End::Closed | End::Updated) => (MIN_PAUSE, MIN_PAUSE),
         Some(End::Rejected(_)) => (REJECTED_PAUSE, MIN_PAUSE),
         None => (pause, (pause * 2).min(MAX_PAUSE)),
-    }
-}
-
-/// Die Verbindung nach einer Sitzung, die so `ended` (`None`: gescheitert). Nach einer Abweisung
-/// bleibt der Grund stehen, bis der nächste Versuch durchkommt.
-fn link_after(ended: Option<&End>) -> Link {
-    match ended {
-        Some(End::Rejected(reason)) => Link::Rejected {
-            reason: reason.clone(),
-        },
-        Some(End::Closed | End::Updated) | None => Link::Offline,
     }
 }
 

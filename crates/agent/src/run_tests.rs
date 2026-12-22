@@ -1,4 +1,5 @@
 use super::*;
+use crate::status::Link;
 
 fn offline_config(server: String) -> AgentConfig {
     AgentConfig {
@@ -58,19 +59,6 @@ fn waits_after_failures(count: usize) -> Vec<u64> {
 #[test]
 fn failures_wait_one_second_then_double_up_to_thirty() {
     assert_eq!(waits_after_failures(7), [1, 2, 4, 8, 16, 30, 30]);
-}
-
-#[test]
-fn the_link_after_a_session_says_why_it_ended() {
-    let rejected = End::Rejected("unknown device".into());
-    assert_eq!(
-        link_after(Some(&rejected)),
-        Link::Rejected {
-            reason: "unknown device".into()
-        }
-    );
-    assert_eq!(link_after(Some(&End::Closed)), Link::Offline);
-    assert_eq!(link_after(None), Link::Offline);
 }
 
 /// Eine Abweisung erreicht das Tray-Icon, mit ihrem Grund, während der Agent eine Minute

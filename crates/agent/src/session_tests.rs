@@ -83,6 +83,7 @@ async fn session_feeding(
         heartbeat,
     )
     .await
+    .how
 }
 
 #[tokio::test]
@@ -314,6 +315,19 @@ async fn a_running_search_does_not_hold_up_a_browse_request() {
         .unwrap();
     running.abort();
     assert_eq!(first, 2, "the listing should not wait for the search");
+}
+
+#[test]
+fn the_link_after_a_session_says_why_it_ended() {
+    let rejected = End::Rejected("unknown device".into());
+    assert_eq!(
+        link_after(Some(&rejected)),
+        Link::Rejected {
+            reason: "unknown device".into()
+        }
+    );
+    assert_eq!(link_after(Some(&End::Closed)), Link::Offline);
+    assert_eq!(link_after(None), Link::Offline);
 }
 
 #[path = "session_retry_tests.rs"]

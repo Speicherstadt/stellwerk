@@ -18,8 +18,9 @@ use crate::local_ignores;
 /// das niemand kürzt.
 const RETRY_MAX: Duration = Duration::from_secs(3600);
 
-/// Ein Anwenden, das läuft. Es wird nie abgebrochen: Syncthing führt eine angefangene Anfrage auch
-/// ohne Empfänger aus, und sie könnte nach denen des nächsten Zustands ankommen.
+/// Ein Anwenden, das läuft. Ein neuer Zustand bricht es nicht ab: Syncthing führt eine angefangene
+/// Anfrage auch ohne Empfänger aus, und sie könnte nach denen des nächsten ankommen. Nur am Ende der
+/// Sitzung ist das Warten begrenzt ([`Applying::settle`]).
 struct Attempt {
     /// Dem Server melden, auch wenn die Fehler dieselben sind: ein neuer Zustand oder neue Listen.
     announce: bool,
