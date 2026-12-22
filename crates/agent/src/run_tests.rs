@@ -116,14 +116,16 @@ fn a_rejection_or_a_closed_session_starts_over() {
 }
 
 /// Ein langer Ausfall lässt die Pause wachsen; eine Sitzung, die danach zustande kam, beginnt
-/// wieder unten, auch wenn sie mit einem Fehler endet (Standby, Router neu gestartet).
-#[tokio::test(start_paused = true)]
+/// wieder unten, auch wenn sie mit einem Fehler endet (Standby, Router neu gestartet). Mit echter
+/// Uhr: Eine angehaltene springt zur nächsten Frist, während noch Daten unterwegs sind.
+#[tokio::test]
 async fn a_session_that_was_welcomed_starts_the_pauses_over() {
     use futures_util::{SinkExt, StreamExt};
     use stellwerk_protocol::messages::ServerMessage;
     use tokio_tungstenite::tungstenite::Message;
 
-    const REFUSED: usize = 7;
+    /// Pausen von 1, 2 und 4 s; die nächste wäre 8 s lang.
+    const REFUSED: usize = 3;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let server = format!("http://{}", listener.local_addr().unwrap());
     let zentrale = async move {
