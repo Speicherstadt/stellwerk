@@ -145,8 +145,8 @@ fn run_session(url: String, syncthing: &Syncthing) -> tokio::task::JoinHandle<()
     })
 }
 
-/// Die Zentrale schickt denselben Zustand nicht noch einmal. Sie trägt aber jeden gemeldeten
-/// Fehler ein und schickt einen Webhook: gemeldet wird nur, was sich ändert.
+/// Die Zentrale schickt denselben Zustand nicht noch einmal, also wiederholt der Agent ihn;
+/// gemeldet wird nur, was sich ändert.
 #[tokio::test]
 async fn a_failed_state_is_tried_again_and_reported_when_its_errors_change() {
     let syncthing = Syncthing::start(Mood::Broken("disk full")).await;
