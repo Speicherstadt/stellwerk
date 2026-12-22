@@ -28,11 +28,19 @@ fn default_paths_work_on_windows_and_stay_below_stellwerk() {
         ("CON", "_CON"),
         ("aux.txt", "_aux.txt"),
         ("lpt1", "_lpt1"),
+        ("com¹", "_com¹"),
+        ("con .txt", "_con .txt"),
         ("Console", "Console"),
+        ("\u{feff}Fotos", "\u{feff}Fotos"),
+        ("\u{85}Fotos", "Fotos"),
         ("..", "folder"),
         (" . ", "folder"),
     ] {
-        assert_eq!(default_path(label), format!("~/Stellwerk/{name}"), "{label:?}");
+        assert_eq!(
+            default_path(label),
+            format!("~/Stellwerk/{name}"),
+            "{label:?}"
+        );
     }
 }
 

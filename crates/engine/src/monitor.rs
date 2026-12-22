@@ -26,7 +26,7 @@ const RETRY: Duration = Duration::from_secs(5);
 const FAILURES_TO_WARN: u32 = 3;
 
 /// The events that change what a snapshot shows (lib/events/events.go).
-const EVENTS: &str = "StateChanged,FolderSummary,FolderErrors,FolderCompletion,\
+const EVENTS: &str = "StateChanged,FolderSummary,FolderErrors,FolderCompletion,FolderWatchStateChanged,\
                       LocalIndexUpdated,RemoteIndexUpdated,DeviceConnected,\
                       DeviceDisconnected,ConfigSaved,PendingDevicesChanged,\
                       ClusterConfigReceived";
@@ -57,6 +57,7 @@ pub struct Options {
 pub struct FolderSummary {
     pub state: String,
     pub error: String,
+    pub watch_error: String,
     pub errors: u64,
     pub global_files: u64,
     pub global_bytes: u64,
@@ -114,10 +115,15 @@ fn local_changes_on_hub(summary: &FolderSummary, need_items: u64) -> u64 {
     summary.receive_only_total_items.saturating_sub(added)
 }
 
+/// How a watch error ends when a directory vanished while Syncthing set the watching up. It tries
+/// again after a minute (lib/model/folder.go, `monitorWatch`), so nobody has to act.
+const VANISHED: &str = "no such file or directory";
+
 pub fn folder_status(folder: &str, summary: &FolderSummary) -> FolderStatus {
     let need_items = summary
         .need_total_items
         .saturating_sub(summary.need_deletes);
+    let some = |text: &String| (!text.is_empty()).then(|| text.clone());
     FolderStatus {
         folder: folder.to_string(),
         state: sync_state(&summary.state),
@@ -129,7 +135,8 @@ pub fn folder_status(folder: &str, summary: &FolderSummary) -> FolderStatus {
         local_changes: Some(summary.receive_only_total_items),
         local_changes_on_hub: Some(local_changes_on_hub(summary, need_items)),
         errors: summary.errors,
-        error: (!summary.error.is_empty()).then(|| summary.error.clone()),
+        error: some(&summary.error),
+        watch_error: some(&summary.watch_error).filter(|text| !text.ends_with(VANISHED)),
     }
 }
 

@@ -22,7 +22,11 @@ it.each([
   ["CON", "_CON"],
   ["aux.txt", "_aux.txt"],
   ["lpt1", "_lpt1"],
+  ["com¹", "_com¹"],
+  ["con .txt", "_con .txt"],
   ["Console", "Console"],
+  ["\u{feff}Fotos", "\u{feff}Fotos"],
+  ["\u{85}Fotos", "Fotos"],
   ["..", "folder"],
   [" . ", "folder"],
 ])("shows the default path of %j as the server builds it", (label, name) => {

@@ -88,8 +88,16 @@ fn only_remote_changes_are_picked_from_events() {
 #[test]
 fn a_folder_syncthing_cannot_watch_says_why() {
     let read = |json: &str| folder_status("f", &serde_json::from_str(json).unwrap());
-    let status = read(r#"{"state": "idle", "watchError": "no space left on device"}"#);
-    assert_eq!(status.watch_error.as_deref(), Some("no space left on device"));
+    let status = read(r#"{"state": "idle", "watchError": "Please increase inotify limits"}"#);
+    assert_eq!(
+        status.watch_error.as_deref(),
+        Some("Please increase inotify limits")
+    );
     assert_eq!(status.error, None);
-    assert_eq!(read(r#"{"state": "idle", "watchError": ""}"#).watch_error, None);
+    assert_eq!(
+        read(r#"{"state": "idle", "watchError": ""}"#).watch_error,
+        None
+    );
+    let vanished = r#"{"watchError": "lstat /d/tmp92: no such file or directory"}"#;
+    assert_eq!(read(vanished).watch_error, None);
 }

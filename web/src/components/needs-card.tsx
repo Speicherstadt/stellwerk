@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   CircleDot,
+  EyeOff,
   MonitorUp,
   Radar,
   Smartphone,
@@ -17,6 +18,9 @@ import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+
+/** What to do when Syncthing cannot watch a folder. */
+const UNWATCHED_HELP = "https://speicherstadt.org/stellwerk/troubleshooting.html#unwatched";
 
 /** The warning colour sits on the button only; the row itself stays calm. */
 const actionClass = "border-warn-border bg-warn text-warn-foreground hover:bg-warn/70";
@@ -42,6 +46,35 @@ function updatesText(devices: Device[], zentrale: string): string {
   }
   const names = devices.map((d) => d.name).join(", ");
   return m.needs_updates({ count: devices.length, devices: names, to: zentrale });
+}
+
+/** An error in a folder, or that Syncthing cannot watch it. */
+function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatched" }> }) {
+  const said = { folder: need.folder.label, device: need.device, message: need.message };
+  if (need.kind === "error") {
+    return (
+      <Row
+        icon={<TriangleAlert className="size-4" aria-hidden="true" />}
+        text={m.needs_error(said)}
+        action={
+          <Link to="/folders/$folderId" params={{ folderId: need.folder.id }}>
+            {m.needs_error_action()}
+          </Link>
+        }
+      />
+    );
+  }
+  return (
+    <Row
+      icon={<EyeOff className="size-4" aria-hidden="true" />}
+      text={m.needs_unwatched(said)}
+      action={
+        <a href={UNWATCHED_HELP} target="_blank" rel="noreferrer">
+          {m.needs_unwatched_action()}
+        </a>
+      }
+    />
+  );
 }
 
 function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
@@ -75,21 +108,8 @@ function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
         />
       );
     case "error":
-      return (
-        <Row
-          icon={warn}
-          text={m.needs_error({
-            folder: need.folder.label,
-            device: need.device,
-            message: need.message,
-          })}
-          action={
-            <Link to="/folders/$folderId" params={{ folderId: need.folder.id }}>
-              {m.needs_error_action()}
-            </Link>
-          }
-        />
-      );
+    case "unwatched":
+      return <FolderProblem need={need} />;
     case "kept":
       return (
         <Row

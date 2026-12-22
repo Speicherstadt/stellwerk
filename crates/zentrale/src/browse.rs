@@ -111,14 +111,16 @@ pub async fn ask(
 ) -> Result<Answer, BrowseError> {
     let jobs = jobs.ok_or(BrowseError::Offline)?;
     let (reply, answer) = oneshot::channel();
-    jobs.send(Job { request, reply })
+    // The queue may be full because the connection hangs, so it counts towards the timeout.
+    let answered = async {
+        let sent = jobs.send(Job { request, reply }).await;
+        sent.map_err(|_| BrowseError::Offline)?;
+        let result = answer.await.map_err(|_| BrowseError::Offline)?;
+        result.map_err(BrowseError::Failed)
+    };
+    tokio::time::timeout(timeout, answered)
         .await
-        .map_err(|_| BrowseError::Offline)?;
-    match tokio::time::timeout(timeout, answer).await {
-        Ok(Ok(result)) => result.map_err(BrowseError::Failed),
-        Ok(Err(_)) => Err(BrowseError::Offline),
-        Err(_) => Err(BrowseError::NoAnswer),
-    }
+        .unwrap_or(Err(BrowseError::NoAnswer))
 }
 
 /// The directory from a browse answer.

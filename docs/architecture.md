@@ -348,6 +348,8 @@ so do events missing from Syncthing's buffer and about 30 seconds without a full
   device itself can tell them apart, so its `status` also contains `need_items` and
   `local_changes`, and the UI shows “In sync, 1,903 local changes” instead of “Receiving”. Older
   agents leave both out; the UI then keeps the hub's numbers.
+- When Syncthing cannot watch a folder (`watchError`, e.g. the limit of inotify), the status says so
+  as `watch_error`, and the overview lists it under “Needs you”: changes then wait for the next scan.
 - Changes arriving at the hub (`RemoteChangeDetected`, with the short ID of the device that made
   them) come through a request of their own, so a large sync does not push them out of Syncthing's
   buffer of 1,000 events. They are counted per device and folder over 30 seconds and written to the
