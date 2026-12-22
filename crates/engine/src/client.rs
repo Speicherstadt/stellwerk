@@ -7,7 +7,7 @@ use reqwest::{Method, RequestBuilder, Url};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, repeatable};
 use crate::monitor::{CompletionReply, Event, FolderSummary};
 use crate::out_of_sync::{FileErrors, FileInfo, FileReply, LocalChanged, Need};
 use crate::syncthing_config::{Actual, Config, DeviceConfig, FolderConfig};
@@ -70,7 +70,7 @@ impl Client {
         }
     }
 
-    /// `GET /rest/system/ping`. Nur JSON zählt: Während einer Migration beantwortet Syncthing jeden
+    /// `GET /rest/system/ping`. Nur JSON zählt: Während einer Migration der Datenbank beantwortet Syncthing jeden
     /// Pfad mit 200 und einem Text (cmd/syncthing/main.go, `migratingAPI`).
     pub async fn ping(&self) -> Result<()> {
         self.get_json::<BTreeMap<String, String>>(&["rest", "system", "ping"])
@@ -363,7 +363,7 @@ impl Client {
             method,
             path: url.path().to_string(),
             status,
-            body: response.text().await.unwrap_or_default(),
+            body: repeatable(&response.text().await.unwrap_or_default()),
         })
     }
 
