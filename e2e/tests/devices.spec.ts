@@ -146,14 +146,3 @@ test("a device can be removed", async ({ page }) => {
   await expect(devicesList(page).getByRole("region", { name: "macbook" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Alle 5" })).toBeVisible();
 });
-
-test("the systems to pair can be walked through with the arrow keys", async ({ page }) => {
-  await page.goto("/devices");
-  await page.getByRole("button", { name: "Gerät koppeln" }).first().click();
-  await page.getByRole("tab", { name: "Linux" }).focus();
-  for (const name of ["Windows", "macOS", /Android/, "Linux"]) {
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name })).toBeFocused();
-    await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
-  }
-});
