@@ -82,6 +82,20 @@ test("every device column is equally wide, a long name is cut and in the title",
   expect(new Set(boxes.map((box) => Math.round(box?.width ?? 0))).size).toBe(1);
 });
 
+test("with more devices than fit, the folder column keeps its width and the matrix scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  const folders = await table.getByRole("columnheader").first().boundingBox();
+  expect(Math.round(folders?.width ?? 0)).toBe(220);
+  const hidden = await table.evaluate(({ parentElement: box }) =>
+    box ? box.scrollWidth - box.clientWidth : 0,
+  );
+  expect(hidden).toBeGreaterThan(0);
+});
+
 test("the matrix has no scrollbar while its columns fit", async ({ page }) => {
   page.on("dialog", (dialog) => dialog.accept());
   await page.setViewportSize({ width: 1600, height: 1000 });
