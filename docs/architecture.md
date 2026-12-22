@@ -456,12 +456,26 @@ and end to end in `crates/zentrale/tests/why.rs`.
 `stellwerk-agent run` loads `agent.json`, starts its Syncthing (on first start it downloads the
 pinned release), starts the monitor and connects to the server. It pings the server every 30
 seconds and considers the connection lost when nothing at all has come back for 90 seconds, so a
-connection that silently dropped (standby, NAT timeout) gets noticed. A lost connection is retried
-after 1 second, doubling up to 30 seconds; after `rejected` it waits a minute. Syncthing keeps
+connection that silently dropped (standby, NAT timeout) gets noticed; connecting has the same limit.
+A lost connection is retried after 1 second, doubling up to 30 seconds and starting over once the
+server has welcomed the agent; after `rejected` it waits a minute. Syncthing keeps
 running while the server is unreachable, so syncing with the hub continues with the last applied
 state. Syncthing runs with `--no-restart`: if it exits (a crash or a restart requested through its
 API), the agent exits with an error and the service manager restarts both. The server does the
 same with the hub Syncthing and leaves the restart to Docker or systemd.
+
+After an update, Syncthing may first migrate its database, before its API exists; stopping it then
+rolls the migration back. The engine (`process::start`) therefore waits up to 30 minutes for the
+API while Syncthing runs, and logs that every minute. The page Syncthing serves during the migration
+from its old database format (`migratingAPI` in cmd/syncthing/main.go) answers every path with
+`200`, so only a JSON answer to the ping counts as the API.
+
+The agent applies the desired state next to the connection (`crates/agent/src/applying.rs`), so a
+slow Syncthing doesn't hold up the heartbeat. A state that arrives meanwhile waits for the running
+attempt, and only the newest one follows. After errors the agent tries the last state again, after
+10 seconds and then with doubling pauses up to an hour, because the server doesn't send it a second
+time. It repeats `applied` only when the errors changed or are gone: the server records every
+reported error in the activity log and sends a webhook.
 
 Before applying a desired state, the agent adds the exclusions that other programs on the device
 have listed in `ignore.d/` (`crates/agent/src/local_ignores.rs`, a merge with unit tests that is

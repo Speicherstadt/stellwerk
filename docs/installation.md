@@ -93,6 +93,7 @@ Environment=STELLWERK_PUBLIC_URL=https://sync.example.org
 Volume=stellwerk.volume:/data
 AutoUpdate=registry
 HealthCmd=["/usr/local/bin/stellwerk", "healthcheck"]
+HealthStartPeriod=31m
 
 [Service]
 Restart=always
@@ -163,7 +164,9 @@ Every option is in the [Reference](reference.md#zentrale).
 
 `GET /api/health` answers `200` when the database and the hub Syncthing respond, otherwise
 `503`; it needs no login and says nothing else. The image runs `stellwerk healthcheck`, which asks
-the server at `--listen`, as its `HEALTHCHECK`, so `docker ps` shows it as `healthy`. Point
+the server at `--listen`, as its `HEALTHCHECK`, so `docker ps` shows it as `healthy`. For the first
+31 minutes a server that doesn't answer yet counts as `starting`, not `unhealthy`: after an update
+the hub Syncthing may first migrate its database. Point
 external monitoring at the same address.
 
 ## Reverse proxy and TLS { #reverse-proxy-and-tls }
