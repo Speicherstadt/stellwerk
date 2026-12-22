@@ -31,4 +31,25 @@ describe("saveNewFolder", () => {
     expect(shares.find((s) => s.folderId === created?.id)?.path).toBe("~/Bilder");
     expect(onCreated).toHaveBeenCalledTimes(1);
   });
+
+  it("goes back to the first name after a second refusal", async () => {
+    const api = demoApi();
+    const device = (await api.overview()).devices[0];
+    const refused = new ApiError(400, "would share a directory");
+    const applyShares = vi
+      .fn(api.applyShares)
+      .mockRejectedValueOnce(refused)
+      .mockRejectedValueOnce(refused);
+    const refusing = { ...api, applyShares };
+    let created: Folder | undefined;
+    const attempt = (label: string, path: string) =>
+      saveNewFolder(refusing, { label, device, path }, created, (f) => {
+        created = f;
+      });
+    await expect(attempt("Fotos", "")).rejects.toThrow();
+    await expect(attempt("Bilder", "")).rejects.toThrow();
+    await attempt("Fotos", "~/Fotos-2024");
+    const { folders } = await api.overview();
+    expect(folders.find((f) => f.id === created?.id)?.label).toBe("Fotos");
+  });
 });

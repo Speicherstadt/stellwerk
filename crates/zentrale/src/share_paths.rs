@@ -174,6 +174,8 @@ mod tests {
             ("~/Fotos", "~/Fotos/", "linux"),
             ("~/Fotos", "~//./Fotos/2024", "linux"),
             ("/data/fotos/2024", "/data/fotos", "linux"),
+            ("~/Stellwerk/../Fotos", "~/Fotos", "linux"),
+            ("/data/../../fotos", "/fotos", "linux"),
             ("/", "~/Fotos", "linux"),
             ("~", "~/Fotos", "linux"),
             ("~/Fotos", "~/fotos", "macos"),
@@ -196,6 +198,10 @@ mod tests {
     fn separate_directories_do_not_overlap() {
         for (a, b, os) in [
             ("~/Fotos", "~/Fotos-2024", "linux"),
+            ("~/Fotos/../Musik", "~/Fotos", "linux"),
+            // Below the home directories, but nobody's home
+            ("/Users/Shared", "~/Fotos", "macos"),
+            ("C:\\Users\\Public\\Fotos", "~\\Fotos", "windows"),
             ("~/Fotos", "~/fotos", "linux"),
             ("/home/anna/Fotos", "/home/bernd/Fotos", "linux"),
             ("~/Fotos", "/home/anna/Musik", "linux"),
