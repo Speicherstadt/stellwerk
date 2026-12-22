@@ -34,6 +34,8 @@ pub struct Options {
     pub hub_address: String,
     /// How long changes are collected into one activity entry ([`hub::ACTIVITY_WINDOW`]).
     pub activity_window: Duration,
+    /// How often `last_seen` of the devices online is noted ([`presence::NOTE_EVERY`]).
+    pub presence_every: Duration,
     /// Let agents without a code wait for approval in the UI (LAN pairing).
     pub lan_pairing: bool,
     /// The private CA behind the Zentrale's HTTPS, for devices to trust ([`ca`]).
@@ -106,7 +108,7 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
         options.activity_window,
     ));
 
-    let presence = tokio::spawn(presence::keep_current(app.clone()));
+    let presence = tokio::spawn(presence::keep_current(app.clone(), options.presence_every));
     let mut tasks = vec![hub_reconcile, hub_watch, presence];
     if let Some(settings) = &options.webhook {
         tasks.push(webhook::enable(&app, settings.clone())?);

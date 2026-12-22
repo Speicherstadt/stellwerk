@@ -9,12 +9,12 @@ use crate::store::{Result, now};
 
 /// So oft wird vermerkt, wer verbunden ist; so alt ist `last_seen` höchstens, wenn die Zentrale
 /// ohne Abschied endet.
-const NOTE_EVERY: Duration = Duration::from_secs(60);
+pub const NOTE_EVERY: Duration = Duration::from_secs(60);
 
-/// Vermerkt alle [`NOTE_EVERY`], wer verbunden ist, bis der Task abgebrochen wird.
-pub async fn keep_current(app: App) {
+/// Vermerkt immer nach `every`, wer verbunden ist, bis der Task abgebrochen wird.
+pub async fn keep_current(app: App, every: Duration) {
     loop {
-        tokio::time::sleep(NOTE_EVERY).await;
+        tokio::time::sleep(every).await;
         if let Err(err) = note_online(&app, now()).await {
             tracing::warn!(%err, "could not note which devices are online");
         }

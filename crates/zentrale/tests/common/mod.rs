@@ -39,6 +39,7 @@ pub async fn start_zentrale(dir: &Path) -> Running {
         hub_listen: hub.clone(),
         hub_address: hub,
         activity_window: Duration::from_secs(1),
+        presence_every: Duration::from_millis(200),
         lan_pairing: true,
         ca_cert: None,
         webhook: None,

@@ -1,4 +1,4 @@
-//! Die Sitzungen der Agenten gegen einen nachgestellten Agenten, ohne Syncthing: was beim
+//! Die Sitzungen der Agenten gegen einen nachgestellten Agenten, ohne dessen Syncthing: was beim
 //! Kommen, Gehen und Anwenden in den Verlauf und an den Webhook geht.
 
 mod common;
@@ -10,7 +10,7 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use common::receiver::{events, receiver};
-use common::{app_without_syncthing, wait_for};
+use common::{app_without_syncthing, start_zentrale, wait_for};
 use ed25519_dalek::{Signer, SigningKey};
 use futures_util::{SinkExt, StreamExt};
 use stellwerk_protocol::DeviceId;
@@ -264,4 +264,24 @@ async fn a_huge_error_is_stored_short_and_reported_once() {
         .map(|e| e.metadata().unwrap().len())
         .sum();
     assert!(size < 2 * 1024 * 1024, "database: {size} bytes");
+}
+
+/// Die laufende Zentrale vermerkt von selbst, wer verbunden ist, nicht nur beim Verbinden.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_running_zentrale_keeps_noting_who_is_online() {
+    let dir = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(dir.path()).await;
+    let store = zentrale.app.store().clone();
+    let device = add_laptop(&zentrale.app).await;
+    let connected = now();
+    let agent = FakeAgent::connect(zentrale.addr).await;
+    store.touch_device(&device, 1).await.unwrap();
+
+    wait_for("last_seen to be current", || async {
+        let seen = store.device(&device).await.ok()?.last_seen?;
+        (seen >= connected).then_some(())
+    })
+    .await;
+    agent.close().await;
+    zentrale.stop().await.unwrap();
 }
