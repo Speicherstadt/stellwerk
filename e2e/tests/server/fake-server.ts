@@ -27,19 +27,29 @@ const folder = (label: string) => ({
   createdAt: 1,
 });
 
-const status = {
-  devices: {},
-  hub: { folders: {}, completion: {} },
-  conflicts: {},
-  waiting: [],
-  pending: [],
+/** What the server's Syncthing reports about the folder. */
+const view = {
+  state: "idle",
+  globalFiles: 1,
+  globalBytes: 1,
+  needFiles: 0,
+  needBytes: 0,
+  errors: 0,
 };
 
 /**
  * Answers the UI in place of the server. `fail` lets requests to a path fail with a status until
  * `recover`; `drop` ends the live connection and refuses new ones until `recover`.
+ * `watchError`: why the server's Syncthing cannot watch the folder.
  */
-export async function fakeServer(page: Page) {
+export async function fakeServer(page: Page, watchError?: string) {
+  const status = {
+    devices: {},
+    hub: { folders: { photos: { ...view, watchError } }, completion: {} },
+    conflicts: {},
+    waiting: [],
+    pending: [],
+  };
   const failing = new Map<string, number>();
   const sockets = new Set<WebSocketRoute>();
   const state = { label: "Photos", revision: 1, down: false };
