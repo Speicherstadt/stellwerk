@@ -222,6 +222,22 @@ impl Store {
         Ok(())
     }
 
+    /// Wie [`Self::touch_device`] für alle `ids`, in einer Anweisung.
+    pub async fn touch_devices(&self, ids: &[String], now: i64) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let ids = serde_json::Value::from(ids).to_string();
+        sqlx::query(
+            "UPDATE devices SET last_seen = ? WHERE id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(now)
+        .bind(ids)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn set_applied(&self, id: &str, revision: u64, now: i64) -> Result<()> {
         sqlx::query("UPDATE devices SET applied_rev = ?, last_seen = ? WHERE id = ?")
             .bind(i64::try_from(revision).unwrap_or(i64::MAX))

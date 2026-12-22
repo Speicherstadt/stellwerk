@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use crate::app::App;
 use crate::model::Hub;
 use crate::store::Store;
-use crate::{agents, api, ca, files, headers, hub, mcp, web, webhook};
+use crate::{agents, api, ca, files, headers, hub, mcp, presence, web, webhook};
 
 /// How long [`Running::stop`] waits for open HTTP requests.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -107,7 +107,8 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
     ));
 
     let conflicts = tokio::spawn(files::watch(app.clone()));
-    let mut tasks = vec![hub_reconcile, hub_watch, conflicts];
+    let presence = tokio::spawn(presence::keep_current(app.clone()));
+    let mut tasks = vec![hub_reconcile, hub_watch, conflicts, presence];
     if let Some(settings) = &options.webhook {
         tasks.push(webhook::enable(&app, settings.clone())?);
         tracing::info!("webhook on");

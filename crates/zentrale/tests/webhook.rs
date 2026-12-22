@@ -18,6 +18,7 @@ use stellwerk_zentrale::webhook::{self, Event, Settings};
 
 fn settings(url: &str, away: Duration) -> Settings {
     Settings {
+        first_check: Duration::ZERO,
         check_every: Duration::from_millis(100),
         ..Settings::new(url, away).unwrap()
     }

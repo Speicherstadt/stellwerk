@@ -2,12 +2,31 @@
 //! Tagen verbunden ist, der Beginn der Verbindung, und nach einem Neustart der Zentrale gälte es
 //! als genauso lange weg.
 
-use crate::app::App;
-use crate::store::Result;
+use std::time::Duration;
 
-/// Vermerkt jedes Gerät, das jetzt verbunden ist, als zuletzt gesehen.
-pub async fn note_online(_app: &App, _now: i64) -> Result<()> {
-    Ok(())
+use crate::app::App;
+use crate::store::{Result, now};
+
+/// So oft wird vermerkt, wer verbunden ist; so alt ist `last_seen` höchstens, wenn die Zentrale
+/// ohne Abschied endet.
+const NOTE_EVERY: Duration = Duration::from_secs(60);
+
+/// Vermerkt alle [`NOTE_EVERY`], wer verbunden ist, bis der Task abgebrochen wird.
+pub async fn keep_current(app: App) {
+    loop {
+        tokio::time::sleep(NOTE_EVERY).await;
+        if let Err(err) = note_online(&app, now()).await {
+            tracing::warn!(%err, "could not note which devices are online");
+        }
+    }
+}
+
+/// Vermerkt jedes Gerät, das jetzt verbunden ist, als zuletzt gesehen: Agenten nach ihrem
+/// Socket, Handys ohne Agent nach der Verbindung des Hubs.
+pub async fn note_online(app: &App, now: i64) -> Result<()> {
+    let config = app.store().config().await?;
+    let online: Vec<String> = app.online_everywhere(&config).into_keys().collect();
+    app.store().touch_devices(&online, now).await
 }
 
 #[cfg(test)]
