@@ -49,15 +49,15 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 
 | `event` | When | `text` |
 |---|---|---|
-| `conflict` | a new conflict on the hub, once; also one that appeared shortly before a restart | the path of the original in the folder |
-| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone | the device's error |
+| `conflict` | a new conflict on the hub, once per conflict copy, also across restarts | the path of the original in the folder |
+| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone. At most 20 per device one by one, then one notice with the number of the others | the device's error |
 | `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts, five minutes after the start at the earliest | empty; `lastSeen` is when it was last connected |
 
 `at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none
 applies; `message` is one English sentence to show as it is. The body holds names, never file
 contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
 down or slow holds nothing up, and the failure goes to the log (without the address, which may
-carry a token). Conflicts that are already in the activity log are not reported again when the server starts.
+carry a token). What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away is reported again.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 
@@ -196,7 +196,7 @@ server cannot be reached.
 | hub resync | after an error 1 s, doubling up to 60 s, until it works or the revision changes |
 | live status from a device | on change, at most about once a second |
 | activity “changed N files” | counted per device and folder over 30 seconds |
-| conflict scan on the hub | every 30 seconds |
+| conflict scan on the hub | every 30 seconds and after resolving a conflict |
 | last seen | noted every minute for every device that is online |
 | webhook | a device away is checked every minute, first 5 minutes after the start; each notice gets 10 s |
 | conflict and version diff | UTF-8 text files up to 256 KB and 2,000 lines |
