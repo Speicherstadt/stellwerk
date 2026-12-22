@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Folder, ShareChange } from "../api/types";
 import { overviewQuery } from "../backend/queries";
 import { demoApi } from "../demo/api";
@@ -17,39 +18,59 @@ vi.mock("@tanstack/react-router", async (load) => ({
 }));
 
 /** Saving waits until `answer` is called, so the test can edit meanwhile. */
-function slowApi() {
+function slowApi({ fails = false } = {}) {
   const demo = demoApi();
   const waiting: (() => void)[] = [];
   const applyShares = vi.fn(async (changes: ShareChange[]) => {
     await new Promise<void>((done) => waiting.push(done));
+    if (fails) throw new Error("boom");
     return demo.applyShares(changes);
   });
   Object.assign(holder.api, demo, { applyShares });
   return { demo, applyShares, answer: () => act(async () => waiting.shift()?.()) };
 }
 
-function Page({ folder }: { folder?: string }) {
+function Page({ folder }: { folder?: string | undefined }) {
   const { data: overview } = useQuery(overviewQuery);
+  const [away, setAway] = useState(false);
   if (!overview) return null;
   const shown = overview.folders.find((f: Folder) => f.id === folder);
-  return shown ? (
-    <FolderDevices overview={overview} live={undefined} folder={shown} />
-  ) : (
-    <Matrix overview={overview} live={undefined} />
+  return (
+    <>
+      <button type="button" onClick={() => setAway(!away)}>
+        Seite wechseln
+      </button>
+      {away ? null : shown ? (
+        <FolderDevices overview={overview} live={undefined} folder={shown} />
+      ) : (
+        <Matrix overview={overview} live={undefined} />
+      )}
+    </>
   );
 }
 
-const show = (folder?: string) =>
+function show(folder?: string) {
+  const client = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <DraftsProvider>
         <Page folder={folder} />
       </DraftsProvider>
     </QueryClientProvider>,
   );
+  return { reload: () => act(() => client.invalidateQueries()) };
+}
+
+const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const saveButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+/** Clicks a cell once per mode it shows on the way. */
+async function clickThrough(cellLabel: string, modes: string[]) {
+  for (const mode of modes) await userEvent.click(await cell(new RegExp(`^${cellLabel}: ${mode}`)));
+}
 
 const cell = (name: RegExp) => screen.findByRole("button", { name });
 
+afterEach(() => onlineManager.setOnline(true));
 beforeEach(() => {
   for (const key of Object.keys(holder.api)) delete holder.api[key];
 });
@@ -99,3 +120,90 @@ it("keeps what was changed on the folder page while it was being saved", async (
   );
   expect((path as HTMLInputElement).value).toMatch(/-ab$/);
 });
+
+it.each([false, true])(
+  "forgets a cell clicked back meanwhile (applying fails: %s)",
+  async (fails) => {
+    const { demo, answer } = slowApi({ fails });
+    const { reload } = show();
+    await userEvent.click(await cell(/^Photos auf laptop: Aus/));
+    await click("Anwenden");
+    await clickThrough("Music auf office-pc", ["Aus", "Beides", "Sende", "Empf"]);
+    await clickThrough("Photos auf laptop", ["Beides", "Sende", "Empf"]);
+    await answer();
+    // Set back while it was sent: an edit if that was saved, none if not.
+    const left = fails ? null : "1 ungespeicherte Änderung.";
+    await waitFor(() =>
+      expect(screen.queryByText(/ungespeicherte/)?.textContent ?? null).toBe(left),
+    );
+
+    // Shared by someone else later: nothing of the draft may stand against it.
+    await demo.applyShares([
+      { folderId: "music", deviceId: "office", mode: "sendReceive" },
+      { folderId: "photos", deviceId: "laptop", mode: "sendReceive" },
+    ]);
+    await reload();
+    await cell(/^Music auf office-pc: Beides/);
+    await cell(fails ? /^Photos auf laptop: Beides/ : /^Photos auf laptop: Aus/);
+  },
+  15_000,
+);
+
+it("fixes the path of a share under way", async () => {
+  const { applyShares, answer } = slowApi();
+  show();
+  await userEvent.click(await cell(/^Photos auf laptop: Aus/));
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: /Photos.*laptop/ });
+  await userEvent.type(field, "~/Bilder");
+  await click("Anwenden");
+  await userEvent.type(field, "/Alle");
+  expect(field.disabled).toBe(true);
+  await answer();
+  expect(applyShares.mock.calls[0]?.[0]).toMatchObject([{ path: "~/Bilder" }]);
+});
+
+it("keeps a cell set back after leaving the page while its change was applied", async () => {
+  const { answer } = slowApi();
+  show();
+  await userEvent.click(await cell(/^Photos auf laptop: Aus/));
+  await click("Anwenden");
+  await click("Seite wechseln");
+  await click("Seite wechseln");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Anwenden" }).disabled).toBe(true);
+  await clickThrough("Photos auf laptop", ["Beides", "Sende", "Empf"]);
+  await answer();
+  await screen.findByText("1 ungespeicherte Änderung.");
+  await cell(/^Photos auf laptop: Aus/);
+});
+
+it("sends only what was there at the click, also once the browser is online again", async () => {
+  const { applyShares, answer } = slowApi();
+  show();
+  await userEvent.click(await cell(/^Photos auf laptop: Aus/));
+  onlineManager.setOnline(false);
+  await click("Anwenden");
+  await userEvent.click(await cell(/^Music auf office-pc: Aus/));
+  await act(async () => onlineManager.setOnline(true));
+  await waitFor(() => expect(applyShares).toHaveBeenCalled());
+  await answer();
+  expect(applyShares.mock.calls[0]?.[0]).toHaveLength(1);
+  await screen.findByText("1 ungespeicherte Änderung.");
+});
+
+it.each([false, true])(
+  "follows a mode changed elsewhere after typing a path (saving fails: %s)",
+  async (fails) => {
+    const { demo, answer } = slowApi({ fails });
+    const { reload } = show("projects");
+    const path = await screen.findByLabelText("Pfad auf laptop");
+    await userEvent.type(path, "-a");
+    await click("Speichern");
+    await userEvent.type(path, fails ? "{Backspace}{Backspace}" : "b{Backspace}");
+    await answer();
+    await demo.applyShares([{ folderId: "projects", deviceId: "laptop", mode: "receiveOnly" }]);
+    await reload();
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+    expect(screen.queryByRole("button", { name: "Verwerfen" })).toBeNull();
+  },
+  15_000,
+);

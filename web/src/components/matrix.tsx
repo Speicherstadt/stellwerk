@@ -1,31 +1,25 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Database } from "lucide-react";
 import { useState } from "react";
 import type { Live, Overview } from "../api/types";
-import { api } from "../backend";
-import { refresh } from "../backend/queries";
-import { withoutSent } from "../lib/drafts";
 import { errorMessage } from "../lib/errors";
 import { byCount } from "../lib/i18n";
 import {
   type CellMode,
-  cycleCell,
   draftChanges,
   matrixDevices,
   modeLabel,
   newShares,
   offlineChanges,
-  setCell,
 } from "../lib/matrix";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
-import { EMPTY_MATRIX, useDrafts } from "./drafts";
 import { MatrixCards } from "./matrix-cards";
 import { CELL_STYLE, ModeIcon } from "./matrix-cell";
 import { MatrixTable } from "./matrix-table";
 import { NewSharePaths } from "./new-share-paths";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { useMatrixDraft } from "./use-matrix-draft";
 
 export function Legend() {
   return (
@@ -51,56 +45,34 @@ export function Legend() {
   );
 }
 
+/** What to say once `count` changes are saved, `waiting` of them for offline devices. */
+function appliedText(count: number, waiting: number): string {
+  const now = count - waiting;
+  return waiting === 0
+    ? m.matrix_applied_all()
+    : byCount(
+        waiting,
+        () => m.matrix_applied_waiting_one({ now }),
+        () => m.matrix_applied_waiting_other({ now, waiting }),
+      );
+}
+
 /** Folders × devices. Clicks collect in a draft; "Anwenden" sends it as one revision. */
 export function Matrix({ overview, live }: { overview: Overview; live: Live | undefined }) {
-  const [drafts, setDrafts] = useDrafts();
-  const { cells: draft, paths } = drafts.matrix;
-  const change = (patch: Partial<typeof drafts.matrix>) =>
-    setDrafts((current) => ({ ...current, matrix: { ...current.matrix, ...patch } }));
   const [toast, setToast] = useState("");
-  const queryClient = useQueryClient();
+  const draft = useMatrixDraft(overview, setToast);
+  const { cells, paths, sending } = draft;
   const devices = matrixDevices(overview);
-  const changes = draftChanges(overview, draft, paths);
-  const added = newShares(overview, draft);
-  const discard = () => change(EMPTY_MATRIX);
-  const offline = offlineChanges(overview, draft);
-
-  const apply = useMutation({
-    mutationFn: () => api.applyShares(changes),
-    // The draft as sent: cells changed while it is on its way are not saved with it.
-    onMutate: () => ({ ...drafts.matrix, count: changes.length, offline }),
-    onSuccess: async (_revision, _variables, sent) => {
-      const now = sent.count - sent.offline;
-      setToast(
-        sent.offline > 0
-          ? byCount(
-              sent.offline,
-              () => m.matrix_applied_waiting_one({ now }),
-              () => m.matrix_applied_waiting_other({ now, waiting: sent.offline }),
-            )
-          : m.matrix_applied_all(),
-      );
-      await refresh(queryClient);
-      setDrafts((current) => ({
-        ...current,
-        matrix: {
-          cells: new Map(
-            Object.entries(
-              withoutSent(Object.fromEntries(current.matrix.cells), Object.fromEntries(sent.cells)),
-            ),
-          ),
-          paths: withoutSent(current.matrix.paths, sent.paths),
-        },
-      }));
-    },
-  });
+  const changes = draftChanges(overview, cells, paths);
+  const added = newShares(overview, cells);
+  const offline = offlineChanges(overview, cells);
   const cycle = (folderId: string, deviceId: string) => {
     setToast("");
-    change({ cells: cycleCell(overview, draft, folderId, deviceId, apply.isPending) });
+    draft.cycle(folderId, deviceId);
   };
   const set = (folderId: string, deviceId: string, mode: CellMode) => {
     setToast("");
-    change({ cells: setCell(overview, draft, folderId, deviceId, mode, apply.isPending) });
+    draft.setMode(folderId, deviceId, mode);
   };
 
   return (
@@ -122,9 +94,9 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
         <DraftBar
           changes={changes.length}
           offline={offline}
-          onDiscard={discard}
-          onApply={() => apply.mutate()}
-          applying={apply.isPending}
+          onDiscard={draft.discard}
+          onApply={() => draft.apply(changes, appliedText(changes.length, offline))}
+          applying={sending !== undefined}
         />
       )}
       {added.length > 0 && (
@@ -133,12 +105,13 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
           folders={overview.folders}
           devices={devices}
           paths={paths}
-          onChange={(key, path) => change({ paths: { ...paths, [key]: path } })}
+          sending={sending}
+          onChange={draft.setPath}
         />
       )}
-      {apply.error && (
+      {draft.error && (
         <p className="border-b border-border bg-danger-surface px-5 py-3 text-danger">
-          {errorMessage(apply.error)}
+          {errorMessage(draft.error)}
         </p>
       )}
       {toast && changes.length === 0 && (
@@ -157,7 +130,7 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
               overview={overview}
               live={live}
               devices={devices}
-              draft={draft}
+              draft={cells}
               onSet={set}
             />
           </div>
@@ -165,7 +138,7 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
             overview={overview}
             live={live}
             devices={devices}
-            draft={draft}
+            draft={cells}
             onCycle={cycle}
           />
         </>

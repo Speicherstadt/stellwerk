@@ -7,6 +7,8 @@ const MIN_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
 /** The Zentrale says something at least every 20 s (`api/live.rs`); after this the link is dead. */
 const SILENCE_MS = 50_000;
+/** Quiet for this long, a message is overdue: enough to doubt the link when the browser wakes up. */
+const QUIET_MS = 25_000;
 /** The activity is a request of its own, so a running sync does not repeat it with every update. */
 const EVENTS_EVERY_MS = 5_000;
 
@@ -62,35 +64,47 @@ function createTimers<Name extends string>() {
  */
 function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void): () => void {
   const timers = createTimers<"retry" | "silence" | "events">();
-  let socket: WebSocket | undefined;
-  let delay = MIN_RETRY_MS;
+  const state = {
+    socket: undefined as WebSocket | undefined,
+    delay: MIN_RETRY_MS,
+    heardAt: 0,
+    eventsAt: 0,
+  };
 
   /** Forgets a connection; a dead one would report its end only much later. */
   const drop = () => {
     timers.clear("silence");
+    const { socket } = state;
     if (!socket) return;
     socket.onopen = null;
     socket.onmessage = null;
     socket.onclose = null;
     socket.close();
-    socket = undefined;
+    state.socket = undefined;
   };
   const lose = () => {
     drop();
     onLink("closed");
-    timers.set("retry", connect, delay);
-    delay = Math.min(delay * 2, MAX_RETRY_MS);
+    timers.set("retry", connect, state.delay);
+    state.delay = Math.min(state.delay * 2, MAX_RETRY_MS);
   };
-  const heard = () => timers.set("silence", lose, SILENCE_MS);
+  const heard = () => {
+    state.heardAt = Date.now();
+    timers.set("silence", lose, SILENCE_MS);
+  };
 
+  /** Counts from the last start: a slow answer is neither restarted nor asked for more often. */
   const loadEvents = () => {
     if (timers.has("events")) return;
-    const loaded = queryClient.getQueryState(eventsQuery.queryKey)?.dataUpdatedAt ?? 0;
-    timers.set(
-      "events",
-      () => void queryClient.invalidateQueries({ queryKey: eventsQuery.queryKey }),
-      Math.max(0, loaded + EVENTS_EVERY_MS - Date.now()),
-    );
+    const load = () => {
+      if (queryClient.isFetching({ queryKey: eventsQuery.queryKey }) > 0) {
+        timers.set("events", load, EVENTS_EVERY_MS);
+        return;
+      }
+      state.eventsAt = Date.now();
+      void queryClient.invalidateQueries({ queryKey: eventsQuery.queryKey });
+    };
+    timers.set("events", load, Math.max(0, state.eventsAt + EVENTS_EVERY_MS - Date.now()));
   };
   const receive = (text: string) => {
     const parsed = uiMessageSchema.safeParse(JSON.parse(text));
@@ -111,10 +125,11 @@ function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void
 
   function connect() {
     const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    socket = new WebSocket(`${scheme}://${window.location.host}/api/ws`);
+    const socket = new WebSocket(`${scheme}://${window.location.host}/api/ws`);
+    state.socket = socket;
     heard();
     socket.onopen = () => {
-      delay = MIN_RETRY_MS;
+      state.delay = MIN_RETRY_MS;
       heard();
       onLink("open");
     };
@@ -126,9 +141,13 @@ function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void
   }
 
   const wake = () => {
-    if (document.visibilityState === "hidden" || !timers.has("retry")) return;
+    const quiet = Date.now() - state.heardAt > QUIET_MS;
+    if (document.visibilityState === "hidden" || !(timers.has("retry") || quiet)) return;
+    // After standby the old connection may be dead without having been closed.
+    drop();
+    onLink("closed");
     timers.clear("retry");
-    delay = MIN_RETRY_MS;
+    state.delay = MIN_RETRY_MS;
     connect();
   };
   window.addEventListener("online", wake);

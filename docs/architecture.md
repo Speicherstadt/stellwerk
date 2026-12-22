@@ -322,8 +322,9 @@ without it, the system decides. Tailwind's `dark:` variant follows the same choi
 `/api/overview` returns the server's `version` for the sidebar.
 
 Live updates come via `/api/ws` (see above); polling every 30 seconds is only the fallback. After 50
-seconds without a message the UI takes the link for dead, says so and connects again; it also
-connects at once when the browser is online again or its tab is shown.
+seconds without a message the UI takes the link for dead, says so and connects again; when
+the browser is online again or its tab is shown, it does so at once if the link is down or has been
+quiet for 25 seconds.
 `src/api/types.ts` checks every response with Zod. `bun run dev:demo` starts the UI with fixtures
 (`src/demo/`) without a server. The Playwright tests in `e2e/` and the screenshots
 (`bun run screenshots` or **Actions → Update screenshots**) use the same demo mode, so they need

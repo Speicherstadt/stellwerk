@@ -8,6 +8,7 @@ import { Route as Conflicts } from "./_app/conflicts";
 import { Route as DevicePage } from "./_app/devices/$deviceId";
 import { Route as Devices } from "./_app/devices/index";
 import { Route as FolderPage } from "./_app/folders/$folderId";
+import { Route as FilesPage } from "./_app/folders/$folderId_.devices.$deviceId";
 import { Route as Folders } from "./_app/folders/index";
 
 const holder = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
@@ -22,9 +23,10 @@ async function show(route: Page, overview: () => Promise<unknown>) {
   Object.assign(holder.api, demoApi(), { overview });
   vi.spyOn(route as { useParams: () => unknown }, "useParams").mockReturnValue({});
   vi.spyOn(route as { useSearch: () => unknown }, "useSearch").mockReturnValue({});
-  const Component = route.options.component as ComponentType;
+  const Component = route.options.component as ComponentType & { preload?: () => Promise<void> };
+  // Pages are loaded lazily, which takes its time on a busy machine.
+  await Component.preload?.();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  // Pages are loaded lazily, so the first render waits for the code.
   await act(async () => {
     render(
       <QueryClientProvider client={client}>
@@ -39,7 +41,7 @@ vi.mock("@tanstack/react-router", async (load) => ({
   useNavigate: () => () => undefined,
 }));
 
-const pages = { Conflicts, DevicePage, Devices, FolderPage, Folders };
+const pages = { Conflicts, DevicePage, Devices, FilesPage, FolderPage, Folders };
 
 it.each(Object.entries(pages))("%s says that it is loading", async (_name, page) => {
   await show(page as unknown as Page, never);
