@@ -1,6 +1,8 @@
 //! Devices: enrolling with a one-time code or by approval in the UI, updates on every hello,
 //! renaming, blocking; devices without an agent added by their Syncthing ID.
 
+use std::collections::BTreeSet;
+
 use sqlx::{FromRow, Sqlite, SqliteExecutor, Transaction};
 
 use super::{Result, Store, StoreError, bump, new_id, to_u64};
@@ -246,6 +248,28 @@ impl Store {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    /// Merkt sich die Fehler aus der neuesten Meldung des Geräts und gibt die aus der davor zurück.
+    pub async fn replace_apply_errors(
+        &self,
+        id: &str,
+        errors: &[String],
+    ) -> Result<BTreeSet<String>> {
+        let mut tx = self.write().await?;
+        let (before,): (String,) = sqlx::query_as("SELECT apply_errors FROM devices WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(StoreError::NotFound("device"))?;
+        sqlx::query("UPDATE devices SET apply_errors = ? WHERE id = ?")
+            .bind(serde_json::Value::from(errors).to_string())
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        // Unlesbares gilt als keine Fehler: Dann wird höchstens einer noch einmal gemeldet.
+        Ok(serde_json::from_str(&before).unwrap_or_default())
     }
 
     /// Renames, changes the icon or blocks/unblocks. Only blocking changes desired states.
