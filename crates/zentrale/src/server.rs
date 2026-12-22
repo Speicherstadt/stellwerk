@@ -106,13 +106,14 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
         options.activity_window,
     ));
 
-    let conflicts = tokio::spawn(files::watch(app.clone()));
     let presence = tokio::spawn(presence::keep_current(app.clone()));
-    let mut tasks = vec![hub_reconcile, hub_watch, conflicts, presence];
+    let mut tasks = vec![hub_reconcile, hub_watch, presence];
     if let Some(settings) = &options.webhook {
         tasks.push(webhook::enable(&app, settings.clone())?);
         tracing::info!("webhook on");
     }
+    // Nach dem Webhook: Schon die erste Suche kann etwas zu melden haben.
+    tasks.push(tokio::spawn(files::watch(app.clone())));
 
     let addr = listener.local_addr()?;
     let (shutdown, stopped) = oneshot::channel();

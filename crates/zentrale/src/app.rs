@@ -103,8 +103,8 @@ impl App {
         lock(&self.inner.conflicts).clone()
     }
 
-    /// Whether [`Self::set_conflicts`] ran since the start: before, every conflict on the hub
-    /// is new to this process, though not to the admin.
+    /// Whether [`Self::set_conflicts`] ran since the start: before, only the
+    /// activity log knows which conflicts the admin has heard of.
     pub fn conflicts_scanned(&self) -> bool {
         self.inner.conflicts_scanned.load(Ordering::Relaxed)
     }

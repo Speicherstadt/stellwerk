@@ -3,7 +3,7 @@
 
 mod auth;
 mod devices;
-mod events;
+pub(crate) mod events;
 mod folders;
 mod tokens;
 

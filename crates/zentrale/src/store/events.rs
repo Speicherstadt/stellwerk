@@ -2,6 +2,8 @@
 //! [`PRUNE_EVERY`] entries everything older than [`MAX_AGE_SECS`] or beyond the newest
 //! [`MAX_EVENTS`] goes, so neither time nor a paired device can fill the server's disk.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 use sqlx::FromRow;
 
@@ -66,6 +68,18 @@ impl Store {
         Ok(())
     }
 
+    /// Ordner und Datei jedes Konflikts, der im Verlauf steht, der Pfad gekürzt wie dort
+    /// ([`shortened`]).
+    pub async fn logged_conflicts(&self) -> Result<BTreeSet<(String, String)>> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT DISTINCT folder_id, text FROM events \
+             WHERE kind = 'conflict' AND folder_id IS NOT NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.into_iter().collect())
+    }
+
     /// The newest events first.
     pub async fn events(&self, limit: u32) -> Result<Vec<Event>> {
         Ok(sqlx::query_as(
@@ -78,7 +92,7 @@ impl Store {
 }
 
 /// Der Text, auf [`MAX_TEXT_CHARS`] Zeichen gekürzt, mit `…` am Ende, wenn etwas fehlt.
-fn shortened(text: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn shortened(text: &str) -> std::borrow::Cow<'_, str> {
     match text.char_indices().nth(MAX_TEXT_CHARS) {
         None => text.into(),
         Some((cut, _)) => format!("{}…", &text[..cut]).into(),

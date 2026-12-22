@@ -12,6 +12,7 @@ use crate::app::App;
 use crate::desired::hub_path;
 use crate::local_time;
 use crate::model::{Config, Folder};
+use crate::store::events::shortened;
 use crate::store::{self, now};
 use crate::webhook::{self, Event};
 
@@ -122,37 +123,53 @@ pub async fn scan(app: &App) -> Result<()> {
     .await
     .map_err(|err| FilesError::Failed(err.to_string()))?;
 
-    let known: BTreeSet<(String, String)> = app
-        .conflicts()
-        .iter()
-        .flat_map(|(folder, list)| list.iter().map(move |c| (folder.clone(), c.path.clone())))
-        .collect();
-    // Conflicts already there at the start were reported before the restart.
-    let report = app.conflicts_scanned();
-    for (folder, list) in &found {
-        for conflict in list
-            .iter()
-            .filter(|c| !known.contains(&(folder.clone(), c.path.clone())))
-        {
-            let device = device_by_short_id(&config, &conflict.modified_by).map(|d| d.id.as_str());
-            let _ = app
-                .store()
-                .add_event(now(), device, Some(folder), "conflict", &conflict.original)
-                .await;
-            if report {
-                webhook::notify(
-                    app,
-                    Event::Conflict,
-                    device,
-                    Some(folder),
-                    &conflict.original,
-                )
-                .await;
-            }
-        }
+    for (folder, conflict) in new_conflicts(app, &found).await? {
+        report(app, &config, folder, conflict).await;
     }
     app.set_conflicts(found);
     Ok(())
+}
+
+/// Die Konflikte in `found`, die noch niemand gemeldet bekam: Sie fehlten bei der letzten Suche
+/// oder, bei der ersten nach dem Start, im Verlauf. Dort steht nur die Datei, nicht die Kopie:
+/// Eine zweite Kopie derselben Datei, die um den Neustart herum entsteht, zeigt nur die Liste.
+async fn new_conflicts<'a>(
+    app: &App,
+    found: &'a BTreeMap<String, Vec<Conflict>>,
+) -> Result<Vec<(&'a str, &'a Conflict)>> {
+    let logged = if app.conflicts_scanned() {
+        None
+    } else {
+        Some(app.store().logged_conflicts().await?)
+    };
+    let last: BTreeSet<(String, String)> = app
+        .conflicts()
+        .into_iter()
+        .flat_map(|(folder, list)| list.into_iter().map(move |c| (folder.clone(), c.path)))
+        .collect();
+    let is_known = |folder: &str, conflict: &Conflict| match &logged {
+        None => last.contains(&(folder.to_string(), conflict.path.clone())),
+        Some(logged) => {
+            let original = shortened(&conflict.original).into_owned();
+            logged.contains(&(folder.to_string(), original))
+        }
+    };
+    Ok(found
+        .iter()
+        .flat_map(|(folder, list)| list.iter().map(move |c| (folder.as_str(), c)))
+        .filter(|(folder, conflict)| !is_known(folder, conflict))
+        .collect())
+}
+
+/// Ein neuer Konflikt kommt in den Verlauf und an den Webhook.
+async fn report(app: &App, config: &Config, folder: &str, conflict: &Conflict) {
+    let device = device_by_short_id(config, &conflict.modified_by).map(|d| d.id.as_str());
+    let original = &conflict.original;
+    let _ = app
+        .store()
+        .add_event(now(), device, Some(folder), "conflict", original)
+        .await;
+    webhook::notify(app, Event::Conflict, device, Some(folder), original).await;
 }
 
 /// Scans now and then every [`SCAN_INTERVAL`].
