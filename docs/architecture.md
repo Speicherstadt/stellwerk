@@ -334,8 +334,9 @@ neither Rust nor Syncthing.
 ## Live status and activity { #live-status-und-aktivitat }
 
 The engine's monitor (`crates/engine/src/monitor.rs`) long-polls Syncthing's `/rest/events` and
-reads `/rest/db/status` for each folder as soon as something has happened, at most once per
-second.
+reads `/rest/db/status` afresh for the folders the events name, at most once per second. An event
+that names no folder, such as a changed configuration or connection, makes it read every folder, and
+so do 30 seconds without a full read: counting is costly for Syncthing in a folder with many files.
 
 - Each agent sends the result as `status` over its WebSocket.
 - The server watches the hub the same way, also reads who is connected and who knocked
@@ -347,7 +348,8 @@ second.
   `local_changes`, and the UI shows “In sync, 1,903 local changes” instead of “Receiving”. Older
   agents leave both out; the UI then keeps the hub's numbers.
 - Changes arriving at the hub (`RemoteChangeDetected`, with the short ID of the device that made
-  them) are counted per device and folder over 30 seconds and written to the activity log
+  them) come through a request of their own, so a large sync does not push them out of Syncthing's
+  buffer of 1,000 events, and are counted per device and folder over 30 seconds and written to the activity log
   (“Laptop changed 18 files in Projects”), as are pairings, connections and disconnections.
 - The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
   cut to 1,000 characters, at most 20 of a device's current errors are listed one by one plus one
