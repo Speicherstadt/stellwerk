@@ -338,7 +338,7 @@ server, is tested in `e2e/tests/server/` with the real build; the tests answer i
 The engine's monitor (`crates/engine/src/monitor.rs`) long-polls Syncthing's `/rest/events` and
 reads `/rest/db/status` afresh for the folders the events name, at most once per second. An event
 that names no folder, such as a changed configuration or connection, makes it read every folder, and
-so do events missing from Syncthing's buffer and about 30 seconds without a full read: counting is costly for Syncthing in a folder with many files.
+so do events that Syncthing dropped and about 30 seconds without a full read: counting is costly for Syncthing in a folder with many files.
 
 - Each agent sends the result as `status` over its WebSocket.
 - The server watches the hub the same way, also reads who is connected and who knocked

@@ -78,6 +78,9 @@ says why:
 - `permission denied`: a single directory that the agent cannot read stops the watching of the whole
   folder. Make it readable, or exclude it with an ignore pattern.
 
+The message can stay for a while after that: Syncthing tries again by itself, after a minute at first
+and at the latest after about an hour.
+
 **On Linux the agent stops when I log out.**
 That is how systemd user services work. `loginctl enable-linger $USER` keeps it running.
 

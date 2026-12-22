@@ -198,7 +198,11 @@ function Waiting({
           </a>
           {error && <span className="text-sm text-danger">{error}</span>}
         </div>
-        {expired ? (
+        {error ? (
+          <Button variant="outline" size="sm" className="self-start" onClick={onNewCode}>
+            {m.pair_new_code()}
+          </Button>
+        ) : expired ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border-strong p-3">
             <div className="flex flex-col">
               <span className="font-medium">{m.pair_expired()}</span>
