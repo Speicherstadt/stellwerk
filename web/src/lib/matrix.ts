@@ -60,17 +60,21 @@ export function nextMode(mode: CellMode): CellMode {
   return CYCLE[(index + 1) % CYCLE.length] ?? "off";
 }
 
-/** Sets a cell in the draft; a cell back at its stored mode leaves the draft. */
+/**
+ * Sets a cell in the draft; a cell back at its stored mode leaves the draft. Not while the draft
+ * is being applied (`applying`): then the stored mode is about to change, and going back is one.
+ */
 export function setCell(
   overview: Overview,
   draft: Draft,
   folderId: string,
   deviceId: string,
   mode: CellMode,
+  applying = false,
 ): Draft {
   const next = new Map(draft);
   const key = cellKey(folderId, deviceId);
-  if (mode === storedMode(overview, folderId, deviceId)) next.delete(key);
+  if (!applying && mode === storedMode(overview, folderId, deviceId)) next.delete(key);
   else next.set(key, mode);
   return next;
 }
@@ -80,9 +84,10 @@ export function cycleCell(
   draft: Draft,
   folderId: string,
   deviceId: string,
+  applying = false,
 ): Draft {
   const mode = cellMode(overview, draft, folderId, deviceId);
-  return setCell(overview, draft, folderId, deviceId, nextMode(mode));
+  return setCell(overview, draft, folderId, deviceId, nextMode(mode), applying);
 }
 
 /** Paths typed or picked for new shares, by [`cellKey`]. */

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Live, Overview } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
+import { withoutSent } from "../lib/drafts";
 import { errorMessage } from "../lib/errors";
 import { byCount } from "../lib/i18n";
 import {
@@ -66,28 +67,40 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
 
   const apply = useMutation({
     mutationFn: () => api.applyShares(changes),
-    onSuccess: async () => {
+    // The draft as sent: cells changed while it is on its way are not saved with it.
+    onMutate: () => ({ ...drafts.matrix, count: changes.length, offline }),
+    onSuccess: async (_revision, _variables, sent) => {
+      const now = sent.count - sent.offline;
       setToast(
-        offline > 0
+        sent.offline > 0
           ? byCount(
-              offline,
-              () => m.matrix_applied_waiting_one({ now: changes.length - offline }),
-              () =>
-                m.matrix_applied_waiting_other({ now: changes.length - offline, waiting: offline }),
+              sent.offline,
+              () => m.matrix_applied_waiting_one({ now }),
+              () => m.matrix_applied_waiting_other({ now, waiting: sent.offline }),
             )
           : m.matrix_applied_all(),
       );
       await refresh(queryClient);
-      discard();
+      setDrafts((current) => ({
+        ...current,
+        matrix: {
+          cells: new Map(
+            Object.entries(
+              withoutSent(Object.fromEntries(current.matrix.cells), Object.fromEntries(sent.cells)),
+            ),
+          ),
+          paths: withoutSent(current.matrix.paths, sent.paths),
+        },
+      }));
     },
   });
   const cycle = (folderId: string, deviceId: string) => {
     setToast("");
-    change({ cells: cycleCell(overview, draft, folderId, deviceId) });
+    change({ cells: cycleCell(overview, draft, folderId, deviceId, apply.isPending) });
   };
   const set = (folderId: string, deviceId: string, mode: CellMode) => {
     setToast("");
-    change({ cells: setCell(overview, draft, folderId, deviceId, mode) });
+    change({ cells: setCell(overview, draft, folderId, deviceId, mode, apply.isPending) });
   };
 
   return (

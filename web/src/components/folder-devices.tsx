@@ -4,6 +4,7 @@ import { Database } from "lucide-react";
 import type { Device, Folder, Live, Overview, ShareChange } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
+import { withoutSent } from "../lib/drafts";
 import { errorMessage } from "../lib/errors";
 import { deviceStatus, nowSeconds } from "../lib/format";
 import { folderSize, shareStatus, syncProgress } from "../lib/live";
@@ -28,6 +29,8 @@ const options = (): { value: CellMode; label: string }[] => [
 ];
 
 type Row = { mode: CellMode; path: string };
+/** By device ID. */
+type Edits = Readonly<Record<string, RowEdit>>;
 
 /**
  * Device, mode, path, status: the same columns for the header and every row once the card is
@@ -58,8 +61,11 @@ export function FolderDevices({
   const [drafts, setDrafts] = useDrafts();
   const edits = drafts.folders[folder.id] ?? {};
   const shown = (deviceId: string): Row => ({ ...stored(deviceId), ...edits[deviceId] });
-  const setEdits = (next: Record<string, RowEdit>) =>
-    setDrafts((current) => ({ ...current, folders: { ...current.folders, [folder.id]: next } }));
+  const changeEdits = (change: (now: Edits) => Edits) =>
+    setDrafts((current) => ({
+      ...current,
+      folders: { ...current.folders, [folder.id]: change(current.folders[folder.id] ?? {}) },
+    }));
   const queryClient = useQueryClient();
 
   const changes: ShareChange[] = devices.flatMap((d) => {
@@ -79,21 +85,22 @@ export function FolderDevices({
   });
   const save = useMutation({
     mutationFn: () => api.applyShares(changes),
-    onSuccess: async () => {
+    // The edits as sent: rows changed while they are on their way are not saved with them.
+    onMutate: () => edits,
+    onSuccess: async (_revision, _variables, sent) => {
       await refresh(queryClient);
-      setEdits({});
+      changeEdits((now) => withoutSent(now, sent));
     },
   });
   const set = (deviceId: string, patch: RowEdit) => {
     const before = stored(deviceId);
     const { mode, path } = { ...shown(deviceId), ...patch };
-    setEdits({
-      ...edits,
-      [deviceId]: {
-        ...(mode !== before.mode && { mode }),
-        ...(path !== before.path && { path }),
-      },
-    });
+    // While saving, the stored row is about to change: going back to it is an edit, too.
+    const edit = {
+      ...((save.isPending || mode !== before.mode) && { mode }),
+      ...((save.isPending || path !== before.path) && { path }),
+    };
+    changeEdits((now) => ({ ...now, [deviceId]: edit }));
   };
 
   return (
@@ -132,7 +139,7 @@ export function FolderDevices({
         <div className="flex items-center gap-3">
           {save.error && <span className="text-danger">{errorMessage(save.error)}</span>}
           {changes.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => setEdits({})}>
+            <Button variant="outline" size="sm" onClick={() => changeEdits(() => ({}))}>
               {m.matrix_discard()}
             </Button>
           )}
