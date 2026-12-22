@@ -106,6 +106,26 @@ fn symbolic_links_are_not_followed() {
     assert!(dir.path().join(planted).is_symlink());
 }
 
+/// Ein Verzeichnis kann heißen wie eine Konfliktkopie, und ein Link darauf wird nicht verfolgt.
+#[cfg(unix)]
+#[test]
+fn a_directory_is_searched_whatever_its_name_and_a_linked_one_never() {
+    let (dir, copy) = folder_with_conflict();
+    let named = "backup.sync-conflict-20261012-103112-ABCDEFG";
+    let inner = format!("{named}/a.sync-conflict-20261012-103112-ABCDEFG.txt");
+    std::fs::create_dir(dir.path().join(named)).unwrap();
+    std::fs::write(dir.path().join(&inner), "inner").unwrap();
+    std::fs::create_dir(dir.path().join("src/.stversions")).unwrap();
+    let nested = "src/.stversions/b.sync-conflict-20261012-103112-ABCDEFG.txt";
+    std::fs::write(dir.path().join(nested), "nested").unwrap();
+    std::os::unix::fs::symlink(dir.path().join("src"), dir.path().join("linked")).unwrap();
+
+    let found = scan_conflicts(dir.path(), &utc);
+    let paths: Vec<_> = found.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(paths, [inner.as_str(), nested, copy.as_str()]);
+    assert_eq!((found[0].size, found[0].original_size), (5, None));
+}
+
 #[test]
 fn keeping_the_original_archives_the_copy() {
     let (dir, copy) = folder_with_conflict();

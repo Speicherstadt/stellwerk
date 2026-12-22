@@ -137,22 +137,27 @@ pub fn scan_conflicts(root: &Path, offset: &Offset) -> Vec<Conflict> {
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let relative = dir.join(&name);
             // Not followed: Syncthing syncs symbolic links, so one could point anywhere on
             // this machine.
-            let Ok(meta) = entry.metadata() else { continue };
-            if meta.is_symlink() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_symlink() {
                 continue;
             }
-            if meta.is_dir() {
+            if kind.is_dir() {
                 if !(dir.as_os_str().is_empty() && SKIP.contains(&name.as_str())) {
-                    pending.push(relative);
+                    pending.push(dir.join(&name));
                 }
                 continue;
             }
             let Some((original, at, modified_by)) = parse_conflict_name(&name, offset) else {
                 continue;
             };
+            // Erst hier: Die Art kennt schon das Verzeichnis, `metadata` fragt für jede Datei
+            // einzeln nach.
+            let Ok(meta) = entry.metadata() else { continue };
+            let relative = dir.join(&name);
             let original = dir.join(original);
             let original_meta = regular_file(&root.join(&original));
             found.push(Conflict {
