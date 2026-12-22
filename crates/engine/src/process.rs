@@ -146,8 +146,9 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
 }
 
 /// Wartet, solange Syncthing läuft: Vor der API passt es nach einem Update seine Datenbank an, in
-/// einer Transaktion (internal/db/sqlite/basedb.go, `openBase`). Es dabei zu beenden machte sie
-/// rückgängig, und der nächste Start begänne von vorn.
+/// einer Transaktion je Datenbank, eine für jeden Ordner (internal/db/sqlite/basedb.go,
+/// `openBase`). Es dabei zu beenden verwirft die laufende: Dauert ein Ordner länger als die Frist,
+/// käme er nie durch.
 async fn wait_until_ready(instance: &mut Instance) -> Result<()> {
     let Instance {
         child,

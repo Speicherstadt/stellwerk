@@ -58,9 +58,9 @@ device whether the hub address is reachable (`nc -vz sync.example.org 22001`, or
 
 **After an update, the server or an agent takes long to start.**
 Syncthing is probably migrating its database, which can take many minutes with a lot of files. The
-log then says `Syncthing is still starting` every minute. Let it finish: stopping it starts the
-migration over. Until then the web UI doesn't answer, or `stellwerk-agent status` says that the
-agent is not running.
+log then says `Syncthing is still starting` every minute. Let it finish: if you stop it, the folder
+it is working on starts over. Until then the web UI doesn't answer, or `stellwerk-agent status` says
+that the agent is not running.
 
 **On Linux the agent stops when I log out.**
 That is how systemd user services work. `loginctl enable-linger $USER` keeps it running.
