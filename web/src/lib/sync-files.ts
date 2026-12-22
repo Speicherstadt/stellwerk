@@ -110,6 +110,17 @@ export const pressingFirst = (files: readonly SyncFile[]) => [
 /** Ob ein Verzeichnis anfangs offen ist: Darin steckt mehr als das, was nur noch kommt. */
 export const startsOpen = (dir: PathDir<SyncFile>) => filesIn(dir).some(pressing);
 
+/** Bis zu so vielen Dateien klappen Verzeichnisse von selbst auf; mehr liest niemand am Stück. */
+const OPEN_UP_TO = 200;
+
+/** Welche Verzeichnisse von `tree` anfangs offen sind: in einer Suche alle, sonst [`startsOpen`]. */
+export function openAtFirst(tree: PathDir<SyncFile>, search: string) {
+  const files = filesIn(tree);
+  const shown = search === "" ? files.filter(pressing) : files;
+  if (shown.length > OPEN_UP_TO) return () => false;
+  return search === "" ? startsOpen : () => true;
+}
+
 /** Die Dateien, deren Pfad jedes Wort der Suche enthält. */
 export function searchFiles(files: readonly SyncFile[], search: string): SyncFile[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
