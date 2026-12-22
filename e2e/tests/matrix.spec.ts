@@ -98,6 +98,18 @@ test("the matrix has no scrollbar while its columns fit", async ({ page }) => {
   expect(hidden).toBe(0);
 });
 
+test("the server and six devices fit on a wide screen without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1520, height: 1000 });
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  // The folder column, the server and six devices
+  await expect(table.getByRole("columnheader")).toHaveCount(8);
+  const hidden = await table.evaluate(({ parentElement: box }) =>
+    box ? box.scrollWidth - box.clientWidth : null,
+  );
+  expect(hidden).toBe(0);
+});
+
 test("what needs you is folded with its count, and stays open once opened", async ({ page }) => {
   await page.goto("/");
   const card = page.getByRole("region", { name: "Braucht dich" });
