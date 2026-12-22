@@ -275,9 +275,9 @@ pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictC
     })
 }
 
-/// Resolves on the hub and takes the conflict off the list. The hub then rescans what changed, so Syncthing sends it out at once;
-/// nobody waits for that, and it is no failure of the resolving: without it, Syncthing finds the
-/// change by its watcher or its next full scan.
+/// Resolves on the hub and takes the conflict off the list. The hub then rescans what changed, so
+/// Syncthing sends it out at once; nobody waits for that, and it is no failure of the resolving:
+/// without it, Syncthing finds the change by its watcher or its next full scan.
 pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Result<()> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
