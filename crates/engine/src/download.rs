@@ -2,6 +2,7 @@
 
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -11,6 +12,10 @@ use crate::pin::{ArchiveKind, Asset, asset_for};
 /// Files taken out of the archive: the binary and Syncthing's license (MPL-2.0), which goes
 /// along wherever the binary goes.
 const LICENSE: &str = "LICENSE.txt";
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// So lange darf ein Download ohne ein einziges Byte dauern.
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Path of the pinned Syncthing binary for this platform, downloaded and checked on first use.
 pub async fn ensure_syncthing(cache_dir: &Path) -> Result<PathBuf> {
@@ -40,8 +45,14 @@ pub async fn ensure_syncthing(cache_dir: &Path) -> Result<PathBuf> {
     Ok(binary)
 }
 
+/// Lädt `url`. Begrenzt ist nur, wie lange die Leitung schweigen darf: Eine Grenze für den ganzen
+/// Download träfe langsame Leitungen, ohne eine hielte eine tote den Start für immer auf.
 async fn fetch(url: &str) -> Result<Vec<u8>> {
-    let response = reqwest::get(url).await?.error_for_status()?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(STALL_TIMEOUT)
+        .build()?;
+    let response = client.get(url).send().await?.error_for_status()?;
     Ok(response.bytes().await?.to_vec())
 }
 
@@ -167,8 +178,6 @@ fn make_executable(_: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
     #[test]
