@@ -184,3 +184,17 @@ it.each(["online", "visibilitychange"])("replaces a quiet connection on %s", asy
   expect(sockets).toHaveLength(2);
   expect(sockets[0]?.close).toHaveBeenCalled();
 });
+
+it("shows an activity that takes longer to load than the pause between two requests", async () => {
+  const load = async () => new Promise((done) => setTimeout(() => done([]), 7_000));
+  const { result, overview, events, update } = await setup(async (now) => now, load as never);
+  await after(12_000);
+  events.mockClear();
+  const before = result.current.events.dataUpdatedAt;
+  for (const _ of Array(40)) {
+    act(() => latest().say(update(overview.revision)));
+    await after(350);
+  }
+  expect(events.mock.calls.length).toBeLessThanOrEqual(3);
+  expect(result.current.events.dataUpdatedAt).toBeGreaterThan(before);
+});

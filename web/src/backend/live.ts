@@ -36,21 +36,23 @@ async function loadOverview(queryClient: QueryClient, update: UiMessage): Promis
 
 /** Named timers; setting one again replaces it. */
 function createTimers<Name extends string>() {
-  const running = new Map<Name, ReturnType<typeof setTimeout>>();
+  const running = new Map<Name, { timer: ReturnType<typeof setTimeout>; due: number }>();
   const clear = (name: Name) => {
-    clearTimeout(running.get(name));
+    clearTimeout(running.get(name)?.timer);
     running.delete(name);
   };
   return {
     clear,
     has: (name: Name) => running.has(name),
+    /** Until it runs, by the clock: also after standby, which timers may sleep through. */
+    left: (name: Name) => Math.max(0, (running.get(name)?.due ?? 0) - Date.now()),
     set: (name: Name, run: () => void, ms: number) => {
       clear(name);
       const timer = setTimeout(() => {
         running.delete(name);
         run();
       }, ms);
-      running.set(name, timer);
+      running.set(name, { timer, due: Date.now() + ms });
     },
     clearAll: () => {
       for (const name of [...running.keys()]) clear(name);
@@ -63,35 +65,27 @@ function createTimers<Name extends string>() {
  * is called. Reconnects with a growing pause, at once when the browser is online or shown again.
  */
 function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void): () => void {
-  const timers = createTimers<"retry" | "silence" | "events">();
-  const state = {
-    socket: undefined as WebSocket | undefined,
-    delay: MIN_RETRY_MS,
-    heardAt: 0,
-    eventsAt: 0,
-  };
+  const timers = createTimers<"retry" | "silence" | "events" | "eventsPause">();
+  let socket: WebSocket | undefined;
+  let delay = MIN_RETRY_MS;
 
   /** Forgets a connection; a dead one would report its end only much later. */
   const drop = () => {
     timers.clear("silence");
-    const { socket } = state;
     if (!socket) return;
     socket.onopen = null;
     socket.onmessage = null;
     socket.onclose = null;
     socket.close();
-    state.socket = undefined;
+    socket = undefined;
   };
   const lose = () => {
     drop();
     onLink("closed");
-    timers.set("retry", connect, state.delay);
-    state.delay = Math.min(state.delay * 2, MAX_RETRY_MS);
+    timers.set("retry", connect, delay);
+    delay = Math.min(delay * 2, MAX_RETRY_MS);
   };
-  const heard = () => {
-    state.heardAt = Date.now();
-    timers.set("silence", lose, SILENCE_MS);
-  };
+  const heard = () => timers.set("silence", lose, SILENCE_MS);
 
   /** Counts from the last start: a slow answer is neither restarted nor asked for more often. */
   const loadEvents = () => {
@@ -101,10 +95,10 @@ function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void
         timers.set("events", load, EVENTS_EVERY_MS);
         return;
       }
-      state.eventsAt = Date.now();
+      timers.set("eventsPause", () => undefined, EVENTS_EVERY_MS);
       void queryClient.invalidateQueries({ queryKey: eventsQuery.queryKey });
     };
-    timers.set("events", load, Math.max(0, state.eventsAt + EVENTS_EVERY_MS - Date.now()));
+    timers.set("events", load, timers.left("eventsPause"));
   };
   const receive = (text: string) => {
     const parsed = uiMessageSchema.safeParse(JSON.parse(text));
@@ -125,11 +119,10 @@ function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void
 
   function connect() {
     const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    const socket = new WebSocket(`${scheme}://${window.location.host}/api/ws`);
-    state.socket = socket;
+    socket = new WebSocket(`${scheme}://${window.location.host}/api/ws`);
     heard();
     socket.onopen = () => {
-      state.delay = MIN_RETRY_MS;
+      delay = MIN_RETRY_MS;
       heard();
       onLink("open");
     };
@@ -141,13 +134,14 @@ function connectLive(queryClient: QueryClient, onLink: (link: LinkState) => void
   }
 
   const wake = () => {
-    const quiet = Date.now() - state.heardAt > QUIET_MS;
-    if (document.visibilityState === "hidden" || !(timers.has("retry") || quiet)) return;
+    // Without a connection there is no such timer, and nothing is left of it.
+    const recent = timers.left("silence") > SILENCE_MS - QUIET_MS;
+    if (document.visibilityState === "hidden" || recent) return;
     // After standby the old connection may be dead without having been closed.
     drop();
     onLink("closed");
     timers.clear("retry");
-    state.delay = MIN_RETRY_MS;
+    delay = MIN_RETRY_MS;
     connect();
   };
   window.addEventListener("online", wake);

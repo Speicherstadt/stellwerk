@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -207,3 +207,70 @@ it.each([false, true])(
   },
   15_000,
 );
+
+const pathOnLaptop = () => screen.findByLabelText<HTMLInputElement>("Pfad auf laptop");
+const setPath = async (value: string) =>
+  fireEvent.change(await pathOnLaptop(), { target: { value } });
+
+it("keeps a path set back on the folder page while it was being saved", async () => {
+  const { answer } = slowApi();
+  show("projects");
+  const old = (await pathOnLaptop()).value;
+  await setPath("/new");
+  await click("Speichern");
+  await setPath(old);
+  await answer();
+  await waitFor(() => expect(saveButton().disabled).toBe(false));
+  expect((await pathOnLaptop()).value).toBe(old);
+});
+
+it("saves nothing twice after leaving the folder page and coming back", async () => {
+  slowApi();
+  show("projects");
+  await setPath("/new");
+  await click("Speichern");
+  await click("Seite wechseln");
+  await click("Seite wechseln");
+  expect((await pathOnLaptop()).value).toBe("/new");
+  expect(saveButton().disabled).toBe(true);
+});
+
+it("saves the folder page as it was at the click, also once the browser is online again", async () => {
+  const { applyShares } = slowApi();
+  show("projects");
+  await setPath("/new");
+  onlineManager.setOnline(false);
+  await click("Speichern");
+  await setPath("/later");
+  await act(async () => onlineManager.setOnline(true));
+  await waitFor(() => expect(applyShares).toHaveBeenCalled());
+  expect(applyShares.mock.calls[0]?.[0]).toMatchObject([{ path: "/new" }]);
+});
+
+it("follows a path changed elsewhere after its own was set back and saving failed", async () => {
+  const { demo, answer } = slowApi({ fails: true });
+  const { reload } = show("projects");
+  const old = (await pathOnLaptop()).value;
+  await setPath("/new");
+  await click("Speichern");
+  await setPath(old);
+  await answer();
+  await screen.findByText("boom");
+  await demo.applyShares([
+    { folderId: "projects", deviceId: "laptop", mode: "sendReceive", path: "/elsewhere" },
+  ]);
+  await reload();
+  await waitFor(async () => expect((await pathOnLaptop()).value).toBe("/elsewhere"));
+});
+
+it("keeps a mode picked back on a phone while its change was being applied", async () => {
+  const { answer } = slowApi();
+  show();
+  await userEvent.click(await cell(/^Photos auf laptop: Aus/));
+  await click("Anwenden");
+  await userEvent.click(screen.getByRole("combobox", { name: /Photos.*laptop/ }));
+  await userEvent.click(await screen.findByRole("option", { name: /^Aus/ }));
+  await answer();
+  await screen.findByText("1 ungespeicherte Änderung.");
+  await cell(/^Photos auf laptop: Aus/);
+});
