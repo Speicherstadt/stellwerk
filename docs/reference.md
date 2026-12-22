@@ -49,15 +49,15 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 
 | `event` | When | `text` |
 |---|---|---|
-| `conflict` | a new conflict on the hub, once | the path of the original in the folder |
-| `error` | a device could not apply part of the configuration | the device's error |
-| `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts | empty; `lastSeen` is when it was last connected |
+| `conflict` | a new conflict on the hub, once; also one that appeared shortly before a restart | the path of the original in the folder |
+| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone | the device's error |
+| `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts, five minutes after the start at the earliest | empty; `lastSeen` is when it was last connected |
 
 `at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none
 applies; `message` is one English sentence to show as it is. The body holds names, never file
 contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
 down or slow holds nothing up, and the failure goes to the log (without the address, which may
-carry a token). Conflicts already on the hub when the server starts are not reported again.
+carry a token). Conflicts that are already in the activity log are not reported again when the server starts.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 
@@ -197,7 +197,8 @@ server cannot be reached.
 | live status from a device | on change, at most about once a second |
 | activity “changed N files” | counted per device and folder over 30 seconds |
 | conflict scan on the hub | every 30 seconds |
-| webhook | a device away is checked every minute; each notice gets 10 s |
+| last seen | noted every minute for every device that is online |
+| webhook | a device away is checked every minute, first 5 minutes after the start; each notice gets 10 s |
 | conflict and version diff | UTF-8 text files up to 256 KB and 2,000 lines |
 | versions on the hub | staggered, 365 days for a new folder; per folder off, 30 or 90 days, 1 or 3 years ([Settings](user-guide.md#settings-rename-ignore-patterns-remove)) |
 | default path of a new share | `~/Stellwerk/<folder name>` |
