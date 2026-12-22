@@ -210,6 +210,18 @@ mod tests {
         Request::Browse { path: path.into() }
     }
 
+    /// Eine Verbindung, die nichts mehr abholt, füllt die Schlange; auch dann endet die Frage.
+    #[tokio::test]
+    async fn a_full_queue_counts_as_no_answer() {
+        let (jobs, _received) = mpsc::channel(1);
+        let (reply, _) = oneshot::channel();
+        let request = browse("/first");
+        jobs.send(Job { request, reply }).await.unwrap();
+        let asked = ask(Some(jobs), browse("/second"), QUICK);
+        let answer = tokio::time::timeout(Duration::from_secs(5), asked).await;
+        assert_eq!(answer.expect("ask should end"), Err(BrowseError::NoAnswer));
+    }
+
     #[tokio::test]
     async fn the_answer_reaches_the_asker_by_id() {
         let (jobs, mut received) = mpsc::channel(1);
