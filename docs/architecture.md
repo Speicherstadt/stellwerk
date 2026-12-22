@@ -466,7 +466,8 @@ same with the hub Syncthing and leaves the restart to Docker or systemd.
 
 After an update, Syncthing may first migrate its database, before its API exists; stopping it then
 rolls the migration back. The engine (`process::start`) therefore waits up to 30 minutes for the
-API while Syncthing runs, and logs that every minute. The page Syncthing serves during the migration
+API while Syncthing runs, and logs that every minute. Server and agent can be stopped meanwhile and
+take their Syncthing with them. The page Syncthing serves during the migration
 from its old database format (`migratingAPI` in cmd/syncthing/main.go) answers every path with
 `200`, so only a JSON answer to the ping counts as the API.
 

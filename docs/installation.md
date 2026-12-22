@@ -166,8 +166,8 @@ Every option is in the [Reference](reference.md#zentrale).
 `503`; it needs no login and says nothing else. The image runs `stellwerk healthcheck`, which asks
 the server at `--listen`, as its `HEALTHCHECK`, so `docker ps` shows it as `healthy`. For the first
 31 minutes a server that doesn't answer yet counts as `starting`, not `unhealthy`: after an update
-the hub Syncthing may first migrate its database. Point
-external monitoring at the same address.
+the hub Syncthing may first migrate its database, for up to 30 minutes. This delays nothing: with
+its first answer the server counts as `healthy`. Point external monitoring at the same address.
 
 ## Reverse proxy and TLS { #reverse-proxy-and-tls }
 
