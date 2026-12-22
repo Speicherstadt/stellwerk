@@ -199,17 +199,20 @@ impl App {
         number
     }
 
-    /// Marks the device offline unless a newer connection of it took over meanwhile.
-    pub fn set_offline(&self, device_id: &str, connection: u64) {
-        let mut online = self.online();
-        if online
-            .get(device_id)
-            .is_some_and(|c| c.number == connection)
-        {
-            online.remove(device_id);
-            drop(online);
+    /// Marks the device offline unless a newer connection of it took over meanwhile; returns
+    /// whether it is offline now because of this.
+    pub fn set_offline(&self, device_id: &str, connection: u64) -> bool {
+        let removed = {
+            let mut online = self.online();
+            let current = online
+                .get(device_id)
+                .is_some_and(|c| c.number == connection);
+            current && online.remove(device_id).is_some()
+        };
+        if removed {
             self.tick();
         }
+        removed
     }
 
     /// Device ID → connected since, for the UI.

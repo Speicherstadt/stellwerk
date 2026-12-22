@@ -73,7 +73,11 @@ async fn session(app: App, mut socket: WebSocket) {
     if send(&mut socket, &welcome).await.is_ok() {
         serve(&app, &device.id, &mut socket, browse_jobs).await;
     }
-    app.set_offline(&device.id, connection);
+    if !app.set_offline(&device.id, connection) {
+        // Der Agent hat sich neu verbunden, bevor diese Verbindung als tot galt.
+        tracing::info!(device = %device.name, "replaced agent connection ended");
+        return;
+    }
     let _ = app.store().touch_device(&device.id, now()).await;
     let _ = app
         .store()
