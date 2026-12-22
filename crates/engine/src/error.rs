@@ -53,3 +53,19 @@ pub(crate) fn io_at(path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> 
     let path = path.into();
     move |source| Error::Io { path, source }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::client::Client;
+    use crate::process::free_port;
+
+    /// Der Port der API ist bei jedem Start ein anderer; der Fehler ist derselbe.
+    #[tokio::test]
+    async fn a_failed_connection_does_not_name_the_port() {
+        let port = free_port().unwrap();
+        let client = Client::new(format!("http://127.0.0.1:{port}").parse().unwrap(), "key");
+        let text = client.config().await.unwrap_err().to_string();
+        assert!(text.contains("/rest/config"), "{text}");
+        assert!(!text.contains(&port.to_string()), "{text}");
+    }
+}

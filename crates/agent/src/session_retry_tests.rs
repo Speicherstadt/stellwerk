@@ -225,3 +225,31 @@ async fn a_session_ends_after_the_apply_it_began() {
     // The configuration and the own ID: the whole reconcile ran.
     assert_eq!(syncthing.requests.load(Ordering::SeqCst), 2);
 }
+
+/// Tray und Statusdatei zeigen die Trennung gleich, nicht erst, wenn Syncthing fertig ist.
+#[tokio::test]
+async fn a_lost_connection_shows_at_once_during_an_apply() {
+    let syncthing = Syncthing::start(Mood::Hanging).await;
+    let (close, closed) = tokio::sync::oneshot::channel::<()>();
+    let url = zentrale(move |mut socket| async move {
+        let text = serde_json::to_string(&state(1)).unwrap();
+        socket.send(Message::text(text)).await.unwrap();
+        let _ = closed.await;
+    })
+    .await;
+    let feed = Arc::new(Feed::default());
+    let mut shown = feed.subscribe();
+    let client = syncthing.client.clone();
+    let session = tokio::spawn(async move {
+        let dir = tempfile::tempdir().unwrap();
+        session_feeding(dir.path(), url, PATIENT, client, &feed).await
+    });
+    syncthing.requests(1).await;
+    assert_eq!(shown.borrow_and_update().link, Link::Connected);
+    close.send(()).unwrap();
+    let offline = shown.wait_for(|status| status.link == Link::Offline);
+    let seen = tokio::time::timeout(Duration::from_secs(10), offline).await;
+    assert!(matches!(seen, Ok(Ok(_))), "still shown as connected");
+    assert!(!session.is_finished(), "the apply is still running");
+    session.abort();
+}
