@@ -193,3 +193,35 @@ async fn a_long_apply_holds_up_nothing_and_the_newest_state_follows() {
     assert_eq!(applied(&mut heard).await, (3, vec![]));
     running.abort();
 }
+
+/// Die nächste Sitzung fragt Syncthing sonst nach dem Ist-Zustand, während noch Änderungen dieser
+/// Sitzung unterwegs sind.
+#[tokio::test]
+async fn a_session_ends_after_the_apply_it_began() {
+    let syncthing = Syncthing::start(Mood::Hanging).await;
+    let (close, closed) = tokio::sync::oneshot::channel::<()>();
+    let url = zentrale(move |mut socket| async move {
+        let text = serde_json::to_string(&state(1)).unwrap();
+        socket.send(Message::text(text)).await.unwrap();
+        let _ = closed.await;
+        socket.close(None).await.unwrap();
+        // Until the agent is gone: dropping the socket with a ping unread would reset it.
+        while let Some(Ok(_)) = socket.next().await {}
+    })
+    .await;
+    let client = syncthing.client.clone();
+    let session = tokio::spawn(async move {
+        let dir = tempfile::tempdir().unwrap();
+        session_with(dir.path(), url, PATIENT, client).await
+    });
+    syncthing.requests(1).await;
+    close.send(()).unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!session.is_finished(), "left its apply behind");
+
+    syncthing.mood.send_replace(Mood::Well);
+    let ended = tokio::time::timeout(WAIT, session).await.unwrap().unwrap();
+    assert_eq!(ended.unwrap(), End::Closed);
+    // The configuration and the own ID: the whole reconcile ran.
+    assert_eq!(syncthing.requests.load(Ordering::SeqCst), 2);
+}
