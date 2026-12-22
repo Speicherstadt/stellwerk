@@ -122,6 +122,11 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
         .env("STGUIADDRESS", &gui)
         .env("STGUIAPIKEY", &api_key)
         .env("STNOUPGRADE", "1")
+        // Der Prozess selbst statt eines Aufpassers, der Syncthing als Kind startet
+        // (cmd/syncthing/main.go, `InternalInnerProcess`): Beim Beenden des Aufpassers liefe das
+        // Kind weiter und hielte die Sperre auf `home`. Er startete es nach einem Absturz neu, was
+        // --no-restart ohnehin abstellt.
+        .env("STMONITORED", "yes")
         .stdin(Stdio::null())
         .stdout(log)
         .stderr(log_err)
@@ -313,8 +318,8 @@ mod tests {
         assert_eq!(random_key().len(), 32);
     }
 
-    /// Während einer Migration der alten Datenbank antwortet Syncthing auf jeden Pfad mit 200 und
-    /// diesem Text (cmd/syncthing/main.go, `migratingAPI`); die API gibt es da noch nicht.
+    /// Dauert eine Migration der Datenbank länger als 5 s, antwortet Syncthing auf jeden Pfad mit
+    /// 200 und diesem Text (cmd/syncthing/main.go, `migratingAPI`); die API gibt es da noch nicht.
     #[tokio::test]
     async fn the_page_shown_during_a_migration_is_not_the_api() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
