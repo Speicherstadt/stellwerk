@@ -11,9 +11,10 @@ import { DeviceIcon, StatusDot } from "./device-icon";
 import { MatrixCell } from "./matrix-cell";
 import { Badge } from "./ui/card";
 
-/** Pixels: the least width of the folder column, and the width of every other one. */
+/** Pixels: the least width of the folder column, and the width of every other one. With these the
+    server and six devices fit into the page (at most 1200 px wide). */
 const FOLDER_WIDTH = 220;
-const DEVICE_WIDTH = 144;
+const DEVICE_WIDTH = 138;
 
 /** The matrix as a table, from a small tablet on. */
 export function MatrixTable({
