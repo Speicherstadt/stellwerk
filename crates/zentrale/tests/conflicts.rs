@@ -60,7 +60,7 @@ async fn log(app: &App, kind: &str) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_restart_logs_only_conflicts_that_are_not_in_the_log() {
+async fn a_restart_reports_only_conflicts_found_since() {
     let dir = tempfile::tempdir().unwrap();
     let hub = "http://127.0.0.1:9";
     let app = app_without_syncthing(dir.path(), hub).await;
@@ -201,6 +201,28 @@ async fn resolving_while_a_search_runs_reports_nothing_as_new() {
         assert_eq!(log(&app, "conflict").await.len(), before, "round {round}");
         assert_eq!(app.conflicts()[&folder.id].len(), 1, "round {round}");
     }
+}
+
+/// Eine Suche über viele Dateien dauert; Lösen wartet nicht auf sie, und was sie vorher gesehen
+/// hat, kommt nicht zurück.
+#[tokio::test]
+async fn resolving_does_not_wait_for_a_running_search() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(dir.path(), "http://127.0.0.1:9").await;
+    let (folder, _) = folder_with_conflict(&app).await;
+    files::scan(&app).await.unwrap();
+    let search = app.begin_conflict_search().await;
+    let seen = app.conflicts();
+
+    let resolved = files::resolve(&app, &folder.id, COPY, Keep::Original);
+    tokio::time::timeout(Duration::from_secs(30), resolved)
+        .await
+        .expect("the search still runs")
+        .unwrap();
+    assert!(app.conflicts().is_empty());
+    app.set_conflicts(seen);
+    drop(search);
+    assert!(app.conflicts().is_empty());
 }
 
 /// Nur was sich beim Lösen geändert hat, nicht der ganze Ordner: Der braucht bei 50.000 Dateien

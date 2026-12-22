@@ -2,6 +2,7 @@
 //! transaction, so agents and hub can tell whether they are up to date.
 
 mod auth;
+mod conflicts;
 mod devices;
 pub(crate) mod events;
 mod folders;
@@ -15,6 +16,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 pub use auth::Session;
+pub use conflicts::InFolder;
 pub use devices::{DeviceUpdate, Enrolled, NewDevice};
 pub use events::Event;
 pub use folders::{FolderUpdate, ShareChange, default_path};
