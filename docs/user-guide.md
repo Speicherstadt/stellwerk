@@ -330,8 +330,9 @@ The devices get restored files with the next sync.
     ```
 
     Ignored files are not deleted where they are; they are just no longer synced. Files whose
-    pattern starts with `(?d)`, as in the template **System files**, are the exception: Syncthing
-    may delete them when nothing else keeps a deleted directory from going.
+    pattern starts with `(?d)`, as in the template **System files**, are the exception: when
+    their directory is deleted on another device, Syncthing deletes them with it, even if other
+    ignored files keep the directory.
 - **Templates** above the patterns add ready-made lines for what hardly anyone wants to sync:
   **Game (Proton)**, **System files** (such as `.DS_Store`, `Thumbs.db` and trash folders),
   **Development** (such as `node_modules` and `target`) and **Temporary files** (lock files of

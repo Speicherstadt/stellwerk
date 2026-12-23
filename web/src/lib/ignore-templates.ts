@@ -8,7 +8,7 @@ export type TemplateId = "game" | "system" | "development" | "temporary";
 
 export const TEMPLATE_PATTERNS: Record<TemplateId, readonly string[]> = {
   game: GAME_PATTERNS,
-  // `(?d)`: Syncthing darf sie löschen, wenn nur sie noch ein gelöschtes Verzeichnis festhalten.
+  // `(?d)`: Syncthing löscht sie mit, wenn ein anderes Gerät ihr Verzeichnis löscht.
   // Die Papierkörbe haben das nicht: Darin liegt, was jemand vielleicht zurückholen will.
   // `(?i)`: Windows schreibt diese Namen mal groß, mal klein.
   system: [
