@@ -1,0 +1,43 @@
+import { GAME_PATTERNS } from "./proton";
+
+// Vorlagen für die Ignorier-Muster: fertige Zeilen für das, was kaum jemand übertragen will. Die
+// Syntax steht in Syncthings `users/ignoring.rst`: Ein Muster ohne `/` gilt in jeder Tiefe, und
+// das erste passende entscheidet.
+
+export type TemplateId = "game" | "system" | "development" | "temporary";
+
+export const TEMPLATE_PATTERNS: Record<TemplateId, readonly string[]> = {
+  game: GAME_PATTERNS,
+  // `(?d)`: Syncthing darf sie löschen, wenn nur sie noch ein gelöschtes Verzeichnis festhalten.
+  // Die Papierkörbe haben das nicht: Darin liegt, was jemand vielleicht zurückholen will.
+  system: [
+    "(?d).DS_Store",
+    "(?d)._*",
+    "(?d)Thumbs.db",
+    "(?d)desktop.ini",
+    "(?d).directory",
+    ".Spotlight-V100",
+    ".fseventsd",
+    ".Trashes",
+    ".Trash-*",
+    "$RECYCLE.BIN",
+    "System Volume Information",
+  ],
+  // Ohne `build` und `dist`: So heißen auch Ordner, die jemand behalten will.
+  development: ["node_modules", "target", ".venv", "__pycache__", ".gradle", ".next"],
+  temporary: ["~$*", ".~lock.*#", "*.tmp", "*.part", "*.crdownload"],
+};
+
+export const TEMPLATE_IDS = Object.keys(TEMPLATE_PATTERNS) as TemplateId[];
+
+/**
+ * Die Muster einer Vorlage hinter den vorhandenen, ohne doppelte Zeilen: So gelten eigene
+ * Ausnahmen mit `!` weiter.
+ */
+export const withTemplate = (lines: string[], id: TemplateId): string[] => [
+  ...lines,
+  ...TEMPLATE_PATTERNS[id].filter((pattern) => !lines.includes(pattern)),
+];
+
+export const hasTemplate = (lines: string[], id: TemplateId): boolean =>
+  TEMPLATE_PATTERNS[id].every((pattern) => lines.includes(pattern));
