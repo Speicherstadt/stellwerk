@@ -10,17 +10,18 @@ export const TEMPLATE_PATTERNS: Record<TemplateId, readonly string[]> = {
   game: GAME_PATTERNS,
   // `(?d)`: Syncthing darf sie löschen, wenn nur sie noch ein gelöschtes Verzeichnis festhalten.
   // Die Papierkörbe haben das nicht: Darin liegt, was jemand vielleicht zurückholen will.
+  // `(?i)`: Windows schreibt diese Namen mal groß, mal klein.
   system: [
     "(?d).DS_Store",
     "(?d)._*",
-    "(?d)Thumbs.db",
-    "(?d)desktop.ini",
+    "(?d)(?i)Thumbs.db",
+    "(?d)(?i)desktop.ini",
     "(?d).directory",
     ".Spotlight-V100",
     ".fseventsd",
     ".Trashes",
     ".Trash-*",
-    "$RECYCLE.BIN",
+    "(?i)$RECYCLE.BIN",
     "System Volume Information",
   ],
   // Ohne `build` und `dist`: So heißen auch Ordner, die jemand behalten will.

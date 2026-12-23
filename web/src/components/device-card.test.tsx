@@ -14,7 +14,15 @@ vi.mock("@tanstack/react-router", async (load) => ({
 }));
 
 /** The demo's Steam Deck: online, with a folder that keeps its own version. */
-async function show({ version, canUpdate }: { version: string; canUpdate: boolean }) {
+async function show({
+  version,
+  canUpdate,
+  online = true,
+}: {
+  version: string;
+  canUpdate: boolean;
+  online?: boolean;
+}) {
   const demo = demoApi();
   const overview = { ...(await demo.overview()), version };
   const live = await demo.status();
@@ -26,7 +34,7 @@ async function show({ version, canUpdate }: { version: string; canUpdate: boolea
       <DeviceCard
         overview={overview}
         live={{ ...live, devices: { ...live.devices, steamdeck: { ...status, canUpdate } } }}
-        device={device}
+        device={{ ...device, online }}
         state={{ tone: "warn", text: "1 eigene Fassung", rank: 0 }}
         now={0}
       />
@@ -53,6 +61,12 @@ describe("DeviceCard", () => {
 
   it("offers no update to a current agent", async () => {
     await show({ version: "0.1.18", canUpdate: true });
+    expect(screen.getByRole("link", { name: "PAW Patrol World ansehen" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aktualisieren" })).toBeNull();
+  });
+
+  it("offers no update while the device is offline", async () => {
+    await show({ version: "9.0.0", canUpdate: true, online: false });
     expect(screen.getByRole("link", { name: "PAW Patrol World ansehen" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Aktualisieren" })).toBeNull();
   });

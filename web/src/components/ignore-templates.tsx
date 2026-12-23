@@ -44,24 +44,34 @@ export function IgnoreTemplates({ folderId, lines, onApply }: Lines & { folderId
   );
 }
 
+const gameHint = (lines: string[], found: string[], applied: boolean) => {
+  if (found.length > 0) {
+    return m.proton_template_hint({ prefixes: found.map((p) => `${p}/`).join(", ") });
+  }
+  // Mit einzelnen Prefixen in den Mustern sind nicht alle ignoriert, die noch kommen.
+  return applied && !hasTemplate(lines, "game")
+    ? m.template_game_single_hint()
+    : m.template_game_hint();
+};
+
 /** Für die Prefixe, die der Hub im Ordner findet, sonst für die üblichen Namen. */
 function GameRow({ folderId, lines, onApply }: Lines & { folderId: string }) {
-  const { data: prefixes = [], isPending } = useQuery({
+  const {
+    data: prefixes = [],
+    isPending,
+    failureCount,
+  } = useQuery({
     queryKey: ["proton-prefixes", folderId],
     queryFn: () => api.protonPrefixes(folderId),
   });
-  // Erst die Antwort des Hubs sagt, welche Muster die Vorlage hat.
-  if (isPending) return null;
+  // Erst die Antwort des Hubs sagt, welche Muster die Vorlage hat; ohne sie gelten die üblichen.
+  if (isPending && failureCount === 0) return null;
   const missing = missingPatterns(lines, prefixes);
   const found = prefixesToIgnore(lines, prefixes);
   return (
     <TemplateRow
       id="game"
-      hint={
-        found.length > 0
-          ? m.proton_template_hint({ prefixes: found.map((p) => `${p}/`).join(", ") })
-          : m.template_game_hint()
-      }
+      hint={gameHint(lines, found, missing.length === 0)}
       applied={missing.length === 0}
       onApply={() => onApply(withPatterns(lines, missing))}
     />

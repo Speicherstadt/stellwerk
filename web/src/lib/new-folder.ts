@@ -26,7 +26,7 @@ export async function namedFolder(
  * The folder on the server, and with a device chosen, on that device at once ("both"). These are
  * several requests, and the server may refuse the path in the last: `onCreated` gets the folder in
  * between, and as `created` in the next try it is used again instead of creating another one.
- * The patterns come before the device, so nothing they ignore is ever sent.
+ * The patterns come before the device, so the hub never asks it for what they ignore.
  */
 export async function saveNewFolder(
   api: Pick<Api, "createFolder" | "updateFolder" | "applyShares">,

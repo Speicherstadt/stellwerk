@@ -7,8 +7,9 @@ import { IgnoreTemplates } from "./ignore-templates";
 const api = vi.hoisted(() => ({ protonPrefixes: vi.fn() }));
 vi.mock("../backend", () => ({ api }));
 
-const show = (lines: string[], onApply = vi.fn()) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const noRetry = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const show = (lines: string[], onApply = vi.fn(), client = noRetry()) => {
   render(
     <QueryClientProvider client={client}>
       <IgnoreTemplates folderId="games" lines={lines} onApply={onApply} />
@@ -70,5 +71,21 @@ describe("IgnoreTemplates", () => {
       screen.getByRole("button", { name: "Vorlage „Temporäre Dateien“ übernehmen" }),
     );
     expect(onApply.mock.calls[0]?.[0].slice(0, 2)).toEqual(["!wichtig.tmp", "~$*"]);
+  });
+
+  it("does not claim to ignore every prefix when only the found one is ignored", async () => {
+    api.protonPrefixes.mockResolvedValue(["Hades/prefix"]);
+    show(["/Hades/prefix"]);
+    const row = await screen.findByRole("listitem", { name: "Spiel (Proton)" });
+    expect(row.textContent).toContain("Übernommen");
+    expect(row.textContent).not.toContain("Alle Unterordner namens");
+  });
+
+  it("does not wait for further tries when the hub cannot be asked", async () => {
+    api.protonPrefixes.mockRejectedValue(new Error("offline"));
+    show([], vi.fn(), new QueryClient({ defaultOptions: { queries: { retry: 3 } } }));
+    expect(
+      await screen.findByRole("button", { name: "Vorlage „Spiel (Proton)“ übernehmen" }),
+    ).toBeTruthy();
   });
 });

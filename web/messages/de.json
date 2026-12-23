@@ -457,6 +457,7 @@
   "template_development_hint": "Was sich neu erzeugen lässt: node_modules, target, .venv, __pycache__, .gradle, .next.",
   "template_game": "Spiel (Proton)",
   "template_game_hint": "Alle Unterordner namens „prefix“ und „pfx“, samt Spielständen: Einstellungen, Treiber und Shader-Cache darin passen nur zu einem Gerät. Die Spielstände überträgt Spielstand.",
+  "template_game_single_hint": "Ignoriert sind die Prefixe, die in den Mustern stehen, samt Spielständen. Findet der Server einen weiteren, bietet die Vorlage ihn hier an.",
   "template_system": "Systemdateien",
   "template_system_hint": "Was Windows, macOS und Linux nebenbei anlegen: .DS_Store, Thumbs.db, desktop.ini, Papierkörbe.",
   "template_temporary": "Temporäre Dateien",

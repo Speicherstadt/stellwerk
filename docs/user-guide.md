@@ -329,20 +329,22 @@ The devices get restored files with the next sync.
     .DS_Store
     ```
 
-    Ignored files are not deleted where they are; they are just no longer synced.
+    Ignored files are not deleted where they are; they are just no longer synced. Files whose
+    pattern starts with `(?d)`, as in the template **System files**, are the exception: Syncthing
+    may delete them when nothing else keeps a deleted directory from going.
 - **Templates** above the patterns add ready-made lines for what hardly anyone wants to sync:
   **Game (Proton)**, **System files** (such as `.DS_Store`, `Thumbs.db` and trash folders),
   **Development** (such as `node_modules` and `target`) and **Temporary files** (lock files of
-  Word and LibreOffice, `*.tmp`, unfinished downloads). They apply to every subfolder. The
-  templates only fill in the field; **Save patterns** applies it. Exceptions of your own (`!…`)
-  stay in front of the last three and win over them.
+  Word and LibreOffice, `*.tmp`, unfinished downloads). The templates only fill in the
+  field; **Save patterns** applies it. The last three apply in every subfolder, and exceptions of
+  your own (`!…`) stay in front of them and win.
 - **Game (Proton)** ignores Proton prefixes: a prefix holds the game's settings, drivers and
   shader cache for the device that created it, so a PC's resolution or frame limit would
   otherwise end up on a Steam Deck. When the server finds prefixes in the folder (a directory with
-  `drive_c/` and `system.reg`), the template names exactly those; otherwise it ignores every
-  subfolder called `prefix` or `pfx`. The save games in it are ignored too:
-  [Spielstand](https://github.com/firsttris/spielstand) transfers those, and two programs writing
-  the same file would only make conflicts.
+  `drive_c/` and `system.reg`), the template names exactly those and offers another one once
+  the server finds it; otherwise it ignores every subfolder called `prefix` or `pfx`. The save
+  games in it are ignored too: [Spielstand](https://github.com/firsttris/spielstand) transfers
+  those, and two programs writing the same file would only make conflicts.
 - **Exclusions from other programs** don't show up here: a program on a device that transfers some
   files itself (for example [Spielstand](https://github.com/firsttris/spielstand) with save games)
   asks the agent on that device to leave exactly those files alone

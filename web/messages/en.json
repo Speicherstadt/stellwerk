@@ -457,6 +457,7 @@
   "template_development_hint": "What can be generated again: node_modules, target, .venv, __pycache__, .gradle, .next.",
   "template_game": "Game (Proton)",
   "template_game_hint": "All subfolders named “prefix” and “pfx”, save games included: the settings, drivers and shader cache in them only fit one device. Spielstand transfers the save games.",
+  "template_game_single_hint": "The prefixes named in the patterns are ignored, save games included. When the server finds another one, the template offers it here.",
   "template_system": "System files",
   "template_system_hint": "What Windows, macOS and Linux create on the side: .DS_Store, Thumbs.db, desktop.ini, trash folders.",
   "template_temporary": "Temporary files",
