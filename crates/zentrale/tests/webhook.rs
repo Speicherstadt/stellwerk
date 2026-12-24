@@ -220,5 +220,21 @@ async fn an_error_names_the_device() {
     assert_eq!(reported["device"], "laptop");
     assert_eq!(reported["folder"], Value::Null);
     assert_eq!(reported["message"], "laptop: Photos: disk full");
+
+    let photos = app.store().create_folder("Photos", now()).await.unwrap();
+    webhook::notify(
+        &app,
+        Event::Error,
+        Some(&laptop),
+        Some(&photos.id),
+        "disk full",
+    )
+    .await;
+    let named = wait_for("the notice with the folder", || async {
+        events(&received, "error").into_iter().nth(1)
+    })
+    .await;
+    assert_eq!(named["folder"], "Photos");
+    assert_eq!(named["message"], "laptop, Photos: disk full");
     zentrale.stop().await.unwrap();
 }

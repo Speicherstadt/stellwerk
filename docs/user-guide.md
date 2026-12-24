@@ -107,7 +107,7 @@ and the browser remembers that. With nothing open, it says **Nothing to do.**
 - **… is waiting for approval**: a device in the LAN wants to pair without a code
   ([Waiting devices](#waiting-devices)).
 - **Error in … on …**: Syncthing reports files it could not sync on a device, e.g. because a path
-  is not writable.
+  is not writable. For the usual ones a sentence says what helps.
 - **… notices changes only at the next scan**: Syncthing cannot watch the folder there
   ([What helps](troubleshooting.md#unwatched)).
 - **… has changes of its own and does not pass them on**: a device set to Receive only changed or
@@ -125,7 +125,7 @@ soon as it is back.
 
 What happened recently: devices paired, gone online and offline, files changed (“Laptop changed 18
 files in Projects”, counted over 30 seconds), conflicts found and resolved, versions restored, and
-errors. Grouped by day; a time stands only where it changes.
+errors with their folder and, for the usual ones, what helps. Grouped by day; a time stands only where it changes.
 
 ### Live updates { #live-aktualisierung }
 

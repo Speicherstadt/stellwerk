@@ -50,7 +50,7 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 | `event` | When | `text` |
 |---|---|---|
 | `conflict` | a new conflict on the hub, once per conflict copy, also across restarts | the path of the original in the folder |
-| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone. At most 20 per device one by one, then one notice with the number of the others | the device's error |
+| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone. At most 20 per device one by one, then one notice with the number of the others. `folder` is set when the error is about one | what Syncthing or the system said |
 | `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts, five minutes after the start at the earliest | empty; `lastSeen` is when it was last connected |
 
 `at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none

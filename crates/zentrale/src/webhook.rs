@@ -159,7 +159,10 @@ pub async fn notify(
             "Conflict in {}: {text}",
             folder.as_deref().unwrap_or("a folder")
         ),
-        Event::Error => format!("{}: {text}", device.as_deref().unwrap_or("A device")),
+        Event::Error => match (&device, &folder) {
+            (Some(device), Some(folder)) => format!("{device}, {folder}: {text}"),
+            _ => format!("{}: {text}", device.as_deref().unwrap_or("A device")),
+        },
         Event::Away => text.to_string(),
     };
     webhook.send(Notice {

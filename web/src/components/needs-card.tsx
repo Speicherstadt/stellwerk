@@ -14,6 +14,7 @@ import { type ReactNode, useState } from "react";
 import type { Device } from "../api/types";
 import { type Need, needKey } from "../lib/needs";
 import { loadNeedsOpen, saveNeedsOpen } from "../lib/needs-open";
+import { withHint } from "../lib/problem";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./ui/button";
@@ -50,7 +51,7 @@ function updatesText(devices: Device[], zentrale: string): string {
 
 /** An error in a folder, or that Syncthing cannot watch it. */
 function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatched" }> }) {
-  const said = { folder: need.folder.label, device: need.device, message: need.message };
+  const said = { folder: need.folder.label, device: need.device, message: withHint(need.message) };
   if (need.kind === "error") {
     return (
       <Row
