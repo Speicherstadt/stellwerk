@@ -97,6 +97,10 @@ export function needs(overview: Overview, live: Live | undefined): Need[] {
   ];
 }
 
+/** Whether something is among them that should not wait: files stand still, or two versions do. */
+export const urgent = (list: readonly Need[]): boolean =>
+  list.some(({ kind }) => kind === "space" || kind === "conflict" || kind === "error");
+
 /** A key that stays the same for the same case while the list changes around it. */
 export function needKey(need: Need): string {
   switch (need.kind) {

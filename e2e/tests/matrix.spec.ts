@@ -124,18 +124,19 @@ test("the server and six devices fit on a wide screen without scrolling", async 
   expect(hidden).toBe(0);
 });
 
-test("what needs you is folded with its count, and stays open once opened", async ({ page }) => {
+test("what needs you is open when it is urgent, and stays folded once folded", async ({ page }) => {
   await page.goto("/");
   const card = page.getByRole("region", { name: "Braucht dich" });
   const toggle = card.getByRole("button", { name: /^Braucht dich \d+$/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(card.getByRole("listitem")).toHaveCount(0);
-
-  await toggle.click();
+  // The demo has a conflict.
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const count = Number((await toggle.textContent())?.match(/\d+/)?.[0]);
   await expect(card.getByRole("listitem")).toHaveCount(count);
+
+  await toggle.click();
+  await expect(card.getByRole("listitem")).toHaveCount(0);
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
 test("a new folder appears as a row", async ({ page }) => {
@@ -152,7 +153,6 @@ test("folders and devices show what is happening right now", async ({ page }) =>
   await expect(photos.getByText("Läuft · 72 %")).toBeVisible();
   await expect(photos.getByText("61.004 Dateien · 412 GB")).toBeVisible();
   await expect(page.getByRole("row", { name: /Documents/ }).getByText("Fehler")).toBeVisible();
-  await page.getByRole("button", { name: /^Braucht dich/ }).click();
   await expect(page.getByText("Fehler in Documents auf laptop")).toBeVisible();
   await expect(page.getByText("office-pc seit 3 Tagen offline", { exact: true })).toBeVisible();
   await expect(page.getByText("workbench hat 18 Dateien in Projects geändert")).toBeVisible();

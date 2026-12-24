@@ -14,7 +14,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { Device } from "../api/types";
 import { formatBytes } from "../lib/live";
-import { type Need, needKey } from "../lib/needs";
+import { type Need, needKey, urgent } from "../lib/needs";
 import { loadNeedsOpen, saveNeedsOpen } from "../lib/needs-open";
 import { withHint } from "../lib/problem";
 import { cn } from "../lib/utils";
@@ -187,9 +187,10 @@ export function NeedsCard({ needs, zentrale }: { needs: Need[]; zentrale: string
 
 /** The heading with the count folds the rows in and out; the browser remembers which. */
 function OpenNeeds({ needs, zentrale }: { needs: Need[]; zentrale: string }) {
-  const [open, setOpen] = useState(() => loadNeedsOpen(localStorage));
+  const [chosen, setChosen] = useState(() => loadNeedsOpen(localStorage));
+  const open = chosen ?? urgent(needs);
   const toggle = () => {
-    setOpen(!open);
+    setChosen(!open);
     saveNeedsOpen(localStorage, !open);
   };
   return (

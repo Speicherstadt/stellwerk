@@ -100,8 +100,11 @@ one folder into the other. Two folders with the same name need different paths.
 ### Needs you { #braucht-aufmerksamkeit }
 
 Only what you have to settle, most important first, one row each with a button to the place where
-you deal with it. The card starts folded and shows how many there are; click it to unfold the rows,
-and the browser remembers that. With nothing open, it says **Nothing to do.**
+you deal with it. The card is open when something is urgent (a conflict, an error, a server running
+out of space) and otherwise folded with the number of rows; click it to fold or unfold, and the
+browser remembers that. With nothing open, it says **Nothing to do.** On a new server, **Getting
+started** shows the way to the first folder instead: pair a device, choose a folder, bring it to
+more devices.
 
 - **Only … left on the server**: its disk is nearly full (less than a tenth free, on a large disk
   less than 20 GB). Once it is full, no change reaches any device. Leftovers and shorter version
@@ -261,7 +264,8 @@ Synctrain, come from third parties, and Stellwerk doesn't test or support them.
 
 ## Folders { #ordner }
 
-The list of all folders with their size, their state and how many devices hold them. **New folder**
+The list of all folders with their size, their state and how many devices hold them, searchable from
+eight folders on. **New folder**
 creates one: it is on the server right away. Choose a **device** and its folder with the folder
 button (or type the path), and the folder is on that device too, in mode Both; the name follows the
 chosen folder. With **Only on the server for now** it is on no device until you share it in the

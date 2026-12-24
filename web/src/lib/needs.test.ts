@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Live } from "../api/types";
 import { demoLive, demoState } from "../demo/fixtures";
-import { needKey, needs } from "./needs";
+import { needKey, needs, urgent } from "./needs";
 
 const now = 1_800_000_000;
 const state = demoState(now);
@@ -23,6 +23,12 @@ describe("needs", () => {
       "kept",
       "invitation",
     ]);
+  });
+
+  it("is urgent with a conflict or an error, not with an invitation", () => {
+    const all = needs(overview, live);
+    expect(urgent(all)).toBe(true);
+    expect(urgent(all.filter((n) => n.kind === "invitation" || n.kind === "waiting"))).toBe(false);
   });
 
   it("puts a server that runs out of space first", () => {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment } from "react";
+import type { Live, Overview as OverviewData } from "../../api/types";
 import { overviewQuery, statusQuery } from "../../backend/queries";
 import { ActivityCard } from "../../components/activity-card";
 import { PageHeader } from "../../components/layout";
@@ -8,6 +9,7 @@ import { Matrix } from "../../components/matrix";
 import { NeedsCard } from "../../components/needs-card";
 import { NewFolderDialog } from "../../components/new-folder-dialog";
 import { PairDialog } from "../../components/pair-dialog";
+import { isSetUp, StartCard } from "../../components/start-card";
 import { errorMessage } from "../../lib/errors";
 import { nowSeconds } from "../../lib/format";
 import { needs } from "../../lib/needs";
@@ -47,11 +49,23 @@ function Overview() {
       {error && <p className="text-danger">{errorMessage(error)}</p>}
       {overview && (
         <>
-          <NeedsCard needs={needs(overview, live)} zentrale={overview.version} />
+          <Attention overview={overview} live={live} />
           <Matrix overview={overview} live={live} />
           <ActivityCard overview={overview} />
         </>
       )}
+    </>
+  );
+}
+
+/** What needs the person; on a new server the way to the first folder instead of „nothing to do“. */
+function Attention({ overview, live }: { overview: OverviewData; live: Live | undefined }) {
+  const open = needs(overview, live);
+  const start = !isSetUp(overview);
+  return (
+    <>
+      {start && <StartCard overview={overview} />}
+      {(open.length > 0 || !start) && <NeedsCard needs={open} zentrale={overview.version} />}
     </>
   );
 }

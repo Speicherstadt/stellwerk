@@ -47,3 +47,10 @@ test("every page has its own title", async ({ page }) => {
   await page.goto("/login");
   await expect(page).toHaveTitle("Stellwerk");
 });
+
+test("the list of folders shows size and state", async ({ page }) => {
+  await page.goto("/folders");
+  const photos = page.getByRole("link", { name: /^Photos/ });
+  await expect(photos.getByText("Läuft · 72 %")).toBeVisible();
+  await expect(photos.getByText("61.004 Dateien · 412 GB · auf 3 Geräten")).toBeVisible();
+});
