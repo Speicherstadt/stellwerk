@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../api/types";
 import { demoLive, demoState } from "../demo/fixtures";
-import { filterFolders, NO_FILTER, sortFolders } from "./folder-list";
+import { filterFolders, NO_FILTER, sameLabel, sortFolders } from "./folder-list";
 
 const labels = (folders: readonly Folder[]) => folders.map((f) => f.label);
 const named = (...names: string[]) => names.map((label) => ({ id: label, label }) as Folder);
@@ -37,4 +37,9 @@ describe("filterFolders", () => {
     expect(labels(found)).not.toContain("Music");
     expect(labels(found)).toContain("Photos");
   });
+});
+
+it("takes names for the same without case and spaces around", () => {
+  expect(sameLabel(" übungen", "Übungen")).toBe(true);
+  expect(sameLabel("Musik", "Music")).toBe(false);
 });

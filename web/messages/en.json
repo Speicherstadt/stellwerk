@@ -222,6 +222,7 @@
   "folder_meta_one": "on 1 device and the server · Syncthing ID",
   "folder_meta_other": "on {count} devices and the server · Syncthing ID",
   "folder_mode_for": "Mode for {device}",
+  "folder_name_taken": "There is already a folder with this name.",
   "folder_new_path_hint": "A new path sets the folder up again on the device; files already at the new place are matched.",
   "folder_no_conflicts": "No conflicts. When two devices change the same file before they know of each other, it shows up here.",
   "folder_no_devices": "No devices paired yet.",

@@ -74,7 +74,7 @@ describe("needs", () => {
   });
 
   it("adds the agents older than the Zentrale last, in one row, without unapproved ones or phones", () => {
-    const last = needs({ ...overview, version: "0.2.0" }, live).at(-1);
+    const last = needs({ ...overview, version: "99.0.0" }, live).at(-1);
     expect(last?.kind === "updates" && last.devices.map((d) => d.name)).toEqual(
       state.devices.filter((d) => d.approved && d.managed).map((d) => d.name),
     );
@@ -93,7 +93,7 @@ describe("needs", () => {
   });
 
   it("keys each case apart", () => {
-    const keys = needs({ ...overview, version: "0.2.0" }, live).map(needKey);
+    const keys = needs({ ...overview, version: "99.0.0" }, live).map(needKey);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

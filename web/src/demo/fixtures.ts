@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import type {
   ActivityEvent,
   ApiToken,
@@ -57,11 +58,14 @@ export const demoConflictContent = (now: number): ConflictContent => ({
   },
 });
 
+/** The demo runs what this UI belongs to; most of its agents are one update behind. */
+export const DEMO_VERSION = version;
+
 const device = (now: number, d: Partial<Device> & Pick<Device, "id" | "name">): Device => ({
   kind: "desktop",
   os: "linux",
   syncthingId: `${d.id.toUpperCase()}-SYNCTHING-ID`,
-  agentVersion: "0.1.0",
+  agentVersion: "0.3.0",
   syncthingVersion: "v2.2.0",
   approved: true,
   createdAt: now - 30 * DAY,
@@ -99,7 +103,7 @@ const steamdeck = (now: number) =>
     name: "steamdeck",
     kind: "laptop",
     os: "linux",
-    agentVersion: "0.1.18",
+    agentVersion: DEMO_VERSION,
     fingerprint: "5D0E-C4A1-77B2-9E36",
   });
 

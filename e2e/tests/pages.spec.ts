@@ -54,3 +54,12 @@ test("the list of folders shows size and state", async ({ page }) => {
   await expect(photos.getByText("Läuft · 72 %")).toBeVisible();
   await expect(photos.getByText("61.004 Dateien · 412 GB · auf 3 Geräten")).toBeVisible();
 });
+
+test("a folder's name is given once only", async ({ page }) => {
+  await page.goto("/folders");
+  await page.getByRole("button", { name: "Neuer Ordner" }).click();
+  const dialog = page.getByRole("dialog", { name: "Neuer Ordner" });
+  await dialog.getByLabel("Name", { exact: true }).fill("photos");
+  await expect(dialog.getByText("Einen Ordner mit diesem Namen gibt es schon.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Anlegen" })).toBeDisabled();
+});

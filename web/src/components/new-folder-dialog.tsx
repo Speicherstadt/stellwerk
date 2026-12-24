@@ -5,6 +5,7 @@ import type { Folder } from "../api/types";
 import { api } from "../backend";
 import { overviewQuery, refresh } from "../backend/queries";
 import { errorMessage } from "../lib/errors";
+import { MAX_LABEL, sameLabel } from "../lib/folder-list";
 import type { TemplateId } from "../lib/ignore-templates";
 import { matrixDevices } from "../lib/matrix";
 import { saveNewFolder } from "../lib/new-folder";
@@ -44,6 +45,7 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
   const device = devices.find((d) => d.id === deviceId);
   // The server has the folder, but refused its path: the next try goes on with it.
   const [created, setCreated] = useState<Folder>();
+  const taken = overview?.folders.some((f) => f.id !== created?.id && sameLabel(f.label, label));
   const queryClient = useQueryClient();
   const create = useMutation({
     mutationFn: () =>
@@ -61,7 +63,7 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (label.trim()) create.mutate();
+    if (label.trim() && !taken) create.mutate();
   };
 
   return (
@@ -100,19 +102,21 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
           {(id) => (
             <Input
               id={id}
+              maxLength={MAX_LABEL}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder={m.new_folder_placeholder()}
             />
           )}
         </Field>
+        {taken && <p className="text-sm text-danger">{m.folder_name_taken()}</p>}
         <TemplateChoices picked={templates} onChange={setTemplates} />
         {create.error && <p className="text-sm text-danger">{errorMessage(create.error)}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" disabled={!label.trim() || create.isPending}>
+          <Button type="submit" disabled={!label.trim() || taken || create.isPending}>
             {m.create()}
           </Button>
         </div>

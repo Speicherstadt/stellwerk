@@ -32,3 +32,10 @@ export function filterFolders(
       (!unsettled || ["warn", "info"].includes(folderBadge(overview, live, folder.id).tone)),
   );
 }
+
+/** As long as the server lets a folder's name be (`MAX_LABEL_CHARS` in store/folders.rs). */
+export const MAX_LABEL = 100;
+
+/** Whether two names are the same to the server, which lets no two folders share one. */
+export const sameLabel = (a: string, b: string): boolean =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();

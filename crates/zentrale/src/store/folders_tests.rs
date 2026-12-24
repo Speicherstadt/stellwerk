@@ -225,7 +225,7 @@ async fn two_folders_never_share_a_directory_on_a_device() {
     let laptop = test_device(&store, "KEY").await;
     let pc = test_device(&store, "OTHER").await;
     let first = store.create_folder("Fotos", 1).await.unwrap();
-    let second = store.create_folder("Fotos", 2).await.unwrap();
+    let second = store.create_folder("Fotos.", 2).await.unwrap();
     let both = Some(FolderMode::SendReceive);
     store
         .apply_shares(&[change(&first.id, &laptop.id, both)])
@@ -263,4 +263,28 @@ async fn two_folders_never_share_a_directory_on_a_device() {
         ])
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn no_two_folders_share_a_name_and_none_is_endless() {
+    let (store, _dir) = test_store().await;
+    let photos = store.create_folder("Übungen", 1).await.unwrap();
+    let music = store.create_folder("Musik", 1).await.unwrap();
+    let rename = |label: &str| FolderUpdate {
+        label: Some(label.into()),
+        ..FolderUpdate::default()
+    };
+    assert!(store.create_folder(" übungen ", 2).await.is_err());
+    assert!(
+        store
+            .update_folder(&music.id, &rename("Übungen"))
+            .await
+            .is_err()
+    );
+    store
+        .update_folder(&photos.id, &rename("übungen"))
+        .await
+        .expect("a folder may change the case of its own name");
+    assert!(store.create_folder(&"ä".repeat(100), 2).await.is_ok());
+    assert!(store.create_folder(&"a".repeat(101), 2).await.is_err());
 }
