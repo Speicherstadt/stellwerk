@@ -1,6 +1,7 @@
 import type { Device } from "../api/types";
 import { m } from "../paraglide/messages.js";
 import { byCount, intlLocale } from "./i18n";
+import { formatBytes } from "./live";
 import { withHint } from "./problem";
 
 // Texts the UI builds from data, in the current language.
@@ -86,6 +87,8 @@ export function describeEvent(
       return event.folderId
         ? m.event_error_in({ device, folder, text: withHint(event.text) })
         : m.event_error({ device, text: withHint(event.text) });
+    case "space":
+      return m.event_space({ size: formatBytes(Number(event.text)) });
     case "conflict":
       return m.event_conflict({ folder, text: event.text });
     case "resolved":

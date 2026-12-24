@@ -10,7 +10,7 @@ use crate::store::Event;
 pub const DESCRIPTION: &str = "What happened recently, newest first, with device and folder. \
 Kinds: online, offline, paired, error (applying the configuration failed on the device; text \
 says why), changes (text: how many files arrived from the device), conflict (text: the file), \
-resolved, restored.";
+resolved, restored, space (text: how many bytes are left on the server, too few).";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

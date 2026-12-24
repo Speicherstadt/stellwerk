@@ -103,6 +103,9 @@ Only what you have to settle, most important first, one row each with a button t
 you deal with it. The card starts folded and shows how many there are; click it to unfold the rows,
 and the browser remembers that. With nothing open, it says **Nothing to do.**
 
+- **Only … left on the server**: its disk is nearly full (less than a tenth free, on a large disk
+  less than 20 GB). Once it is full, no change reaches any device. Leftovers and shorter version
+  keeping on the **Folders** pages free space.
 - **… was changed on two devices at the same time**: a conflict ([Conflicts](#conflicts)).
 - **… is waiting for approval**: a device in the LAN wants to pair without a code
   ([Waiting devices](#waiting-devices)).

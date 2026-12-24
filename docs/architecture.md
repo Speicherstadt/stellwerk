@@ -376,6 +376,8 @@ so do events that Syncthing dropped and about 30 seconds without a full read: co
   is its own task with a 10 s timeout, so a dead receiver only shows up in the log. Which devices
   were reported as away is kept in memory; the first check comes five minutes after the start, so
   that devices can reconnect. Format: [Reference](reference.md#webhook).
+- The free space where the hub keeps the folders is checked every minute (`crates/zentrale/src/disk.rs`);
+  when it gets low, that goes into the activity log and to the webhook once.
 - The UI gets everything via `/api/ws`: an `update` with revision, devices online and the live
   state per change (throttled to 300 ms). The status goes straight into the Query cache; a new
   revision or a new online state reloads the overview.

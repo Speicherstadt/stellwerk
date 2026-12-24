@@ -14,8 +14,8 @@ use stellwerk_protocol::messages::{Directory, Matches};
 
 use crate::agents;
 use crate::app::App;
+use crate::disk;
 use crate::files::{self, ConflictContent};
-use crate::leftovers;
 use crate::model::{DeviceKind, Folder, Share};
 use crate::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
 use crate::proton;
@@ -29,6 +29,8 @@ pub struct HubView {
     address: String,
     /// Free space where the hub keeps the folders; `None` where it cannot be read.
     free_bytes: Option<u64>,
+    /// Whether that is so little that someone should act ([`disk::Space::is_low`]).
+    low_space: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -46,13 +48,15 @@ pub struct Overview {
 pub async fn overview(State(app): State<App>, _: Reader) -> ApiResult<Json<Overview>> {
     let config = app.store().config().await?;
     let hub = app.hub();
+    let space = disk::space(std::path::Path::new(&hub.folders_dir));
     Ok(Json(Overview {
         version: env!("CARGO_PKG_VERSION"),
         revision: config.revision,
         hub: HubView {
             syncthing_id: hub.syncthing_id.clone(),
             address: hub.address.clone(),
-            free_bytes: leftovers::free_bytes(std::path::Path::new(&hub.folders_dir)),
+            free_bytes: space.map(|space| space.free),
+            low_space: space.is_some_and(disk::Space::is_low),
         },
         devices: config
             .devices

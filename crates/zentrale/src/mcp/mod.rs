@@ -12,6 +12,8 @@ mod schemas;
 mod tools;
 mod views;
 
+pub(crate) use views::human_bytes;
+
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};

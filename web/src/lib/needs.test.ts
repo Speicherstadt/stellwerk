@@ -25,6 +25,11 @@ describe("needs", () => {
     ]);
   });
 
+  it("puts a server that runs out of space first", () => {
+    const low = { ...overview, hub: { ...overview.hub, freeBytes: 3_200_000_000, lowSpace: true } };
+    expect(needs(low, live)[0]).toEqual({ kind: "space", freeBytes: 3_200_000_000 });
+  });
+
   it("names a device that only receives and keeps changes the others lack", () => {
     const kept = needs(overview, live).find((n) => n.kind === "kept");
     expect(kept?.kind === "kept" && [kept.folder.label, kept.device.name]).toEqual([

@@ -69,6 +69,8 @@ export const overviewSchema = z.object({
     address: z.string(),
     /** Free space where the hub keeps the folders; null where the Zentrale cannot read it. */
     freeBytes: z.number().nullable(),
+    /** Whether that is so little that someone should act. */
+    lowSpace: z.boolean().optional(),
   }),
   devices: z.array(deviceSchema),
   folders: z.array(folderSchema),

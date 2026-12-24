@@ -1,7 +1,8 @@
 //! Telling someone else when something needs attention: a small JSON per event, sent by POST to
 //! an address of the admin's choice (`STELLWERK_WEBHOOK_URL`), e.g. ntfy, Gotify or a script
 //! that writes a mail. Sent for a new conflict, an error applying the configuration on a device,
-//! and a device that has been away longer than [`Settings::away`], once per absence.
+//! a device that has been away longer than [`Settings::away`], once per absence, and a server
+//! whose disk is nearly full ([`crate::disk`]).
 //!
 //! Sending never holds anything up: each notice goes out in its own task, and a receiver that
 //! does not answer only shows up in the log.
@@ -68,6 +69,8 @@ pub enum Event {
     Error,
     /// A device has been offline longer than the set time; see `lastSeen`.
     Away,
+    /// The server's disk is nearly full; `text` says how much is left.
+    Space,
 }
 
 /// The JSON body of a notice. Names of devices and folders, never file contents.
@@ -163,7 +166,7 @@ pub async fn notify(
             (Some(device), Some(folder)) => format!("{device}, {folder}: {text}"),
             _ => format!("{}: {text}", device.as_deref().unwrap_or("A device")),
         },
-        Event::Away => text.to_string(),
+        Event::Away | Event::Space => text.to_string(),
     };
     webhook.send(Notice {
         event,

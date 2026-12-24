@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleDot,
   EyeOff,
+  HardDrive,
   MonitorUp,
   Radar,
   Smartphone,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { Device } from "../api/types";
+import { formatBytes } from "../lib/live";
 import { type Need, needKey } from "../lib/needs";
 import { loadNeedsOpen, saveNeedsOpen } from "../lib/needs-open";
 import { withHint } from "../lib/problem";
@@ -81,6 +83,14 @@ function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatc
 function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
   const warn = <TriangleAlert className="size-4" aria-hidden="true" />;
   switch (need.kind) {
+    case "space":
+      return (
+        <Row
+          icon={<HardDrive className="size-4" aria-hidden="true" />}
+          text={m.needs_space({ size: formatBytes(need.freeBytes) })}
+          action={<Link to="/folders">{m.needs_space_action()}</Link>}
+        />
+      );
     case "conflict":
       return (
         <Row
