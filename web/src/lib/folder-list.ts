@@ -39,3 +39,16 @@ export const MAX_LABEL = 100;
 /** Whether two names are the same to the server, which lets no two folders share one. */
 export const sameLabel = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The name, or if a folder has it, the name with the first free number behind it. */
+export function freeLabel(folders: readonly Folder[], wanted: string): string {
+  const label = wanted.trim();
+  const taken = (name: string) => folders.some((f) => sameLabel(f.label, name));
+  // One more than there are folders, so one is free.
+  return (
+    [...folders, undefined]
+      .map((_, i) => (i === 0 ? "" : ` ${i + 1}`))
+      .map((number) => label.slice(0, MAX_LABEL - number.length) + number)
+      .find((name) => !taken(name)) ?? label
+  );
+}

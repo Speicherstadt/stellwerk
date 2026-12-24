@@ -53,12 +53,13 @@ function updatesText(devices: Device[], zentrale: string): string {
 
 /** An error in a folder, or that Syncthing cannot watch it. */
 function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatched" }> }) {
-  const said = { folder: need.folder.label, device: need.device, message: withHint(need.message) };
+  const { message } = need;
+  const said = { folder: need.folder.label, device: need.device, message };
   if (need.kind === "error") {
     return (
       <Row
         icon={<TriangleAlert className="size-4" aria-hidden="true" />}
-        text={m.needs_error(said)}
+        text={m.needs_error({ ...said, message: withHint(message) })}
         action={
           <Link to="/folders/$folderId" params={{ folderId: need.folder.id }}>
             {m.needs_error_action()}
@@ -67,6 +68,8 @@ function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatc
       />
     );
   }
+  // Without a hint: the usual ones are about writing files, and „no space left“ means something
+  // else here, the limit of inotify. The link says what helps.
   return (
     <Row
       icon={<EyeOff className="size-4" aria-hidden="true" />}

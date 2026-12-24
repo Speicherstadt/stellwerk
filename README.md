@@ -218,7 +218,7 @@ Running a real server and an agent locally, the tests and releases:
 | `crates/agent` | `stellwerk-agent` on every computer |
 | `crates/zentrale` | `stellwerk`: axum server, SQLite, the embedded UI |
 | `web` | React UI, embedded in the server; colours and fonts from [`@firsttris/design`](https://github.com/firsttris/design), shared with Spielstand; `src/demo/` contains the demo data |
-| `e2e` | Playwright tests against the UI in demo mode |
+| `e2e` | Playwright tests against the UI in demo mode and, in `real/`, against the real server |
 
 ## Contributing
 

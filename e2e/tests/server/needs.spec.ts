@@ -15,3 +15,11 @@ test("a folder that is not watched says why, also on a phone", async ({ page }) 
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
 });
+
+test("the limit of inotify is not taken for a full disk", async ({ page }) => {
+  await fakeServer(page, "adding watch: no space left on device");
+  await page.goto("/");
+  await page.getByRole("button", { name: /Braucht dich/ }).click();
+  await expect(page.getByText(/no space left on device/)).toBeVisible();
+  await expect(page.getByText(/Mach dort Platz/)).toBeHidden();
+});

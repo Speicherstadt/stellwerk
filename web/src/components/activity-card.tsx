@@ -23,6 +23,8 @@ export function ActivityCard({ overview }: { overview: Overview }) {
   const more = useQuery({ ...moreEventsQuery(limit), enabled: step > 0 }).data;
   const events = step > 0 ? (more ?? first) : first;
   const full = (events?.length ?? 0) >= limit;
+  const keepsVersions = (folderId: string) =>
+    overview.folders.some((f) => f.id === folderId && f.versioning.type !== "none");
   return (
     <Card aria-labelledby="activity-title" className="flex flex-col gap-3 px-5 py-4">
       <h2 id="activity-title" className="text-base font-semibold">
@@ -51,19 +53,21 @@ export function ActivityCard({ overview }: { overview: Overview }) {
                 </time>
                 <span className="min-w-0">
                   {describeEvent(event, overview.devices, overview.folders)}
-                  {event.kind === "deletions" && event.folderId && (
-                    <>
-                      {" "}
-                      <Link
-                        to="/folders/$folderId"
-                        params={{ folderId: event.folderId }}
-                        search={{ tab: "versions" }}
-                        className="font-medium whitespace-nowrap underline underline-offset-2"
-                      >
-                        {m.event_deletions_restore()}
-                      </Link>
-                    </>
-                  )}
+                  {event.kind === "deletions" &&
+                    event.folderId &&
+                    keepsVersions(event.folderId) && (
+                      <>
+                        {" "}
+                        <Link
+                          to="/folders/$folderId"
+                          params={{ folderId: event.folderId }}
+                          search={{ tab: "versions" }}
+                          className="font-medium whitespace-nowrap underline underline-offset-2"
+                        >
+                          {m.event_deletions_restore()}
+                        </Link>
+                      </>
+                    )}
                 </span>
               </li>
             ))}

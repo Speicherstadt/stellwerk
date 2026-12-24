@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../api/types";
 import { demoLive, demoState } from "../demo/fixtures";
-import { filterFolders, NO_FILTER, sameLabel, sortFolders } from "./folder-list";
+import { filterFolders, freeLabel, NO_FILTER, sameLabel, sortFolders } from "./folder-list";
 
 const labels = (folders: readonly Folder[]) => folders.map((f) => f.label);
 const named = (...names: string[]) => names.map((label) => ({ id: label, label }) as Folder);
@@ -42,4 +42,10 @@ describe("filterFolders", () => {
 it("takes names for the same without case and spaces around", () => {
   expect(sameLabel(" übungen", "Übungen")).toBe(true);
   expect(sameLabel("Musik", "Music")).toBe(false);
+});
+
+it("numbers a name that is taken", () => {
+  expect(freeLabel(named("Musik"), "Kamera Pixel")).toBe("Kamera Pixel");
+  expect(freeLabel(named("kamera pixel", "Kamera Pixel 2"), "Kamera Pixel")).toBe("Kamera Pixel 3");
+  expect(freeLabel(named("a".repeat(100)), "a".repeat(120))).toBe(`${"a".repeat(98)} 2`);
 });
