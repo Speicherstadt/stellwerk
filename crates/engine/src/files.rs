@@ -185,6 +185,11 @@ pub fn regular_file(path: &Path) -> Option<std::fs::Metadata> {
         .filter(std::fs::Metadata::is_file)
 }
 
+/// Whether something is there under this name, also a link that points nowhere.
+fn taken(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
 /// Whether no directory on the way from `root` to `relative` is a symbolic link: a device can sync
 /// a link to a directory outside the folder, and nothing may be read or written through it.
 /// Directories that do not exist yet are fine; whoever writes creates them as real ones.
@@ -247,7 +252,7 @@ fn version_target(root: &Path, path: &str, now: i64, offset: &Offset) -> Result<
     let versions = root.join(VERSIONS_DIR);
     let tagged = (now..)
         .map(|at| tag_filename(path, &format_tag(at, offset)))
-        .find(|tagged| !versions.join(tagged).exists())
+        .find(|tagged| !taken(&versions.join(tagged)))
         .expect("some second is free");
     let target = versions.join(&tagged);
     if let Some(parent) = target.parent() {
@@ -278,7 +283,13 @@ pub fn resolve(
     let copy_path = root.join(relative);
     let found = regular_file(&copy_path)
         .ok_or_else(|| Error::Archive(format!("conflict copy is gone or not a file: {copy}")))?;
-    let current = regular_file(&root.join(safe_relative(&original)?));
+    let original_path = root.join(safe_relative(&original)?);
+    let current = regular_file(&original_path);
+    if keep == Keep::Newer && current.is_none() && taken(&original_path) {
+        return Err(Error::Archive(format!(
+            "there is something else than a file under this name: {original}"
+        )));
+    }
     let keep = match keep {
         Keep::Newer
             if current
@@ -296,7 +307,7 @@ pub fn resolve(
             None
         }
         Keep::Copy => {
-            if root.join(&original).exists() {
+            if taken(&original_path) {
                 archive(root, &original, now, offset)?;
             }
             Some(original)
@@ -331,7 +342,7 @@ fn free_name(root: &Path, original: &str, label: &str) -> String {
             1 => format!("{dir}{stem}.{label}{ext}"),
             n => format!("{dir}{stem}.{label}-{n}{ext}"),
         })
-        .find(|candidate| !root.join(candidate).exists())
+        .find(|candidate| !taken(&root.join(candidate)))
         .expect("some name is free")
 }
 

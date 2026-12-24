@@ -27,6 +27,12 @@ const empty: Overview = {
   folders: [],
   shares: [],
 };
+const enrollment = {
+  code: "A",
+  expiresAt: Date.now() / 1000 + 900,
+  version: "0.4.0",
+  caSha256: null,
+};
 const Page = Route.options.component as ComponentType & { preload?: () => Promise<unknown> };
 // The router loads a page's component on demand, the first time slower than a test waits.
 beforeAll(() => Page.preload?.());
@@ -55,12 +61,7 @@ const ticks = () => screen.findAllByRole("img", { name: "Erledigt", hidden: true
 
 it("goes on with the new device after its step is ticked off", async () => {
   const { server, reload } = await show(empty);
-  api.createEnrollment = vi.fn(async () => ({
-    code: "A",
-    expiresAt: Date.now() / 1000 + 900,
-    version: "0.4.0",
-    caSha256: null,
-  }));
+  api.createEnrollment = vi.fn(async () => enrollment);
   api.enrollmentStatus = vi.fn(async () => ({ device: laptop[0] }));
   await userEvent.click(inCard("Gerät koppeln"));
   await screen.findByText(/Welche Ordner/);
@@ -85,4 +86,19 @@ it("says why a new folder's path was refused, though the folder is there", async
   await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
   await waitFor(async () => expect(await ticks()).toHaveLength(2));
   expect(screen.queryByText("path refused")).not.toBeNull();
+});
+
+it.each([
+  ["Gerät koppeln", []],
+  ["Neuer Ordner", laptop],
+])("gives the focus back to the button in the card: %s", async (name, devices) => {
+  await show({ ...empty, devices });
+  api.createEnrollment = vi.fn(async () => enrollment);
+  api.enrollmentStatus = vi.fn(async () => ({ device: null }));
+  const opener = inCard(name);
+  await userEvent.click(opener);
+  await screen.findByRole("dialog");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(opener));
 });

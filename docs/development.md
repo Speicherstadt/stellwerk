@@ -101,7 +101,7 @@ behind the bar at the top. The login card has the same head (`components/brand.t
 | `zensical build --strict` | the docs, with broken links as errors |
 
 The API's answers are declared twice, in Rust and in `web/src/api/types.ts`. `contract_tests.rs` in
-`crates/zentrale/src/api/` fills the answers once (all but the plain list of Proton prefixes) and compares it with `web/src/api/contract.json`;
+`crates/zentrale/src/api/` fills the answers once (all but the plain list of Proton prefixes and the search on a device, which the UI does not use) and compares it with `web/src/api/contract.json`;
 `contract.test.ts` beside that file reads it with the UI's schemas and fails on a field they do not
 know. After a change of the API, run `UPDATE_CONTRACT=1 cargo test -p stellwerk-zentrale contract`.
 

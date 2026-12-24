@@ -294,3 +294,30 @@ fn resolving_does_not_lead_through_a_linked_directory() {
         "not there yet"
     );
 }
+
+#[test]
+fn the_newer_does_not_replace_a_directory_of_that_name() {
+    let (dir, copy) = folder_with_conflict();
+    let original = dir.path().join("src/config.ts");
+    std::fs::remove_file(&original).unwrap();
+    std::fs::create_dir(&original).unwrap();
+    std::fs::write(original.join("inside.txt"), "new").unwrap();
+    assert!(resolve(dir.path(), &copy, Keep::Newer, "x", 0, &utc).is_err());
+    assert!(original.join("inside.txt").exists());
+    assert!(dir.path().join(&copy).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_that_points_nowhere_is_not_lost() {
+    let (dir, copy) = folder_with_conflict();
+    let original = dir.path().join("src/config.ts");
+    std::fs::remove_file(&original).unwrap();
+    std::os::unix::fs::symlink("not-here", &original).unwrap();
+    assert!(resolve(dir.path(), &copy, Keep::Newer, "x", 0, &utc).is_err());
+    assert!(std::fs::read_link(&original).is_ok());
+
+    resolve(dir.path(), &copy, Keep::Copy, "x", 0, &utc).unwrap();
+    let archived = dir.path().join(".stversions/src/config~19700101-000000.ts");
+    assert!(std::fs::read_link(archived).is_ok());
+}

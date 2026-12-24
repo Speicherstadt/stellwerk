@@ -312,7 +312,7 @@ files go out as gzip to browsers that take it; answers of the API are not compre
   side; rename, how long the hub keeps versions (off up to three years), ignore patterns (one per
   line, on every device and the hub), remove (keeping or deleting the copy on the hub); leftovers
   on the hub that no folder uses, with size and delete.
-- **Conflicts**: every conflict, grouped by folder; **Resolve all** sends one request per conflict, one
+- **Conflicts**: every conflict, grouped by folder; **Resolve all** resolves one conflict
   after the other.
 - **API tokens**: create a token for a script or an assistant (shown once, with the command that
   adds the MCP server to Claude Code), see when each was last used, revoke it.

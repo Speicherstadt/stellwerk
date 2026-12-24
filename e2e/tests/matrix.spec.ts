@@ -257,12 +257,15 @@ const hiddenFocus = (page: Page) =>
   });
 
 /** Presses `key` until the focus leaves the matrix; what was hidden on the way. */
-const hiddenOnTheWay = async (page: Page, key: string) => {
-  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+const hiddenOnTheWay = async (page: Page, key: string, matrix = "table") => {
+  const inside = page.locator(`[aria-labelledby=matrix-title] ${matrix}`).first();
   const hidden: (string | null)[] = [];
   for (let step = 0; step < 90; step++) {
     await page.keyboard.press(key);
-    if (!(await table.evaluate((el) => el.contains(document.activeElement)))) return hidden;
+    if (!(await inside.evaluate((el) => el.contains(document.activeElement)))) {
+      expect(step).toBeGreaterThan(5);
+      return hidden;
+    }
     hidden.push(...(await hiddenFocus(page)));
   }
   return hidden;
@@ -290,4 +293,17 @@ test("the keyboard focus is not hidden under the draft", async ({ page }) => {
   const table = page.getByRole("table", { name: "Freigabe-Matrix" });
   await table.getByRole("link").first().focus();
   expect(await hiddenOnTheWay(page, "Tab")).toEqual([]);
+});
+
+test("nor in the list a narrow window shows instead of the table", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/");
+  const folder = page.getByRole("listitem", { name: "Photos" });
+  await folder.getByRole("button", { name: /ohne diesen Ordner/ }).click();
+  await folder.getByRole("combobox").last().click();
+  await page.getByRole("option", { name: "Empfangen" }).click();
+  await expect(page.getByRole("list", { name: "Das ändert sich" })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("[aria-labelledby=matrix-title] li a").first().focus();
+  expect(await hiddenOnTheWay(page, "Tab", "ul:has(a)")).toEqual([]);
 });

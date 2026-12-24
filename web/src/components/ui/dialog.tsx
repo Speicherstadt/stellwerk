@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import { cn } from "../../lib/utils";
 import { m } from "../../paraglide/messages.js";
 
@@ -18,6 +18,7 @@ export function DialogContent({
   children,
   ...props
 }: ComponentProps<typeof Primitive.Content> & { title: string; description?: ReactNode }) {
+  const opener = useRef<Element | null>(null);
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-40 bg-backdrop" />
@@ -26,6 +27,16 @@ export function DialogContent({
           "fixed top-1/2 left-1/2 z-50 flex overscroll-contain max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-xl border border-border bg-background p-6 shadow-xl",
           className,
         )}
+        // The focus goes back to what opened the dialog, which need not be its own trigger.
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          const from = opener.current;
+          if (!(from instanceof HTMLElement) || !from.isConnected || from === document.body) return;
+          event.preventDefault();
+          from.focus();
+        }}
         {...props}
       >
         <div className="flex items-start justify-between gap-4">

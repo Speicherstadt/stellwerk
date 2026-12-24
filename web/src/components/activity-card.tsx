@@ -22,7 +22,12 @@ export function ActivityCard({ overview }: { overview: Overview }) {
   const first = useQuery(eventsQuery).data;
   const limit = EVENT_STEPS[step] ?? EVENT_STEPS[0];
   const more = useQuery({ ...moreEventsQuery(limit), enabled: step > 0 });
-  const events = step > 0 ? (more.data ?? first) : first;
+  // What the step before had loaded stays when the next one fails.
+  const before = useQuery({
+    ...moreEventsQuery(EVENT_STEPS[step - 1] ?? EVENT_STEPS[0]),
+    enabled: false,
+  }).data;
+  const events = step > 0 ? (more.data ?? before ?? first) : first;
   // Until the longer list is there, the button stays, and with it the keyboard focus.
   const loaded = step === 0 || (more.data !== undefined && !more.isPlaceholderData);
   const hasMore = loaded

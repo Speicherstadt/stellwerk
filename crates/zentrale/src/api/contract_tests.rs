@@ -1,4 +1,4 @@
-//! The contract with the UI: every answer of the API once with all its fields, as JSON in
+//! The contract with the UI: every answer the UI reads once with all its fields, as JSON in
 //! `web/src/api/contract.json`. `web/src/api/contract.test.ts` reads the same file with the UI's
 //! schemas, so a field that changes on one side only fails on the other.
 //!

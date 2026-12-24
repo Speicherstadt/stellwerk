@@ -92,7 +92,7 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
   return (
     <Card
       aria-labelledby="matrix-title"
-      className="overflow-clip [&_table_:focus-visible]:scroll-mb-(--draft-height)"
+      className="overflow-clip [&_:is(table,ul)_:focus-visible]:scroll-mb-(--draft-height)"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex flex-col gap-1">
