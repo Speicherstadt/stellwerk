@@ -1,4 +1,5 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { sortFolders } from "../lib/folder-list";
 import { api } from ".";
 
 // Query keys and options in one place; mutations invalidate through `refresh`.
@@ -13,7 +14,10 @@ export const sessionQuery = queryOptions({
 
 export const overviewQuery = queryOptions({
   queryKey: ["overview"],
-  queryFn: () => api.overview(),
+  queryFn: async () => {
+    const overview = await api.overview();
+    return { ...overview, folders: sortFolders(overview.folders) };
+  },
   refetchInterval: 30_000,
 });
 

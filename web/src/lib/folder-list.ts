@@ -1,0 +1,34 @@
+import type { Folder, Live, Overview } from "../api/types";
+import { folderBadge } from "./live";
+
+// Which folders a long list shows, and in which order. Pure functions.
+
+/** From this many folders on, a list can be searched; below, the search would only be in the way. */
+export const SEARCH_FROM = 8;
+
+export type FolderFilter = {
+  search: string;
+  /** Only folders that are not in sync: conflicts, errors, something still running. */
+  unsettled: boolean;
+};
+
+export const NO_FILTER: FolderFilter = { search: "", unsettled: false };
+
+const byLabel = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** By name as people count: „Baustelle 2“ before „Baustelle 10“. */
+export const sortFolders = (folders: readonly Folder[]): Folder[] =>
+  [...folders].sort((a, b) => byLabel.compare(a.label, b.label));
+
+export function filterFolders(
+  overview: Overview,
+  live: Live | undefined,
+  { search, unsettled }: FolderFilter,
+): Folder[] {
+  const needle = search.trim().toLowerCase();
+  return overview.folders.filter(
+    (folder) =>
+      folder.label.toLowerCase().includes(needle) &&
+      (!unsettled || ["warn", "info"].includes(folderBadge(overview, live, folder.id).tone)),
+  );
+}

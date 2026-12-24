@@ -64,11 +64,16 @@ free where it keeps them, the current revision and how many devices have not app
 
 One row per folder, one column per device, plus the **Server** column to the left of the devices.
 
-- **Click a cell** to change its mode. Each click moves on: Off → Both → Send only → Receive only →
-  Off.
-- **Changes are a draft.** They collect in a blue bar (“2 unsaved changes.”). **Apply** sends them
-  all out as one new revision; **Discard** forgets them. They stay while you look at other pages; reloading
-  the page forgets them too.
+Folders are sorted by name, numbers as people count (“Site 2” before “Site 10”). A long matrix
+scrolls in itself, so the device names stay on top.
+
+- **Click a cell** and pick the mode from the menu: Both, Send, Receive or Off.
+- **Changes are a draft.** They collect at the bottom of the matrix, which says what each one does
+  (“Photos is new on laptop and needs 412 GB there.”). **Apply** sends them all out as one new
+  revision; **Discard** forgets them. They stay while you look at other pages; reloading the page
+  forgets them too.
+- **Search**: from eight folders on, a field above the matrix finds folders by name, and **Only what
+  is not in sync** leaves out the rest.
 - **The Server column cannot be switched.** The hub holds every folder; its cells show **Stores**.
 - **waiting** in a cell means: the device is offline and has not applied the current revision yet.
   It gets the change and then the files as soon as it is back. There is nothing else to do.
@@ -82,10 +87,10 @@ One row per folder, one column per device, plus the **Server** column to the lef
   conflicts.
 - **Under the device name**: online or how long offline, and its operating system.
 - **On a phone held upright** the matrix turns into one block per folder with its devices as a list. Each device
-  has a list to **pick its mode** instead of clicking through; the bar with **Apply** stays at the
-  bottom of the screen, and **72 % – View files** under the device opens its files.
+  has a list to **pick its mode**; the devices without the folder are folded under **4 devices
+  without this folder**. The bar with **Apply** stays at the bottom of the screen, and **72 % – View files** under the device opens its files.
 
-A cell that brings a folder to a device for the first time asks below the draft **Where does it go
+A cell that brings a folder to a device for the first time asks in the draft **Where does it go
 on the device?**: pick the folder there with the folder button or type a path. If the field stays
 empty, the path is `~/Stellwerk/<folder name>`. You can change it later on the folder page.
 Every folder needs a directory of its own on a device: the server refuses a path that another folder

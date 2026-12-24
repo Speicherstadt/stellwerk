@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { pickMode } from "./pick-mode";
 
 test("a draft collects changes until it is applied or discarded", async ({ page }) => {
   await page.goto("/");
-  const cell = page.getByRole("button", { name: /^Photos auf laptop: Aus/ });
-  await cell.click();
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await expect(page.getByRole("button", { name: /^Photos auf laptop: Beides/ })).toBeVisible();
   await expect(page.getByText("1 ungespeicherte Änderung.")).toBeVisible();
   await expect(
@@ -14,7 +14,7 @@ test("a draft collects changes until it is applied or discarded", async ({ page 
   await expect(page.getByText("ungespeicherte Änderung")).toBeHidden();
   await expect(page.getByRole("button", { name: /^Photos auf laptop: Aus/ })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(
     page.getByText("Angewendet. Alle Geräte haben die neue Konfiguration."),
@@ -25,7 +25,7 @@ test("a draft collects changes until it is applied or discarded", async ({ page 
 
 test("a folder new on a device asks where it goes there", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await expect(page.getByText("Wo soll es auf dem Gerät liegen?")).toBeVisible();
   const path = page.getByRole("textbox", { name: "Photos auf laptop" });
   await expect(path).toHaveAttribute("placeholder", "~/Stellwerk/Photos");
@@ -37,7 +37,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
   await expect(path).toHaveValue("C:\\Users\\demo\\Pictures");
 
   // A share the device already has keeps its path: no field for it.
-  await page.getByRole("button", { name: /^Projects auf laptop: Beides/ }).click();
+  await pickMode(page, "Projects auf laptop: Beides", "Senden");
   await expect(page.getByRole("textbox", { name: "Projects auf laptop" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Anwenden" }).click();
@@ -48,7 +48,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
 
 test("changes for an offline device wait for it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Music auf office-pc: Aus/ }).click();
+  await pickMode(page, "Music auf office-pc: Aus", "Beides");
   await expect(
     page.getByText("1 davon betrifft ein Offline-Gerät und wird nachgeholt."),
   ).toBeVisible();
@@ -167,7 +167,7 @@ test("folders and devices show what is happening right now", async ({ page }) =>
 
 test("a draft outlives a look at the files of a device", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await page.getByRole("textbox", { name: "Photos auf laptop" }).fill("D:\\Pictures");
   await page.getByRole("link", { name: /PAW Patrol World.*steamdeck/ }).click();
   await expect(page).toHaveURL(/\/folders\/[^/]+\/devices\//);
@@ -186,7 +186,7 @@ test("a draft outlives a look at the files of a device", async ({ page }) => {
 
 test("an applied draft is gone and does not undo a later change elsewhere", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Photos auf laptop: Aus/ }).click();
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page.getByText(/^Angewendet/)).toBeVisible();
 
@@ -198,4 +198,44 @@ test("an applied draft is gone and does not undo a later change elsewhere", asyn
   await page.getByRole("link", { name: "Übersicht" }).click();
   await expect(page.getByRole("button", { name: /^Photos auf laptop: Empfangen/ })).toBeVisible();
   await expect(page.getByText("ungespeicherte Änderung")).toHaveCount(0);
+});
+
+test("any mode is one choice away, and the draft says what it does", async ({ page }) => {
+  await page.goto("/");
+  await pickMode(page, "Photos auf laptop: Aus", "Empfangen");
+  const summary = page.getByRole("list", { name: "Das ändert sich" });
+  await expect(summary).toHaveText("Photos kommt neu auf laptop und braucht dort 412 GB.");
+  await pickMode(page, "Photos auf laptop: Empfangen", "Aus");
+  await expect(summary).toHaveCount(0);
+});
+
+test("device names and the draft stay in sight in a long matrix", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 520 });
+  await page.goto("/");
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  const box = table.locator("xpath=..");
+  await box.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await box.hover();
+  await page.mouse.wheel(0, 200);
+  expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await expect(table.getByRole("row").last()).toBeInViewport({ ratio: 0.8 });
+  await expect(table.getByTitle("laptop", { exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Anwenden" })).toBeInViewport();
+});
+
+test("a long list of folders can be searched", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("searchbox", { name: "Ordner suchen" })).toHaveCount(0);
+  for (const name of ["Baustelle 10", "Baustelle 2", "Archiv"]) {
+    await page.getByRole("button", { name: "Neuer Ordner" }).click();
+    await page.getByLabel("Name").fill(name);
+    await page.getByRole("button", { name: "Anlegen" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  await page.getByRole("searchbox", { name: "Ordner suchen" }).fill("bau");
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  await expect(table.getByRole("link")).toHaveText(["Baustelle 2", "Baustelle 10"]);
+  await page.getByRole("searchbox", { name: "Ordner suchen" }).fill("nichts davon");
+  await expect(page.getByText("Kein Ordner passt zur Suche.")).toBeVisible();
 });
