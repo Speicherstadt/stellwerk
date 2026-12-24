@@ -148,6 +148,45 @@ const demoConflicts = (now: number): Record<string, Conflict[]> => ({
   ],
 });
 
+const demoEvents = (now: number): ActivityEvent[] => [
+  {
+    id: 6,
+    at: now - 2 * 60,
+    deviceId: "workbench",
+    folderId: "projects",
+    kind: "changes",
+    text: "18",
+  },
+  {
+    id: 5,
+    at: now - 9 * 60,
+    deviceId: "macbook",
+    folderId: "photos",
+    kind: "changes",
+    text: "46",
+  },
+  {
+    id: 7,
+    at: now - 12 * 60,
+    deviceId: "steamdeck",
+    folderId: "paw",
+    kind: "share",
+    text: "receiveOnly",
+    token: "Claude Code",
+  },
+  { id: 4, at: now - 18 * 60, deviceId: "macbook", folderId: null, kind: "online", text: "" },
+  {
+    id: 3,
+    at: now - 2 * 60 * 60,
+    deviceId: "laptop",
+    folderId: "documents",
+    kind: "error",
+    text: "open .stignore: permission denied",
+  },
+  { id: 2, at: now - 9 * DAY, deviceId: "macbook", folderId: null, kind: "paired", text: "" },
+  { id: 1, at: now - 30 * DAY, deviceId: "workbench", folderId: null, kind: "paired", text: "" },
+];
+
 export function demoState(now: number): DemoState {
   const devices = [
     device(now, {
@@ -227,51 +266,13 @@ export function demoState(now: number): DemoState {
     { folderId: "photos", deviceId: "pixel", mode: "sendOnly", path: "" },
     { folderId: "documents", deviceId: "pixel", mode: "receiveOnly", path: "" },
   ];
-  const events: ActivityEvent[] = [
-    {
-      id: 6,
-      at: now - 2 * 60,
-      deviceId: "workbench",
-      folderId: "projects",
-      kind: "changes",
-      text: "18",
-    },
-    {
-      id: 5,
-      at: now - 9 * 60,
-      deviceId: "macbook",
-      folderId: "photos",
-      kind: "changes",
-      text: "46",
-    },
-    {
-      id: 7,
-      at: now - 12 * 60,
-      deviceId: "steamdeck",
-      folderId: "paw",
-      kind: "share",
-      text: "receiveOnly",
-      token: "Claude Code",
-    },
-    { id: 4, at: now - 18 * 60, deviceId: "macbook", folderId: null, kind: "online", text: "" },
-    {
-      id: 3,
-      at: now - 2 * 60 * 60,
-      deviceId: "laptop",
-      folderId: "documents",
-      kind: "error",
-      text: "open .stignore: permission denied",
-    },
-    { id: 2, at: now - 9 * DAY, deviceId: "macbook", folderId: null, kind: "paired", text: "" },
-    { id: 1, at: now - 30 * DAY, deviceId: "workbench", folderId: null, kind: "paired", text: "" },
-  ];
   const [waiting, pending, tokens] = [demoWaiting(now), demoPending(now), demoTokens(now)];
   return {
     revision: 12,
     devices,
     folders,
     shares,
-    events,
+    events: demoEvents(now),
     conflicts: demoConflicts(now),
     versions: demoVersions(now),
     waiting,

@@ -131,6 +131,22 @@ const demoRemovals = (
 });
 
 /** A device whose agent just paired, online and on the next revision. */
+/** As the server: no two folders share a name; `own` is the folder being renamed. */
+const ensureFree = (folders: readonly Folder[], label: string | undefined, own?: string) => {
+  if (label && folders.some((f) => f.id !== own && sameLabel(f.label, label))) {
+    throw new ApiError(400, "there is already a folder with this name");
+  }
+};
+
+const newFolder = (label: string, number: number): Folder => ({
+  id: `folder-${number}`,
+  label: label.trim(),
+  syncthingFolderId: `demo${number}-xxxxx`,
+  versioning: { type: "staggered", max_age_days: 365 },
+  ignorePatterns: [],
+  createdAt: nowSeconds(),
+});
+
 const newAgentDevice = (
   state: DemoState,
   name = "workshop-pc",
@@ -206,28 +222,16 @@ export function demoApi(seed: DemoState = demoState(nowSeconds())): Api {
     overview: async () => structuredClone(overview()),
     createFolder: async (label) => {
       if (!label.trim()) throw new ApiError(400, "a folder needs a name");
-      if (state.folders.some((f) => sameLabel(f.label, label))) {
-        throw new ApiError(400, "there is already a folder with this name");
-      }
+      ensureFree(state.folders, label);
       folderCount++;
-      const folder: Folder = {
-        id: `folder-${folderCount}`,
-        label: label.trim(),
-        syncthingFolderId: `demo${folderCount}-xxxxx`,
-        versioning: { type: "staggered", max_age_days: 365 },
-        ignorePatterns: [],
-        createdAt: nowSeconds(),
-      };
+      const folder = newFolder(label, folderCount);
       state = { ...state, folders: [...state.folders, folder] };
       bump();
       return folder;
     },
     updateFolder: async (id, patch) => {
       const folder = findFolder(id);
-      const { label } = patch;
-      if (label && state.folders.some((f) => f.id !== id && sameLabel(f.label, label))) {
-        throw new ApiError(400, "there is already a folder with this name");
-      }
+      ensureFree(state.folders, patch.label, id);
       const updated = {
         ...folder,
         label: patch.label?.trim() || folder.label,
