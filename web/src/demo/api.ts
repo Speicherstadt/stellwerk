@@ -130,7 +130,6 @@ const demoRemovals = (
   },
 });
 
-/** A device whose agent just paired, online and on the next revision. */
 /** As the server: no two folders share a name; `own` is the folder being renamed. */
 const ensureFree = (folders: readonly Folder[], label: string | undefined, own?: string) => {
   if (label && folders.some((f) => f.id !== own && sameLabel(f.label, label))) {
@@ -147,6 +146,7 @@ const newFolder = (label: string, number: number): Folder => ({
   createdAt: nowSeconds(),
 });
 
+/** A device whose agent just paired, online and on the next revision. */
 const newAgentDevice = (
   state: DemoState,
   name = "workshop-pc",
