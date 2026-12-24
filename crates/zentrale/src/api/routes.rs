@@ -26,24 +26,24 @@ use crate::waiting::Decision;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HubView {
-    syncthing_id: String,
-    address: String,
+    pub(super) syncthing_id: String,
+    pub(super) address: String,
     /// Free space where the hub keeps the folders; `None` where it cannot be read.
-    free_bytes: Option<u64>,
+    pub(super) free_bytes: Option<u64>,
     /// Whether that is so little that someone should act ([`disk::Space::is_low`]).
-    low_space: bool,
+    pub(super) low_space: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     /// The Zentrale's release, shown at the bottom of the sidebar.
-    version: &'static str,
-    revision: u64,
-    hub: HubView,
-    devices: Vec<DeviceView>,
-    folders: Vec<Folder>,
-    shares: Vec<Share>,
+    pub(super) version: &'static str,
+    pub(super) revision: u64,
+    pub(super) hub: HubView,
+    pub(super) devices: Vec<DeviceView>,
+    pub(super) folders: Vec<Folder>,
+    pub(super) shares: Vec<Share>,
 }
 
 pub async fn overview(State(app): State<App>, _: Reader) -> ApiResult<Json<Overview>> {
@@ -76,7 +76,7 @@ pub struct Draft {
 
 #[derive(Debug, Serialize)]
 pub struct Revision {
-    revision: u64,
+    pub(super) revision: u64,
 }
 
 /// "Apply" in the matrix: all changes of the draft as one revision.
@@ -229,13 +229,13 @@ async fn decide_waiting(app: &App, fingerprint: &str, decision: Decision) -> Api
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Enrollment {
-    code: String,
-    expires_at: i64,
+    pub(super) code: String,
+    pub(super) expires_at: i64,
     /// The release whose agent and install script the pairing command fetches: the agent
     /// must speak this Zentrale's protocol.
-    version: &'static str,
+    pub(super) version: &'static str,
     /// The private CA's fingerprint for the command, when the Zentrale has one ([`crate::ca`]).
-    ca_sha256: Option<String>,
+    pub(super) ca_sha256: Option<String>,
 }
 
 /// "Pair device": a new one-time code. Only its hash is stored.
@@ -266,7 +266,7 @@ pub struct EnrollmentQuery {
 
 #[derive(Debug, Serialize)]
 pub struct EnrollmentStatus {
-    device: Option<DeviceView>,
+    pub(super) device: Option<DeviceView>,
 }
 
 /// Whether a device has used the code yet; the pairing dialog polls this. A POST, so the

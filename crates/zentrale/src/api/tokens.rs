@@ -27,9 +27,9 @@ pub struct NewToken {
 #[serde(rename_all = "camelCase")]
 pub struct CreatedToken {
     #[serde(flatten)]
-    token: ApiToken,
+    pub(super) token: ApiToken,
     /// The token itself, shown this once.
-    secret: String,
+    pub(super) secret: String,
 }
 
 pub async fn create(
