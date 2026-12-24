@@ -97,7 +97,13 @@ behind the bar at the top. The login card has the same head (`components/brand.t
 | `bun run --filter web check` | Biome, `tsc --noEmit`, Vitest, `vite build` |
 | `bun checks` | files over 400 lines, the UI texts, import cycles between modules (the folders of `web/src`), `let` outside tests and that `e2e/tests/accessibility.spec.ts` opens every page of the router, with the [checks from firsttris/workflows](https://github.com/firsttris/workflows#checks) and `checks.json`; older large files, texts and `let` are listed in `.checks/` and may only shrink. `bun checks pr` gives hints on the branch, such as a function that is new or has grown past 80 lines |
 | `bun run e2e` | Playwright against the demo build and, in `tests/server/`, the normal build with a stand-in for the server; runner and Vite on Bun (`bun --bun playwright test`), with axe on every page in light and dark and every page at 375 px without sideways scrolling; `PW_CHROMIUM=/path/to/chrome` outside the Playwright image, `PW_PORT` if 4173 or 4174 is taken (it uses that port and the next) |
+| `bun run --filter e2e test:real` | one run through the browser against the real server: log in, create a folder and a token, log out. Needs `web/dist` (`bun run --filter web build`) and then `cargo build -p stellwerk-zentrale`; it starts that build in an empty directory on port 4175 (`PW_PORT`) and stops it. The CI runs it against the image, wherever that is built (`STELLWERK_URL`) |
 | `zensical build --strict` | the docs, with broken links as errors |
+
+The API's answers are declared twice, in Rust and in `web/src/api/types.ts`. `contract_tests.rs` in
+`crates/zentrale/src/api/` fills every answer once and compares it with `web/src/api/contract.json`;
+`contract.test.ts` beside that file reads it with the UI's schemas and fails on a field they do not
+know. After a change of the API, run `UPDATE_CONTRACT=1 cargo test -p stellwerk-zentrale contract`.
 
 The integration tests are the roadmap's milestones:
 
