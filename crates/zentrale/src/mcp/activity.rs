@@ -9,7 +9,7 @@ use crate::store::Event;
 /// The tool's description, with the kinds of event the feed records.
 pub const DESCRIPTION: &str = "What happened recently, newest first, with device and folder. \
 Kinds: online, offline, paired, error (applying the configuration failed on the device; text \
-says why), changes (text: how many files arrived from the device), conflict (text: the file), \
+says why), changes (text: how many files arrived from the device), deletions (text: how many files the device deleted), conflict (text: the file), \
 resolved, restored, space (text: how many bytes are left on the server, too few).";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

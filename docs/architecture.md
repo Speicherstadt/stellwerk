@@ -356,7 +356,7 @@ so do events that Syncthing dropped and about 30 seconds without a full read: co
   as `watch_error`, and the overview lists it under “Needs you”: changes then wait for the next scan.
 - Changes arriving at the hub (`RemoteChangeDetected`, with the short ID of the device that made
   them) come through a request of their own, so a large sync does not push them out of Syncthing's
-  buffer of 1,000 events. They are counted per device and folder over 30 seconds and written to the
+  buffer of 1,000 events. They are counted per device and folder over 30 seconds, deletions apart, and written to the
   activity log (“Laptop changed 18 files in Projects”), as are pairings, connections and disconnections.
 - The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
   cut to 1,000 characters, at most 20 of a device's current errors are listed one by one plus one
@@ -392,7 +392,7 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
 
 - **Conflicts.** Syncthing names a conflict copy
   `name.sync-conflict-YYYYMMDD-HHMMSS-<short ID>.ext` (lib/model/folder_sendrecv.go). The server
-  scans the hub's folders every 30 seconds, notes new conflicts in the activity log and shows both
+  scans the hub's folders every 30 seconds, less often when a scan takes long, notes new conflicts in the activity log and shows both
   sides, with a line-by-line diff for text up to 256 KB. Syncthing's temporary files are not
   conflicts, and symbolic links are neither listed nor read, since a device could sync one that
   points anywhere on the machine. Conflicts are resolved on the hub's disk; the hub then rescans

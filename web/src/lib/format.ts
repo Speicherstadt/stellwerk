@@ -83,6 +83,14 @@ export function describeEvent(
         () => m.event_changes_other({ device, folder, count }),
       );
     }
+    case "deletions": {
+      const count = Number(event.text);
+      return byCount(
+        count,
+        () => m.event_deletions_one({ device, folder }),
+        () => m.event_deletions_other({ device, folder, count }),
+      );
+    }
     case "error":
       return event.folderId
         ? m.event_error_in({ device, folder, text: withHint(event.text) })

@@ -127,7 +127,8 @@ soon as it is back.
 ### Activity { #aktivitat }
 
 What happened recently: devices paired, gone online and offline, files changed (“Laptop changed 18
-files in Projects”, counted over 30 seconds), conflicts found and resolved, versions restored, and
+files in Projects”, counted over 30 seconds) or deleted, with a link to
+**restore** them from the versions on the server, conflicts found and resolved, versions restored, and
 errors with their folder and, for the usual ones, what helps. Grouped by day; a time stands only where it changes.
 
 ### Live updates { #live-aktualisierung }

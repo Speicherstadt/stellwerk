@@ -1,8 +1,8 @@
 //! Telling someone else when something needs attention: a small JSON per event, sent by POST to
 //! an address of the admin's choice (`STELLWERK_WEBHOOK_URL`), e.g. ntfy, Gotify or a script
 //! that writes a mail. Sent for a new conflict, an error applying the configuration on a device,
-//! a device that has been away longer than [`Settings::away`], once per absence, and a server
-//! whose disk is nearly full ([`crate::disk`]).
+//! a device that has been away longer than [`Settings::away`], once per absence, many
+//! files deleted at once, and a server whose disk is nearly full ([`crate::disk`]).
 //!
 //! Sending never holds anything up: each notice goes out in its own task, and a receiver that
 //! does not answer only shows up in the log.
@@ -69,6 +69,8 @@ pub enum Event {
     Error,
     /// A device has been offline longer than the set time; see `lastSeen`.
     Away,
+    /// A device deleted many files at once; `text` is how many.
+    Deleted,
     /// The server's disk is nearly full; `text` says how much is left.
     Space,
 }
@@ -133,7 +135,7 @@ pub fn enable(app: &App, settings: Settings) -> anyhow::Result<tokio::task::Join
     Ok(tokio::spawn(watch_away(app, settings)))
 }
 
-/// Reports a conflict or an error, if a webhook is set; names come from the current config.
+/// Reports what happened, if a webhook is set; names come from the current config.
 pub async fn notify(
     app: &App,
     event: Event,
@@ -166,6 +168,11 @@ pub async fn notify(
             (Some(device), Some(folder)) => format!("{device}, {folder}: {text}"),
             _ => format!("{}: {text}", device.as_deref().unwrap_or("A device")),
         },
+        Event::Deleted => format!(
+            "{} deleted {text} files in {}; the server keeps their versions",
+            device.as_deref().unwrap_or("A device"),
+            folder.as_deref().unwrap_or("a folder")
+        ),
         Event::Away | Event::Space => text.to_string(),
     };
     webhook.send(Notice {

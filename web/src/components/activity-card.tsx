@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { Overview } from "../api/types";
 import { eventsQuery } from "../backend/queries";
 import { type DayGroup, groupByDay } from "../lib/activity";
@@ -44,6 +45,19 @@ export function ActivityCard({ overview }: { overview: Overview }) {
                 </time>
                 <span className="min-w-0">
                   {describeEvent(event, overview.devices, overview.folders)}
+                  {event.kind === "deletions" && event.folderId && (
+                    <>
+                      {" "}
+                      <Link
+                        to="/folders/$folderId"
+                        params={{ folderId: event.folderId }}
+                        search={{ tab: "versions" }}
+                        className="font-medium whitespace-nowrap underline underline-offset-2"
+                      >
+                        {m.event_deletions_restore()}
+                      </Link>
+                    </>
+                  )}
                 </span>
               </li>
             ))}
