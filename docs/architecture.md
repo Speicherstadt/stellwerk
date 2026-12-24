@@ -208,6 +208,9 @@ and one for the hub, as pure functions. The topology is a star:
 - the hub has every approved device as a peer and keeps every folder under
   `<data>/folders/<Syncthing folder ID>`, in mode “Both”, with staggered versioning (one year by
   default), shared with every device that has the folder;
+- Syncthing collects changes for 2 seconds before it reads them in (its default is 10), on the devices
+  and on the hub; a file that keeps changing is read in after 60 seconds at the latest, as by default
+  (`WATCHER_DELAY_S` in `crates/engine/src/syncthing_config.rs`);
 - a blocked device gets no desired state and disappears from the hub's peers and folders;
 - a phone without an agent gets no desired state either, only the hub's side: it is a peer of the
   hub and in the folders it has;
