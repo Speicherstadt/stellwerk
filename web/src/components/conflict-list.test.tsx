@@ -7,6 +7,7 @@ import { ConflictList } from "./conflict-list";
 
 const api = vi.hoisted(() => ({
   conflictContent: vi.fn(async () => ({ original: null, copy: null })),
+  resolveConflict: vi.fn(async () => undefined),
 }));
 vi.mock("../backend", () => ({ api }));
 
@@ -63,4 +64,36 @@ it("says where the discarded version stays when the folder keeps no versions", a
   unmount();
   show({ type: "staggered", max_age_days: 365 });
   await screen.findByText(/bleibt in den Versionen/);
+});
+
+it("resolves all conflicts of a folder with one decision, after asking", async () => {
+  const conflict = (name: string, modified: number) => ({
+    path: `${name}.sync-conflict-20261221-103000-ABCDEFG.txt`,
+    original: `${name}.txt`,
+    at: 0,
+    deviceId: null,
+    size: 1,
+    modified,
+    originalSize: 1,
+    originalModified: 10,
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConflictList
+        folder={folder}
+        conflicts={[conflict("a", 20), conflict("b", 5)]}
+        devices={[]}
+      />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Alle lösen" }));
+  expect(api.resolveConflict).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Alle lösen" }));
+  await vi.waitFor(() => expect(api.resolveConflict).toHaveBeenCalledTimes(2));
+  expect(api.resolveConflict.mock.calls).toEqual([
+    ["p", conflict("a", 0).path, "copy"],
+    ["p", conflict("b", 0).path, "original"],
+  ]);
+  confirm.mockRestore();
 });

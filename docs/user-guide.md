@@ -429,6 +429,10 @@ copy is shown in full.
 | **Keep this version** (right, the copy) | the copy gets the file's name; the current file goes into the versions |
 | **Keep both** | the copy is renamed next to the file to `name.<device>.ext`, e.g. `config.workbench.ts` |
 
+With several conflicts in a folder, **Resolve all** above them decides once for all: the newer
+version of each, both, the current or the other version. It asks first. A file that was deleted
+meanwhile comes back with the newer version; with the current version its conflict stays open.
+
 The change happens on the server and is synced from there to every device. A discarded
 side can be restored in the **Versions** tab. If the folder keeps no versions, it stays in the
 directory `.stversions` on the server, as the text under the conflict says.
