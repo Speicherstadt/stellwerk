@@ -64,10 +64,14 @@ async fn a_draft_is_one_revision_and_an_empty_one_none() {
         store
             .apply_shares(std::slice::from_ref(&both))
             .await
-            .unwrap(),
+            .unwrap()
+            .revision,
         start + 1
     );
-    assert_eq!(store.apply_shares(&[both]).await.unwrap(), start + 1);
+    assert_eq!(
+        store.apply_shares(&[both]).await.unwrap().revision,
+        start + 1
+    );
 
     let config = store.config().await.unwrap();
     assert_eq!(config.shares.len(), 1);
@@ -78,16 +82,23 @@ async fn a_draft_is_one_revision_and_an_empty_one_none() {
         path: Some("/data/fotos".into()),
         ..change(&folder.id, &device.id, None)
     };
-    assert_eq!(store.apply_shares(&[moved]).await.unwrap(), start + 2);
+    assert_eq!(
+        store.apply_shares(&[moved]).await.unwrap().revision,
+        start + 2
+    );
     let off = change(&folder.id, &device.id, None);
     assert_eq!(
         store
             .apply_shares(std::slice::from_ref(&off))
             .await
-            .unwrap(),
+            .unwrap()
+            .revision,
         start + 3
     );
-    assert_eq!(store.apply_shares(&[off]).await.unwrap(), start + 3);
+    assert_eq!(
+        store.apply_shares(&[off]).await.unwrap().revision,
+        start + 3
+    );
     assert!(store.config().await.unwrap().shares.is_empty());
 }
 
@@ -287,4 +298,26 @@ async fn no_two_folders_share_a_name_and_none_is_endless() {
         .expect("a folder may change the case of its own name");
     assert!(store.create_folder(&"ä".repeat(100), 2).await.is_ok());
     assert!(store.create_folder(&"a".repeat(101), 2).await.is_err());
+}
+
+#[tokio::test]
+async fn folders_that_already_share_a_name_can_still_be_changed() {
+    let (store, _dir) = test_store().await;
+    let folder = store.create_folder("Fotos", 1).await.unwrap();
+    store.create_folder("Fotos 2", 1).await.unwrap();
+    let mut tx = store.write().await.unwrap();
+    sqlx::query("UPDATE folders SET label = 'Fotos'")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let update = FolderUpdate {
+        label: Some("Fotos".into()),
+        ignore_patterns: Some(vec!["*.tmp".into()]),
+        ..FolderUpdate::default()
+    };
+    store.update_folder(&folder.id, &update).await.unwrap();
+    let folders = store.config().await.unwrap().folders;
+    let changed = folders.iter().find(|f| f.id == folder.id).unwrap();
+    assert_eq!(changed.ignore_patterns, ["*.tmp"]);
 }

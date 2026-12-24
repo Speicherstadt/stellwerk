@@ -85,10 +85,12 @@ pub async fn apply_shares(
     Manager(by): Manager,
     Json(draft): Json<Draft>,
 ) -> ApiResult<Json<Revision>> {
-    let revision = app.store().apply_shares(&draft.changes).await?;
-    audit::shares(&app, &by, &draft.changes).await;
+    let applied = app.store().apply_shares(&draft.changes).await?;
+    audit::shares(&app, &by, &applied.changed).await;
     app.changed().await?;
-    Ok(Json(Revision { revision }))
+    Ok(Json(Revision {
+        revision: applied.revision,
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -121,7 +123,7 @@ pub async fn update_device(
     };
     let before = app.store().device(&id).await?;
     let device = app.store().update_device(&id, &update).await?;
-    audit::device_updated(&app, &id, &before.name, &update).await;
+    audit::device_updated(&app, &before, &device).await;
     app.changed().await?;
     Ok(Json(device_view(&app, device)))
 }
@@ -316,6 +318,7 @@ pub async fn conflict_content(
 pub enum KeepChoice {
     Original,
     Copy,
+    Newer,
     Both,
 }
 
@@ -334,6 +337,7 @@ pub async fn resolve_conflict(
     let keep = match resolution.keep {
         KeepChoice::Original => Keep::Original,
         KeepChoice::Copy => Keep::Copy,
+        KeepChoice::Newer => Keep::Newer,
         KeepChoice::Both => Keep::Both,
     };
     files::resolve(&app, &id, &resolution.path, keep).await?;

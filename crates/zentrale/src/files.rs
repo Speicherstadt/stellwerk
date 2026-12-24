@@ -306,6 +306,7 @@ pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Resu
     let text = match keep {
         Keep::Original => "original",
         Keep::Copy => "copy",
+        Keep::Newer => "newer",
         Keep::Both => "both",
     };
     let _ = app

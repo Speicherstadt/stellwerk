@@ -163,6 +163,25 @@ async fn ensure_free(tx: &mut Transaction<'_, Sqlite>, label: &str, own: &str) -
     Ok(())
 }
 
+/// The name to give the folder `id`, `None` if it has it already: a name from before these rules
+/// may be sent along with other changes.
+async fn new_label<'a>(
+    tx: &mut Transaction<'_, Sqlite>,
+    label: &'a str,
+    id: &str,
+) -> Result<Option<&'a str>> {
+    let current: Option<(String,)> = sqlx::query_as("SELECT label FROM folders WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await?;
+    if current.is_some_and(|(current,)| current == label.trim()) {
+        return Ok(None);
+    }
+    let label = valid_label(label)?;
+    ensure_free(tx, label, id).await?;
+    Ok(Some(label))
+}
+
 /// A Syncthing-style folder ID such as `k3j9x-2mwqa`, unique enough per installation.
 fn syncthing_folder_id() -> String {
     const CHARS: &[u8] = b"abcdefghijkmnopqrstuvwxyz23456789";
@@ -177,6 +196,13 @@ fn syncthing_folder_id() -> String {
 
 fn versioning_json(versioning: Versioning) -> String {
     serde_json::to_string(&versioning).unwrap_or_default()
+}
+
+/// What a draft did: the revision after it, and those of its changes that made a difference.
+#[derive(Debug)]
+pub struct Applied {
+    pub revision: u64,
+    pub changed: Vec<ShareChange>,
 }
 
 impl Store {
@@ -210,7 +236,6 @@ impl Store {
 
     /// Renames, sets the ignore patterns and/or the hub's versioning.
     pub async fn update_folder(&self, id: &str, update: &FolderUpdate) -> Result<()> {
-        let label = update.label.as_deref().map(valid_label).transpose()?;
         if update.versioning == Some(Versioning::Staggered { max_age_days: 0 }) {
             return Err(StoreError::Invalid(
                 "versions need to be kept at least one day".into(),
@@ -225,9 +250,10 @@ impl Store {
                 .join("\n")
         });
         let mut tx = self.write().await?;
-        if let Some(label) = label {
-            ensure_free(&mut tx, label, id).await?;
-        }
+        let label = match &update.label {
+            Some(label) => new_label(&mut tx, label, id).await?,
+            None => None,
+        };
         let found = sqlx::query(
             "UPDATE folders SET label = COALESCE(?, label), \
              ignore_patterns = COALESCE(?, ignore_patterns), \
@@ -264,12 +290,12 @@ impl Store {
 
     /// Applies a draft from the matrix as one new revision; nothing changes when the draft
     /// changes nothing. Refused as a whole when two folders would share a directory on a device
-    /// ([`collision`]). Returns the revision after it.
-    pub async fn apply_shares(&self, changes: &[ShareChange]) -> Result<u64> {
+    /// ([`collision`]).
+    pub async fn apply_shares(&self, changes: &[ShareChange]) -> Result<Applied> {
         let mut tx = self.write().await?;
         let (_, before) = all(&mut tx).await?;
         let mut seen = HashSet::new();
-        let mut changed = false;
+        let mut changed = Vec::new();
         for change in changes {
             if !seen.insert((&change.folder_id, &change.device_id)) {
                 return Err(StoreError::Invalid(format!(
@@ -277,9 +303,11 @@ impl Store {
                     change.folder_id, change.device_id
                 )));
             }
-            changed |= apply_share(&mut tx, change).await?;
+            if apply_share(&mut tx, change).await? {
+                changed.push(change.clone());
+            }
         }
-        let revision = if changed {
+        let revision = if !changed.is_empty() {
             // Only the finished draft counts: two folders may swap their paths in it.
             let (folders, after) = all(&mut tx).await?;
             let devices = super::devices::all(&mut *tx).await?;
@@ -291,7 +319,7 @@ impl Store {
             super::revision(&mut tx).await?
         };
         tx.commit().await?;
-        Ok(revision)
+        Ok(Applied { revision, changed })
     }
 }
 

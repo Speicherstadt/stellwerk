@@ -119,3 +119,85 @@ async fn a_refused_change_is_not_logged() {
     let (_, events) = admin.send(&router, "GET", "/api/events", None).await;
     assert_eq!(entries(&events), []);
 }
+
+#[tokio::test]
+async fn what_changes_nothing_is_not_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(dir.path(), "http://127.0.0.1:9").await;
+    let router = router(app.clone());
+    let mut admin = logged_in(&router, &app).await;
+    let store = app.store();
+    let phone = store.add_unmanaged("PHONE", "phone", now()).await.unwrap();
+    let folder = store.create_folder("Serien", now()).await.unwrap();
+    let share = |folder: &str, device: &str, mode: Value| json!({ "changes": [{ "folderId": folder, "deviceId": device, "mode": mode }] });
+    let on = share(&folder.id, &phone.id, json!("sendOnly"));
+    let folder_uri = format!("/api/folders/{}", folder.id);
+    let device_uri = format!("/api/devices/{}", phone.id);
+    let same_folder =
+        json!({ "label": "Serien", "ignorePatterns": [], "versioning": folder.versioning });
+    for (method, uri, body) in [
+        ("POST", "/api/shares", on.clone()),
+        ("POST", "/api/shares", on),
+        ("POST", "/api/shares", share("no", "no", Value::Null)),
+        ("PATCH", &folder_uri, same_folder),
+        (
+            "PATCH",
+            &device_uri,
+            json!({ "name": "phone", "approved": true }),
+        ),
+    ] {
+        let (status, answer) = admin.send(&router, method, uri, Some(body)).await;
+        assert!(status.is_success(), "{method} {uri}: {answer}");
+    }
+    let (_, events) = admin.send(&router, "GET", "/api/events", None).await;
+    assert_eq!(entries(&events), [("share", "sendOnly", None)]);
+}
+
+#[tokio::test]
+async fn changes_over_mcp_and_of_tokens_are_logged_with_who_made_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(dir.path(), "http://127.0.0.1:9").await;
+    let router = router(app.clone());
+    let mut admin = logged_in(&router, &app).await;
+    let store = app.store();
+    store
+        .create_api_token("claude", Scope::Manage, &token_hash("stw_test"), now())
+        .await
+        .unwrap();
+    store.add_unmanaged("PHONE", "phone", now()).await.unwrap();
+    let mut claude = Browser {
+        bearer: Some("stw_test".into()),
+        ..Browser::default()
+    };
+    let share = json!({ "folder": "Filme", "device": "phone", "mode": "sendOnly" });
+    for (tool, arguments) in [
+        ("create_folder", json!({ "label": "Serien" })),
+        (
+            "update_folder",
+            json!({ "folder": "Serien", "label": "Filme" }),
+        ),
+        ("apply_shares", json!({ "changes": [share] })),
+    ] {
+        let params = json!({ "name": tool, "arguments": arguments });
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+        let (_, answer) = claude.send(&router, "POST", "/mcp", Some(call)).await;
+        assert_eq!(answer["result"]["isError"], json!(false), "{answer}");
+    }
+    let new_token = json!({ "name": "cron", "scope": "read" });
+    let (_, token) = admin
+        .send(&router, "POST", "/api/tokens", Some(new_token))
+        .await;
+    let uri = format!("/api/tokens/{}", token["id"].as_str().unwrap());
+    admin.send(&router, "DELETE", &uri, None).await;
+    let (_, events) = admin.send(&router, "GET", "/api/events", None).await;
+    assert_eq!(
+        entries(&events),
+        [
+            ("folder_created", "", Some("claude")),
+            ("folder_renamed", "Serien", Some("claude")),
+            ("share", "sendOnly", Some("claude")),
+            ("token_created", "cron", None),
+            ("token_revoked", "cron", None),
+        ]
+    );
+}

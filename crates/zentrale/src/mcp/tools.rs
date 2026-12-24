@@ -295,20 +295,20 @@ async fn update_folder(app: &App, by: &By, args: FolderUpdate) -> CallResult {
     }
     let config = app.store().config().await?;
     let found = views::find_folder(&config, &args.folder).map_err(CallError::Failed)?;
-    let (id, label) = (found.id.clone(), found.label.clone());
+    let before = found.clone();
     let update = store::FolderUpdate {
         label: args.label,
         ignore_patterns: args.ignore_patterns,
         versioning: None,
     };
-    app.store().update_folder(&id, &update).await?;
-    audit::folder_updated(app, by, &id, &label, &update).await;
+    app.store().update_folder(&before.id, &update).await?;
+    audit::folder_updated(app, by, &before).await;
     app.changed().await?;
     let config = app.store().config().await?;
     let live = view(&config, &app.live(), &app.conflicts());
     let folder = views::folders(&config, &live)
         .into_iter()
-        .find(|folder| folder.id == id);
+        .find(|folder| folder.id == before.id);
     to_value(folder)
 }
 
@@ -345,10 +345,10 @@ async fn apply_shares(app: &App, by: &By, draft: Draft) -> CallResult {
     let revision = if changes.is_empty() {
         app.store().revision().await?
     } else {
-        let revision = app.store().apply_shares(&changes).await?;
-        audit::shares(app, by, &changes).await;
+        let applied = app.store().apply_shares(&changes).await?;
+        audit::shares(app, by, &applied.changed).await;
         app.changed().await?;
-        revision
+        applied.revision
     };
     described["revision"] = json!(revision);
     described["applied"] = json!(changes.len());

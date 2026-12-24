@@ -19,7 +19,7 @@ pub use auth::Session;
 pub use conflicts::InFolder;
 pub use devices::{DeviceUpdate, Enrolled, NewDevice};
 pub use events::{ChangeEntry, Event};
-pub use folders::{FolderUpdate, ShareChange, default_path};
+pub use folders::{Applied, FolderUpdate, ShareChange, default_path};
 pub use tokens::{ApiToken, Scope};
 
 use crate::model::Config;

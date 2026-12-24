@@ -30,13 +30,6 @@ pub async fn create_folder(
     Ok((StatusCode::CREATED, Json(folder)))
 }
 
-/// The folder's name now, for the activity feed; empty when there is no such folder.
-pub(crate) async fn label(app: &App, id: &str) -> ApiResult<String> {
-    let folders = app.store().config().await?.folders;
-    let folder = folders.into_iter().find(|folder| folder.id == id);
-    Ok(folder.map(|folder| folder.label).unwrap_or_default())
-}
-
 /// Name and ignore patterns may come from a token with "manage"; how long the hub keeps versions
 /// only from the browser, because shorter or off deletes old versions, like a restore or a
 /// removal, which need the login too.
@@ -53,9 +46,12 @@ pub async fn update_folder(
             "how long versions are kept is set in the browser, not with an API token",
         ));
     }
-    let label = label(&app, &id).await?;
+    let folders = app.store().config().await?.folders;
+    let before = folders.into_iter().find(|folder| folder.id == id);
     app.store().update_folder(&id, &update).await?;
-    audit::folder_updated(&app, &by, &id, &label, &update).await;
+    if let Some(before) = &before {
+        audit::folder_updated(&app, &by, before).await;
+    }
     app.changed().await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -160,9 +160,10 @@ async fn record_counted(app: &App, at: i64, device: &str, folder: &str, count: C
 }
 
 /// Many files gone at once, perhaps by mistake. A renamed directory counts as as many deleted as
-/// new files and is none.
+/// new files and is none, nor is one with a few files deleted besides.
 fn is_mass_deletion(count: Counted) -> bool {
-    count.deleted >= MASS_DELETION && count.deleted > count.changed
+    count.deleted >= MASS_DELETION
+        && (count.deleted >= count.changed + MASS_DELETION || count.deleted > 2 * count.changed)
 }
 
 #[cfg(test)]
@@ -175,6 +176,8 @@ mod tests {
         assert!(is_mass_deletion(count(3, 100)));
         assert!(!is_mass_deletion(count(0, 99)));
         assert!(!is_mass_deletion(count(500, 500)), "a renamed directory");
+        assert!(!is_mass_deletion(count(500, 501)), "and one file deleted");
+        assert!(is_mass_deletion(count(500, 600)), "and many files deleted");
     }
 
     #[test]

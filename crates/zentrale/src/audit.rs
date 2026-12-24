@@ -3,8 +3,8 @@
 //! einem Gerät fehlt, auch wenn ein Skript oder ein Assistent mitarbeitet.
 
 use crate::app::App;
-use crate::model::mode_to_str;
-use crate::store::{ChangeEntry, DeviceUpdate, FolderUpdate, ShareChange, now};
+use crate::model::{Device, Folder, mode_to_str};
+use crate::store::{ChangeEntry, ShareChange, now};
 
 /// So viele Freigaben einer Änderung stehen einzeln da, mehr als eine Zahl.
 const MAX_SHARES_ONE_BY_ONE: usize = 5;
@@ -44,38 +44,51 @@ pub async fn folder_created(app: &App, by: &By, id: &str) {
     note(app, by, &[ChangeEntry { folder, ..entry }]).await;
 }
 
-/// `label` ist der Name vor der Änderung.
-pub async fn folder_updated(app: &App, by: &By, id: &str, label: &str, update: &FolderUpdate) {
-    let renamed = update.label.as_ref().is_some_and(|new| new.trim() != label);
+/// `before` ist der Ordner vor der Änderung; was gleich geblieben ist, steht nicht da.
+pub async fn folder_updated(app: &App, by: &By, before: &Folder) {
+    let Ok(config) = app.store().config().await else {
+        return;
+    };
+    let Some(after) = config.folders.iter().find(|f| f.id == before.id) else {
+        return;
+    };
     let entries: Vec<_> = [
-        (renamed, "folder_renamed", label),
-        (update.ignore_patterns.is_some(), "folder_ignore", ""),
-        (update.versioning.is_some(), "folder_versions", ""),
+        (
+            after.label != before.label,
+            "folder_renamed",
+            &*before.label,
+        ),
+        (
+            after.ignore_patterns != before.ignore_patterns,
+            "folder_ignore",
+            "",
+        ),
+        (after.versioning != before.versioning, "folder_versions", ""),
     ]
     .into_iter()
     .filter(|(changed, _, _)| *changed)
     .map(|(_, kind, text)| ChangeEntry {
-        folder: Some(id),
+        folder: Some(&before.id),
         ..ChangeEntry::new(kind, text)
     })
     .collect();
     note(app, by, &entries).await;
 }
 
-/// `name` ist der Name vor der Änderung.
-pub async fn device_updated(app: &App, id: &str, name: &str, update: &DeviceUpdate) {
-    let renamed = update.name.as_ref().is_some_and(|new| new != name);
+/// Das Gerät vor und nach der Änderung; was gleich geblieben ist, steht nicht da.
+pub async fn device_updated(app: &App, before: &Device, after: &Device) {
+    let approval = match after.approved {
+        true => "device_unblocked",
+        false => "device_blocked",
+    };
     let entries: Vec<_> = [
-        renamed.then_some(("device_renamed", name)),
-        update.approved.map(|approved| match approved {
-            true => ("device_unblocked", ""),
-            false => ("device_blocked", ""),
-        }),
+        (after.name != before.name, "device_renamed", &*before.name),
+        (after.approved != before.approved, approval, ""),
     ]
     .into_iter()
-    .flatten()
-    .map(|(kind, text)| ChangeEntry {
-        device: Some(id),
+    .filter(|(changed, _, _)| *changed)
+    .map(|(_, kind, text)| ChangeEntry {
+        device: Some(&before.id),
         ..ChangeEntry::new(kind, text)
     })
     .collect();

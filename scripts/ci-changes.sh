@@ -26,7 +26,9 @@ if [[ -z "$files" ]]; then
     printf 'rust=false\nweb=false\ndocker=false\n'
     exit 0
 fi
+# In web/, but a Rust test holds the server's answers against it
+contract='^web/src/api/contract\.json$'
 any_outside() { grep -qvE "$1" <<<"$files"; }
-echo "rust=$(any_outside "$web_only" && echo true || echo false)"
+echo "rust=$({ any_outside "$web_only" || grep -qE "$contract" <<<"$files"; } && echo true || echo false)"
 echo "web=$(any_outside "$rust_only" && echo true || echo false)"
 echo "docker=$(grep -qE "$docker_files" <<<"$files" && echo true || echo false)"

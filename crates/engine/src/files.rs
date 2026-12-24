@@ -43,6 +43,8 @@ pub enum Keep {
     Original,
     /// The copy, under the original name; the old original goes to the versions.
     Copy,
+    /// Whichever was changed last, as the files are now; the other goes to the versions.
+    Newer,
     /// Both: the copy is renamed to `name.<label>.ext` next to the original.
     Both,
 }
@@ -274,13 +276,22 @@ pub fn resolve(
         )));
     }
     let copy_path = root.join(relative);
-    if regular_file(&copy_path).is_none() {
-        return Err(Error::Archive(format!(
-            "conflict copy is gone or not a file: {copy}"
-        )));
-    }
+    let found = regular_file(&copy_path)
+        .ok_or_else(|| Error::Archive(format!("conflict copy is gone or not a file: {copy}")))?;
+    let current = regular_file(&root.join(safe_relative(&original)?));
+    let keep = match keep {
+        Keep::Newer
+            if current
+                .as_ref()
+                .is_none_or(|file| file.modified().ok() < found.modified().ok()) =>
+        {
+            Keep::Copy
+        }
+        Keep::Newer => Keep::Original,
+        chosen => chosen,
+    };
     let renamed_to = match keep {
-        Keep::Original => {
+        Keep::Newer | Keep::Original => {
             archive(root, copy, now, offset)?;
             None
         }
