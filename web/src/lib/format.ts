@@ -1,5 +1,6 @@
-import type { Device } from "../api/types";
+import type { ActivityEvent, Device } from "../api/types";
 import { m } from "../paraglide/messages.js";
+import { describeChange } from "./change-event";
 import { byCount, intlLocale } from "./i18n";
 import { formatBytes } from "./live";
 import { withHint } from "./problem";
@@ -62,7 +63,7 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** An activity entry in the UI's language; the stored text is the fallback. */
 export function describeEvent(
-  event: { kind: string; text: string; deviceId: string | null; folderId: string | null },
+  event: Omit<ActivityEvent, "id" | "at">,
   devices: readonly Device[],
   folders: readonly { id: string; label: string }[],
 ): string {
@@ -112,7 +113,7 @@ export function describeEvent(
       );
     }
     default:
-      return event.text;
+      return describeChange(event, { device, folder }) ?? event.text;
   }
 }
 

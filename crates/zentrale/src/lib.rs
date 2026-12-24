@@ -5,6 +5,7 @@ pub mod activity;
 pub mod agents;
 pub mod api;
 pub mod app;
+pub mod audit;
 pub mod auth;
 pub mod browse;
 pub mod ca;

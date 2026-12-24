@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import type { Overview } from "../api/types";
-import { eventsQuery } from "../backend/queries";
+import { EVENT_STEPS, eventsQuery, moreEventsQuery } from "../backend/queries";
 import { type DayGroup, groupByDay } from "../lib/activity";
 import { clockTime, dayName, describeEvent } from "../lib/format";
 import { cn } from "../lib/utils";
@@ -16,7 +17,12 @@ function dayLabel(group: DayGroup<{ at: number }>): string {
 
 /** The latest events under one heading per day; a time stands only where it changes. */
 export function ActivityCard({ overview }: { overview: Overview }) {
-  const { data: events } = useQuery(eventsQuery);
+  const [step, setStep] = useState(0);
+  const first = useQuery(eventsQuery).data;
+  const limit = EVENT_STEPS[step] ?? EVENT_STEPS[0];
+  const more = useQuery({ ...moreEventsQuery(limit), enabled: step > 0 }).data;
+  const events = step > 0 ? (more ?? first) : first;
+  const full = (events?.length ?? 0) >= limit;
   return (
     <Card aria-labelledby="activity-title" className="flex flex-col gap-3 px-5 py-4">
       <h2 id="activity-title" className="text-base font-semibold">
@@ -64,6 +70,15 @@ export function ActivityCard({ overview }: { overview: Overview }) {
           </ol>
         </section>
       ))}
+      {full && step < EVENT_STEPS.length - 1 && (
+        <button
+          type="button"
+          onClick={() => setStep(step + 1)}
+          className="min-h-9 cursor-pointer self-start text-xs font-medium underline underline-offset-2 pointer-coarse:min-h-11"
+        >
+          {m.activity_more()}
+        </button>
+      )}
     </Card>
   );
 }

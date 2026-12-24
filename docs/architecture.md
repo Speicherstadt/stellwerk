@@ -358,6 +358,9 @@ so do events that Syncthing dropped and about 30 seconds without a full read: co
   them) come through a request of their own, so a large sync does not push them out of Syncthing's
   buffer of 1,000 events. They are counted per device and folder over 30 seconds, deletions apart, and written to the
   activity log (“Laptop changed 18 files in Projects”), as are pairings, connections and disconnections.
+- Every change of the configuration is logged with the API token that made it, `null` for the
+  browser (`crates/zentrale/src/audit.rs`); more than five shares at once are one entry with their
+  number.
 - The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
   cut to 1,000 characters, at most 20 of a device's current errors are listed one by one plus one
   line with the number of the others, and every 100th entry removes everything older than a year or

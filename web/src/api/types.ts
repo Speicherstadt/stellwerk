@@ -112,6 +112,8 @@ export const eventSchema = z.object({
   folderId: z.string().nullable(),
   kind: z.string(),
   text: z.string(),
+  /** The API token that changed the configuration; none in the browser and for other events. */
+  token: z.string().nullish(),
 });
 export type ActivityEvent = z.infer<typeof eventSchema>;
 

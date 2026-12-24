@@ -18,7 +18,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 pub use auth::Session;
 pub use conflicts::InFolder;
 pub use devices::{DeviceUpdate, Enrolled, NewDevice};
-pub use events::Event;
+pub use events::{ChangeEntry, Event};
 pub use folders::{FolderUpdate, ShareChange, default_path};
 pub use tokens::{ApiToken, Scope};
 

@@ -14,6 +14,7 @@ use stellwerk_protocol::messages::{Directory, Matches};
 
 use crate::agents;
 use crate::app::App;
+use crate::audit;
 use crate::disk;
 use crate::files::{self, ConflictContent};
 use crate::model::{DeviceKind, Folder, Share};
@@ -81,10 +82,11 @@ pub struct Revision {
 /// "Apply" in the matrix: all changes of the draft as one revision.
 pub async fn apply_shares(
     State(app): State<App>,
-    _: Manager,
+    Manager(by): Manager,
     Json(draft): Json<Draft>,
 ) -> ApiResult<Json<Revision>> {
     let revision = app.store().apply_shares(&draft.changes).await?;
+    audit::shares(&app, &by, &draft.changes).await;
     app.changed().await?;
     Ok(Json(Revision { revision }))
 }
@@ -117,7 +119,9 @@ pub async fn update_device(
         kind: patch.kind,
         approved: patch.approved,
     };
+    let before = app.store().device(&id).await?;
     let device = app.store().update_device(&id, &update).await?;
+    audit::device_updated(&app, &id, &before.name, &update).await;
     app.changed().await?;
     Ok(Json(device_view(&app, device)))
 }
@@ -127,7 +131,9 @@ pub async fn delete_device(
     _: Admin,
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
+    let device = app.store().device(&id).await?;
     app.store().delete_device(&id).await?;
+    audit::named(&app, "device_removed", &device.name).await;
     app.changed().await?;
     Ok(StatusCode::NO_CONTENT)
 }

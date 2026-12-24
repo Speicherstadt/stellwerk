@@ -129,7 +129,10 @@ soon as it is back.
 What happened recently: devices paired, gone online and offline, files changed (“Laptop changed 18
 files in Projects”, counted over 30 seconds) or deleted, with a link to
 **restore** them from the versions on the server, conflicts found and resolved, versions restored, and
-errors with their folder and, for the usual ones, what helps. Grouped by day; a time stands only where it changes.
+errors with their folder and, for the usual ones, what helps. Changes of the configuration are there
+too: shares, folders, devices and API tokens, with the name of the API token when a script or an
+assistant made them; without one it was the browser. Grouped by day; a time stands only where it
+changes. **Show older** reaches back up to 500 entries.
 
 ### Live updates { #live-aktualisierung }
 

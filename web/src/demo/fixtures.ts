@@ -240,6 +240,15 @@ export function demoState(now: number): DemoState {
       kind: "changes",
       text: "46",
     },
+    {
+      id: 7,
+      at: now - 12 * 60,
+      deviceId: "steamdeck",
+      folderId: "paw",
+      kind: "share",
+      text: "receiveOnly",
+      token: "Claude Code",
+    },
     { id: 4, at: now - 18 * 60, deviceId: "macbook", folderId: null, kind: "online", text: "" },
     {
       id: 3,
