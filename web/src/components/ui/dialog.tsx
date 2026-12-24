@@ -4,6 +4,9 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { m } from "../../paraglide/messages.js";
 
+/** Open or not, held by a page that opens the dialog from more than one place. */
+export type DialogState = readonly [open: boolean, setOpen: (open: boolean) => void];
+
 export const Dialog = Primitive.Root;
 export const DialogTrigger = Primitive.Trigger;
 export const DialogClose = Primitive.Close;

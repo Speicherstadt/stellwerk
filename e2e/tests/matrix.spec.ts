@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { pickMode } from "./pick-mode";
 
 test("a draft collects changes until it is applied or discarded", async ({ page }) => {
@@ -215,7 +215,11 @@ test("device names and the draft stay in sight in a long matrix", async ({ page 
   await pickMode(page, "Photos auf laptop: Aus", "Beides");
   const table = page.getByRole("table", { name: "Freigabe-Matrix" });
   const box = table.locator("xpath=..");
-  await box.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  // From its top, so that the wheel moves the matrix and not the page.
+  await box.evaluate((el) => {
+    el.scrollTop = 0;
+    el.scrollIntoView({ block: "end" });
+  });
   await box.hover();
   await page.mouse.wheel(0, 200);
   expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
@@ -238,4 +242,52 @@ test("a long list of folders can be searched", async ({ page }) => {
   await expect(table.getByRole("link")).toHaveText(["Baustelle 2", "Baustelle 10"]);
   await page.getByRole("searchbox", { name: "Ordner suchen" }).fill("nichts davon");
   await expect(page.getByText("Kein Ordner passt zur Suche.")).toBeVisible();
+});
+
+/** The focused control if other content hides it, looked at in three places of its left edge. */
+const hiddenFocus = (page: Page) =>
+  page.evaluate(() => {
+    const focused = document.activeElement as HTMLElement;
+    const { x, y, height } = focused.getBoundingClientRect();
+    const seen = [0.1, 0.5, 0.9].some((part) => {
+      const hit = document.elementFromPoint(x + 8, y + height * part);
+      return hit !== null && (focused.contains(hit) || hit.contains(focused));
+    });
+    return seen ? [] : [focused.getAttribute("aria-label") ?? focused.textContent];
+  });
+
+/** Presses `key` until the focus leaves the matrix; what was hidden on the way. */
+const hiddenOnTheWay = async (page: Page, key: string) => {
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  const hidden: (string | null)[] = [];
+  for (let step = 0; step < 90; step++) {
+    await page.keyboard.press(key);
+    if (!(await table.evaluate((el) => el.contains(document.activeElement)))) return hidden;
+    hidden.push(...(await hiddenFocus(page)));
+  }
+  return hidden;
+};
+
+test("the keyboard focus is not hidden under the device names", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 500 });
+  await page.goto("/");
+  for (const name of ["Eins", "Zwei", "Drei", "Vier", "Fünf"]) {
+    await page.getByRole("button", { name: "Neuer Ordner" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Anlegen" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  const rows = page.getByRole("table", { name: "Freigabe-Matrix" }).getByRole("row");
+  await rows.last().getByRole("button").last().focus();
+  expect(await hiddenOnTheWay(page, "Shift+Tab")).toEqual([]);
+});
+
+test("the keyboard focus is not hidden under the draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 700 });
+  await page.goto("/");
+  await pickMode(page, "Photos auf laptop: Aus", "Beides");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const table = page.getByRole("table", { name: "Freigabe-Matrix" });
+  await table.getByRole("link").first().focus();
+  expect(await hiddenOnTheWay(page, "Tab")).toEqual([]);
 });

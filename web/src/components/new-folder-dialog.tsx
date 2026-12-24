@@ -14,12 +14,13 @@ import { m } from "../paraglide/messages.js";
 import { patternsOf, TemplateChoices } from "./ignore-templates";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, type DialogState, DialogTrigger } from "./ui/dialog";
 import { Field, Input } from "./ui/input";
 import { Select } from "./ui/select";
 
-export function NewFolderDialog() {
-  const [open, setOpen] = useState(false);
+export function NewFolderDialog({ state }: { state?: DialogState }) {
+  const own = useState(false);
+  const [open, setOpen] = state ?? own;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>

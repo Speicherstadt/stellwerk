@@ -19,7 +19,7 @@ export function ConflictList({
   const { shown, next, more } = usePaged(PAGE, conflicts);
   return (
     <>
-      {conflicts.length > 1 && <ResolveAll folder={folder} conflicts={conflicts} />}
+      <ResolveAll folder={folder} conflicts={conflicts} />
       {conflicts.slice(0, shown).map((conflict) => (
         <ConflictCard key={conflict.path} folder={folder} conflict={conflict} devices={devices} />
       ))}

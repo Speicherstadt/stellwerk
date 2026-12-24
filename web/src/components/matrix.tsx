@@ -60,6 +60,19 @@ function appliedText(count: number, waiting: number): string {
       );
 }
 
+/** Tells the matrix how high the draft in front of it is: what gets the keyboard focus stops above it. */
+function keepFocusAbove(panel: HTMLElement | null) {
+  const matrix = panel?.parentElement;
+  if (!panel || !matrix) return;
+  const measure = () => matrix.style.setProperty("--draft-height", `${panel.offsetHeight}px`);
+  const observer = new ResizeObserver(measure);
+  observer.observe(panel);
+  return () => {
+    observer.disconnect();
+    matrix.style.removeProperty("--draft-height");
+  };
+}
+
 /** Folders × devices. Changes collect in a draft; "Anwenden" sends it as one revision. */
 export function Matrix({ overview, live }: { overview: Overview; live: Live | undefined }) {
   const [toast, setToast] = useState("");
@@ -77,7 +90,10 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
   };
 
   return (
-    <Card aria-labelledby="matrix-title" className="overflow-clip">
+    <Card
+      aria-labelledby="matrix-title"
+      className="overflow-clip [&_table_:focus-visible]:scroll-mb-(--draft-height)"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex flex-col gap-1">
           <h2 id="matrix-title" className="text-base font-semibold">
@@ -133,7 +149,10 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
       )}
       {changes.length > 0 && (
         // Always in sight while the matrix is, as the changed cell may be far from its end.
-        <div className="sticky bottom-0 z-30 border-t border-info-border bg-background shadow-[0_-4px_12px_rgb(0_0_0/0.12)]">
+        <div
+          ref={keepFocusAbove}
+          className="sticky bottom-0 z-30 border-t border-info-border bg-background shadow-[0_-4px_12px_rgb(0_0_0/0.12)]"
+        >
           <div className="max-h-[30dvh] overflow-y-auto">
             <Summary lines={draftSummary(overview, live, changes)} />
             {added.length > 0 && (
@@ -172,7 +191,9 @@ function Summary({ lines }: { lines: readonly { key: string; text: string }[] })
       className="flex flex-col gap-1 border-b border-border px-5 py-3 text-[13px]"
     >
       {lines.map(({ key, text }) => (
-        <li key={key}>{text}</li>
+        <li key={key} className="wrap-anywhere">
+          {text}
+        </li>
       ))}
     </ul>
   );

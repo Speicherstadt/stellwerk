@@ -310,7 +310,8 @@ export type ApiToken = z.infer<typeof apiTokenSchema>;
 export const createdTokenSchema = apiTokenSchema.extend({ secret: z.string() });
 export type CreatedToken = z.infer<typeof createdTokenSchema>;
 
-export type Keep = "original" | "copy" | "both";
+/** What stays of a conflict; which is „newer“ the server decides from the files. */
+export type Keep = "original" | "copy" | "newer" | "both";
 
 /** One cell of the matrix as the API takes it; `mode: null` is "off". */
 export type ShareChange = {

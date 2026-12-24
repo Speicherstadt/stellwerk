@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Overview } from "../api/types";
@@ -16,11 +15,7 @@ const overview = (part: Partial<Overview>): Overview => ({
   ...part,
 });
 const show = (part: Partial<Overview>) =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <StartCard overview={overview(part)} />
-    </QueryClientProvider>,
-  );
+  render(<StartCard overview={overview(part)} onPair={() => {}} onNewFolder={() => {}} />);
 
 it("starts with pairing a device", () => {
   show({});

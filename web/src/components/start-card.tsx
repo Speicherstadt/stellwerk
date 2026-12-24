@@ -3,16 +3,26 @@ import type { ReactNode } from "react";
 import type { Overview } from "../api/types";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
-import { NewFolderDialog } from "./new-folder-dialog";
-import { PairDialog } from "./pair-dialog";
+import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 
 /** Whether the first folder is on a device yet; until then the overview shows the way there. */
 export const isSetUp = (overview: Overview) =>
   overview.devices.length > 0 && overview.shares.length > 0;
 
-/** The way from an empty server to the first synced folder, with what is done ticked off. */
-export function StartCard({ overview }: { overview: Overview }) {
+/**
+ * The way from an empty server to the first synced folder, with what is done ticked off. The page
+ * holds the dialogs: a step goes as soon as its device or folder is there, before its dialog is done.
+ */
+export function StartCard({
+  overview,
+  onPair,
+  onNewFolder,
+}: {
+  overview: Overview;
+  onPair: () => void;
+  onNewFolder: () => void;
+}) {
   const paired = overview.devices.length > 0;
   const created = overview.folders.length > 0;
   return (
@@ -26,14 +36,14 @@ export function StartCard({ overview }: { overview: Overview }) {
           done={paired}
           title={m.start_pair()}
           text={m.start_pair_text()}
-          action={<PairDialog variant="default" />}
+          action={<Button onClick={onPair}>{m.pair_device()}</Button>}
         />
         <Step
           number={2}
           done={created}
           title={m.start_folder()}
           text={m.start_folder_text()}
-          action={paired && <NewFolderDialog />}
+          action={paired && <Button onClick={onNewFolder}>{m.new_folder()}</Button>}
         />
         <Step number={3} done={false} title={m.start_share()} text={m.start_share_text()} />
       </ol>

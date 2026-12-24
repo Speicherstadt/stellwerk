@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import type { Live, Overview as OverviewData } from "../../api/types";
 import { overviewQuery, statusQuery } from "../../backend/queries";
 import { ActivityCard } from "../../components/activity-card";
@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_app/")({ component: Overview });
 function Overview() {
   const { data: overview, error } = useQuery(overviewQuery);
   const { data: live } = useQuery(statusQuery);
+  const pairing = useState(false);
+  const newFolder = useState(false);
   return (
     <>
       <PageHeader
@@ -41,14 +43,21 @@ function Overview() {
         }
         actions={
           <>
-            <PairDialog />
-            <NewFolderDialog />
+            <PairDialog state={pairing} />
+            <NewFolderDialog state={newFolder} />
           </>
         }
       />
       {error && <p className="text-danger">{errorMessage(error)}</p>}
       {overview && (
         <>
+          {!isSetUp(overview) && (
+            <StartCard
+              overview={overview}
+              onPair={() => pairing[1](true)}
+              onNewFolder={() => newFolder[1](true)}
+            />
+          )}
           <Attention overview={overview} live={live} />
           <Matrix overview={overview} live={live} />
           <ActivityCard overview={overview} />
@@ -58,14 +67,10 @@ function Overview() {
   );
 }
 
-/** What needs the person; on a new server the way to the first folder instead of „nothing to do“. */
+/** What needs the person; on a new server without „nothing to do“, as the way in is above. */
 function Attention({ overview, live }: { overview: OverviewData; live: Live | undefined }) {
   const open = needs(overview, live);
-  const start = !isSetUp(overview);
   return (
-    <>
-      {start && <StartCard overview={overview} />}
-      {(open.length > 0 || !start) && <NeedsCard needs={open} zentrale={overview.version} />}
-    </>
+    (open.length > 0 || isSetUp(overview)) && <NeedsCard needs={open} zentrale={overview.version} />
   );
 }

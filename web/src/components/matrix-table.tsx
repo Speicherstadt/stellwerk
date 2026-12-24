@@ -16,6 +16,9 @@ import { Badge } from "./ui/card";
 const FOLDER_WIDTH = 220;
 const DEVICE_WIDTH = 138;
 
+/** At least as high as the head that stays on top: what gets the focus stops below it. */
+const HEAD_HEIGHT = 80;
+
 /** The matrix as a table, from a small tablet on. */
 export function MatrixTable({
   overview,
@@ -40,7 +43,11 @@ export function MatrixTable({
     <div
       className="scrollbar-devices max-h-[max(20rem,calc(100dvh-9rem))] overflow-auto"
       style={
-        { "--fixed-column": `${FOLDER_WIDTH}px`, scrollPaddingLeft: FOLDER_WIDTH } as CSSProperties
+        {
+          "--fixed-column": `${FOLDER_WIDTH}px`,
+          scrollPaddingLeft: FOLDER_WIDTH,
+          scrollPaddingTop: HEAD_HEIGHT,
+        } as CSSProperties
       }
     >
       <table

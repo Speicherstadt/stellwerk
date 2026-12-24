@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Overview } from "../api/types";
 import { EVENT_STEPS, eventsQuery, moreEventsQuery } from "../backend/queries";
 import { type DayGroup, groupByDay } from "../lib/activity";
+import { errorMessage } from "../lib/errors";
 import { clockTime, dayName, describeEvent } from "../lib/format";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
@@ -20,9 +21,17 @@ export function ActivityCard({ overview }: { overview: Overview }) {
   const [step, setStep] = useState(0);
   const first = useQuery(eventsQuery).data;
   const limit = EVENT_STEPS[step] ?? EVENT_STEPS[0];
-  const more = useQuery({ ...moreEventsQuery(limit), enabled: step > 0 }).data;
-  const events = step > 0 ? (more ?? first) : first;
-  const full = (events?.length ?? 0) >= limit;
+  const more = useQuery({ ...moreEventsQuery(limit), enabled: step > 0 });
+  const events = step > 0 ? (more.data ?? first) : first;
+  // Until the longer list is there, the button stays, and with it the keyboard focus.
+  const loaded = step === 0 || (more.data !== undefined && !more.isPlaceholderData);
+  const hasMore = loaded
+    ? (events?.length ?? 0) >= limit && step < EVENT_STEPS.length - 1
+    : more.isLoading || more.isError || more.isPlaceholderData;
+  const showMore = () => {
+    if (loaded) setStep(step + 1);
+    else if (more.isError) more.refetch();
+  };
   const keepsVersions = (folderId: string) =>
     overview.folders.some((f) => f.id === folderId && f.versioning.type !== "none");
   return (
@@ -62,7 +71,7 @@ export function ActivityCard({ overview }: { overview: Overview }) {
                           to="/folders/$folderId"
                           params={{ folderId: event.folderId }}
                           search={{ tab: "versions" }}
-                          className="font-medium whitespace-nowrap underline underline-offset-2"
+                          className="inline-flex items-center font-medium whitespace-nowrap underline underline-offset-2 pointer-coarse:min-h-11"
                         >
                           {m.event_deletions_restore()}
                         </Link>
@@ -74,10 +83,15 @@ export function ActivityCard({ overview }: { overview: Overview }) {
           </ol>
         </section>
       ))}
-      {full && step < EVENT_STEPS.length - 1 && (
+      {more.error && !loaded && (
+        <p role="alert" className="text-[13px] text-danger">
+          {errorMessage(more.error)}
+        </p>
+      )}
+      {hasMore && (
         <button
           type="button"
-          onClick={() => setStep(step + 1)}
+          onClick={showMore}
           className="min-h-9 cursor-pointer self-start text-xs font-medium underline underline-offset-2 pointer-coarse:min-h-11"
         >
           {m.activity_more()}
