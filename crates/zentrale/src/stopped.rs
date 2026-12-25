@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use stellwerk_engine::monitor::NOT_STARTED;
 use stellwerk_protocol::status::{FolderStatus, SyncState};
 
 use crate::activity::{MAX_ONE_BY_ONE, readable};
@@ -87,6 +88,8 @@ fn stopped_of(
     reported
         .iter()
         .filter(|status| status.error.is_some() || status.state == SyncState::Error)
+        // Warum er wartet, steht schon als Fehler beim Anwenden im Verlauf.
+        .filter(|status| status.error.as_deref() != Some(NOT_STARTED))
         .filter_map(|status| {
             let mut folders = config.folders.iter();
             let folder = folders.find(|f| f.syncthing_folder_id == status.folder)?;

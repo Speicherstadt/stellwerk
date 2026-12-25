@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use common::receiver::{events, receiver};
 use common::{app_without_syncthing, wait_for};
-use stellwerk_engine::monitor::Snapshot;
+use stellwerk_engine::monitor::{NOT_STARTED, Snapshot};
 use stellwerk_protocol::FolderMode;
 use stellwerk_protocol::messages::Status;
 use stellwerk_protocol::status::{FolderStatus, SyncState};
@@ -70,6 +70,19 @@ async fn a_folder_stopped_on_the_server_is_told_once_until_it_runs_again() {
     hub_says(&app, &folders, Some("folder path missing"));
     some_checks().await;
     assert_eq!(logged(&app, "hub_error").await.len(), 2);
+    watching.abort();
+}
+
+/// Warum ein neuer Ordner noch wartet, steht schon als Fehler beim Anwenden im Verlauf.
+#[tokio::test]
+async fn a_folder_that_has_not_started_is_not_told_a_second_time() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
+    let folders = [app.store().create_folder("Fotos", now()).await.unwrap()];
+    let watching = tokio::spawn(stopped::watch(app.clone(), EVERY));
+    hub_says(&app, &folders, Some(NOT_STARTED));
+    some_checks().await;
+    assert_eq!(logged(&app, "hub_error").await.len(), 0);
     watching.abort();
 }
 
