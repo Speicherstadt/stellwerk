@@ -34,6 +34,16 @@ impl Client {
         Ok(ignores.ignore.unwrap_or_default())
     }
 
+    /// Dieselben Zeilen, auch wenn sie nicht gelten; ein Fehler nur, wenn sie nicht zu lesen sind.
+    pub(crate) async fn stored_ignores(&self, folder: &str) -> Result<Vec<String>> {
+        let ignores = self.read_ignores(folder).await?;
+        let lines = ignores.ignore.unwrap_or_default();
+        match ignores.error {
+            Some(error) if lines.is_empty() => Err(Error::Ignores(repeatable(&error))),
+            _ => Ok(lines),
+        }
+    }
+
     pub(super) async fn read_ignores(&self, folder: &str) -> Result<Ignores> {
         let mut url = self.url(&["rest", "db", "ignores"]);
         url.query_pairs_mut().append_pair("folder", folder);

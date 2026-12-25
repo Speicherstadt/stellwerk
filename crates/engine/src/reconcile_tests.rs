@@ -79,6 +79,7 @@ fn simulate(mut actual: Actual, calls: &[ApiCall]) -> Actual {
                 config.folders.retain(|f| &f.id != id);
                 actual.ignores.remove(id);
             }
+            ApiCall::KeepIgnores { .. } => {}
             ApiCall::SetIgnores { folder, lines } => {
                 actual.ignores.insert(folder.clone(), lines.clone());
             }
@@ -110,7 +111,7 @@ fn fresh_syncthing_gets_devices_then_folders_that_start_with_their_patterns() {
 
     let calls = plan(&fresh(), &state).unwrap();
 
-    assert_eq!(calls.len(), 4);
+    assert_eq!(calls.len(), 5);
     let ApiCall::PutDevice(device) = &calls[0] else {
         panic!("expected a device first, got {calls:?}");
     };
@@ -122,13 +123,19 @@ fn fresh_syncthing_gets_devices_then_folders_that_start_with_their_patterns() {
     assert!(folder.paused, "it waits for its patterns");
     assert_eq!(shared_with(folder), [ME], "nobody sees it waiting");
     assert_eq!(
-        calls[2],
-        ApiCall::SetIgnores {
-            folder: "fotos".into(),
-            lines: vec![]
-        }
+        calls[2..4],
+        [
+            ApiCall::KeepIgnores {
+                folder: "fotos".into(),
+                lines: vec![]
+            },
+            ApiCall::SetIgnores {
+                folder: "fotos".into(),
+                lines: vec![]
+            }
+        ]
     );
-    let ApiCall::StartFolder(folder) = &calls[3] else {
+    let ApiCall::StartFolder(folder) = &calls[4] else {
         panic!("expected the start last, got {calls:?}");
     };
     assert!(!folder.paused);
@@ -153,7 +160,7 @@ fn applying_the_same_state_twice_changes_nothing_the_second_time() {
 
     let (first, second) = apply_twice(fresh(), &state);
 
-    assert_eq!(first.len(), 8);
+    assert_eq!(first.len(), 10);
     assert_eq!(second, []);
 }
 
@@ -202,7 +209,7 @@ fn ignore_patterns_follow_the_folder_and_only_change_when_they_differ() {
 
     let (first, second) = apply_twice(fresh(), &state);
     assert!(
-        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::PutFolder(_), ApiCall::SetIgnores { folder, lines }, ApiCall::StartFolder(_)]
+        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::PutFolder(_), ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { folder, lines }, ApiCall::StartFolder(_)]
             if folder == "dev" && lines == &["node_modules/", "*.log"]),
         "{first:?}"
     );
@@ -258,7 +265,7 @@ fn a_new_path_removes_the_folder_and_adds_it_again() {
     let calls = plan(&actual, &moved).unwrap();
 
     assert!(
-        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
+        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
             if id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty() && s.path == f.path),
         "{calls:?}"
     );
@@ -348,7 +355,8 @@ fn calls_name_their_folder_for_error_reports() {
     let state = desired(&[HUB], vec![folder("docs", FolderMode::SendOnly, &[HUB])]);
     let calls = plan(&fresh(), &state).unwrap();
     let folders: Vec<_> = calls.iter().map(ApiCall::folder).collect();
-    assert_eq!(folders, [None, Some("docs"), Some("docs"), Some("docs")]);
+    assert_eq!(folders[..1], [None]);
+    assert_eq!(folders[1..], [Some("docs"); 4]);
     assert_eq!(ApiCall::DeleteFolder("old".into()).folder(), Some("old"));
     assert_eq!(ApiCall::DeleteDevice(HUB.into()).folder(), None);
 }

@@ -1,10 +1,14 @@
 //! Runs the reconciler's calls against a Syncthing: the side-effect half of reconciling.
 
+use std::path::PathBuf;
+
 use stellwerk_protocol::DesiredState;
 
 use crate::client::Client;
 use crate::error::{Error, Result};
 use crate::reconcile::{ApiCall, plan};
+
+mod keep_ignores;
 
 /// A call Syncthing refused, and why.
 #[derive(Debug)]
@@ -13,20 +17,29 @@ pub struct Failure {
     pub error: Error,
 }
 
+/// Muster, die schon in einem neuen Ordner lagen, und wo sie jetzt liegen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptIgnores {
+    pub folder: String,
+    pub path: PathBuf,
+}
+
 /// What one reconcile did.
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub calls: Vec<ApiCall>,
     pub failures: Vec<Failure>,
+    pub kept_ignores: Vec<KeptIgnores>,
 }
 
 /// Runs every call in order; one that fails does not stop the others (a folder with a bad
 /// path must not keep the other folders from being set up). Nur die übrigen für denselben Ordner
 /// bleiben aus, bis zum nächsten Versuch: Sie bauen darauf auf, und ohne seine Ausschlüsse darf er
 /// nicht starten.
-pub async fn apply(client: &Client, calls: &[ApiCall]) -> Vec<Failure> {
+pub async fn apply(client: &Client, calls: Vec<ApiCall>) -> Outcome {
     let mut failures = Vec::new();
-    for call in calls {
+    let mut kept_ignores = Vec::new();
+    for call in &calls {
         if call
             .folder()
             .is_some_and(|folder| failed(&failures, folder))
@@ -41,6 +54,10 @@ pub async fn apply(client: &Client, calls: &[ApiCall]) -> Vec<Failure> {
             }
             ApiCall::DeleteFolder(id) => client.delete_folder(id).await,
             ApiCall::DeleteDevice(id) => client.delete_device(id).await,
+            ApiCall::KeepIgnores { folder, lines } => {
+                let kept = keep_ignores::keep(client, folder, lines).await;
+                kept.map(|path| kept_ignores.extend(path.map(|path| noted(folder, path))))
+            }
             ApiCall::SetIgnores { folder, lines } => client.set_ignores(folder, lines).await,
         };
         if let Err(error) = result {
@@ -51,7 +68,23 @@ pub async fn apply(client: &Client, calls: &[ApiCall]) -> Vec<Failure> {
             });
         }
     }
-    failures
+    Outcome {
+        calls,
+        failures,
+        kept_ignores,
+    }
+}
+
+fn noted(folder: &str, path: PathBuf) -> KeptIgnores {
+    tracing::warn!(
+        folder,
+        kept = %path.display(),
+        "the folder had ignore patterns of its own; they are replaced"
+    );
+    KeptIgnores {
+        folder: folder.to_string(),
+        path,
+    }
 }
 
 fn failed(failures: &[Failure], folder: &str) -> bool {
@@ -64,6 +97,5 @@ fn failed(failures: &[Failure], folder: &str) -> bool {
 /// refused calls are in [`Outcome::failures`].
 pub async fn reconcile(client: &Client, desired: &DesiredState) -> Result<Outcome> {
     let calls = plan(&client.actual().await?, desired)?;
-    let failures = apply(client, &calls).await;
-    Ok(Outcome { calls, failures })
+    Ok(apply(client, calls).await)
 }

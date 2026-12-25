@@ -262,8 +262,8 @@ async fn file_from_a_arrives_in_b_and_reapplying_changes_nothing() {
     );
 
     // First apply: device and folder are created, ignores are set, the folder is started.
-    assert_eq!(calls_made(a.client(), &want_a).await, 4);
-    assert_eq!(calls_made(b.client(), &want_b).await, 4);
+    assert_eq!(calls_made(a.client(), &want_a).await, 5);
+    assert_eq!(calls_made(b.client(), &want_b).await, 5);
     assert_eq!(
         a.client().ignores(FOLDER).await.unwrap(),
         ["*.tmp", "build/"]

@@ -22,6 +22,9 @@ pub enum ApiCall {
     DeleteFolder(String),
     /// `DELETE /rest/config/devices/{id}`
     DeleteDevice(String),
+    /// Hebt eine `.stignore`, die schon im neuen Ordner liegt, auf, wenn sie andere Zeilen hat als
+    /// `lines`, die sie gleich ersetzen. Das weiß erst Syncthing, wenn es den Ordner kennt.
+    KeepIgnores { folder: String, lines: Vec<String> },
     /// `POST /rest/db/ignores?folder={id}`, after the folder exists.
     SetIgnores { folder: String, lines: Vec<String> },
     /// `PUT /rest/config/folders/{id}`: startet einen Ordner, der bis hierher pausiert war.
@@ -33,7 +36,9 @@ impl ApiCall {
     pub fn folder(&self) -> Option<&str> {
         match self {
             Self::PutFolder(folder) | Self::StartFolder(folder) => Some(&folder.id),
-            Self::DeleteFolder(id) | Self::SetIgnores { folder: id, .. } => Some(id),
+            Self::DeleteFolder(id)
+            | Self::KeepIgnores { folder: id, .. }
+            | Self::SetIgnores { folder: id, .. } => Some(id),
             Self::PutDevice(_) | Self::DeleteDevice(_) => None,
         }
     }
@@ -187,17 +192,23 @@ fn plan_ignores(
     desired
         .folders
         .iter()
-        .filter_map(|folder| {
+        .flat_map(|folder| {
             let want = ignore_lines(&folder.ignore_patterns);
             let have = actual
                 .ignores
                 .get(&folder.id)
                 .map_or(&[][..], Vec::as_slice);
-            let differs = starting.contains(folder.id.as_str()) || want != ignore_lines(have);
-            differs.then(|| ApiCall::SetIgnores {
+            let starts = starting.contains(folder.id.as_str());
+            let differs = starts || want != ignore_lines(have);
+            let keep = starts.then(|| ApiCall::KeepIgnores {
+                folder: folder.id.clone(),
+                lines: want.clone(),
+            });
+            let set = differs.then(|| ApiCall::SetIgnores {
                 folder: folder.id.clone(),
                 lines: want,
-            })
+            });
+            keep.into_iter().chain(set)
         })
         .collect()
 }
@@ -276,7 +287,7 @@ fn folder_config(my_id: &str, folder: &Folder) -> FolderConfig {
 /// Ignore lines as compared and written: trimmed and without empty lines, as Syncthing reads
 /// `.stignore` and returns it from `GET /rest/db/ignores` (lib/ignore/ignore.go,
 /// `parseIgnoreFile`: `strings.TrimSpace`).
-fn ignore_lines(lines: &[String]) -> Vec<String> {
+pub(crate) fn ignore_lines(lines: &[String]) -> Vec<String> {
     lines
         .iter()
         .map(|line| line.trim().to_string())

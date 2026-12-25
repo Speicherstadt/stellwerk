@@ -82,7 +82,7 @@ field (`crates/protocol/src/messages.rs`).
 | Agent → server | `hello` | public key, the one-time code on first contact; hostname, operating system, agent and Syncthing versions, Syncthing device ID; a signature over the nonce and all these fields (`hello_payload`) |
 | Server → agent | `welcome` | the device's ID on the server |
 | Server → agent | `desiredState` | revision, peers (device IDs and addresses), folders with ID, label, mode, path, versioning, ignore patterns, peers |
-| Agent → server | `applied` | revision, per-folder errors |
+| Agent → server | `applied` | revision, per-folder errors, where ignore patterns that a new folder already had are kept |
 | Agent → server | `status` | per folder: state, total files and bytes and those still needed, errors; whether the agent can update itself and explain (`can_update`, `can_explain`); on change, at most about once per second |
 | Server → agent | `waiting` | LAN pairing: the agent is unknown and came without a code; the fingerprint of its key. The socket stays open until the UI decides |
 | Server → agent | `browse` | the folder picker: a request ID and a path (empty for the home directory) |
@@ -652,7 +652,9 @@ stop before it removes `status.json`.
    It is added paused and shared with nobody, and started only once its patterns are written: a
    folder that runs before that is scanned at once, with the files it should leave out. When one of
    these steps fails or the agent ends in between, the next attempt goes on from there; a folder that
-   runs is never paused. While it waits, its status is an error saying so. Agents up to v0.5.0 don't know `paused`, but they see the missing devices
+   runs is never paused. Patterns that its directory already had are copied to `replaced-ignores/` in
+   Syncthing's home first (`apply/keep_ignores.rs`), and the activity log says so; if that fails, they
+   stay and the folder waits. While it waits, its status is an error saying so. Agents up to v0.5.0 don't know `paused`, but they see the missing devices
    and start such a folder as well.
    Syncthing also accepts patterns it cannot read, with `200` and an `error` in the answer, and then
    stops the folder. The engine reports that as an error and writes the patterns again with every

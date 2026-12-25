@@ -86,7 +86,12 @@ async fn save_was_read(client: &Client) -> bool {
 async fn interrupted_after(calls: usize, client: &Client, state: &DesiredState) {
     let planned = plan(&client.actual().await.unwrap(), state).unwrap();
     assert!(calls < planned.len(), "{planned:?}");
-    assert!(apply(client, &planned[..calls]).await.is_empty());
+    assert!(
+        apply(client, planned[..calls].to_vec())
+            .await
+            .failures
+            .is_empty()
+    );
 }
 
 /// Viele auf einmal: Bei einem allein kämen die Muster manchmal noch vor dem Einlesen an.
@@ -262,6 +267,53 @@ async fn the_other_side_never_sees_a_paused_folder() {
     assert!(!save_was_read(hub.client()).await);
     device.stop().await.unwrap();
     hub.stop().await.unwrap();
+}
+
+/// Wer vorher selbst Syncthing nutzte, hat eigene Muster im Ordner. Sie liegen danach bei Syncthing,
+/// nicht im Ordner, wo es sie verteilte. Auch wenn der Agent mittendrin endet, gehen sie nicht
+/// verloren, und gemeldet werden sie einmal.
+#[tokio::test]
+async fn patterns_already_in_a_folder_are_kept_before_they_are_replaced() {
+    let tmp = tempfile::tempdir().unwrap();
+    let games = games(tmp.path());
+    let own = "// mine\nsecrets\n[abc\n";
+    std::fs::write(games.join(".stignore"), own).unwrap();
+    let state = desired(&games, None, "");
+    let instance = syncthing(tmp.path().join("home")).await;
+    let client = instance.client();
+    interrupted_after(1, client, &state).await;
+
+    // Lässt sich die Kopie nicht ablegen, bleiben die Muster, und der Ordner startet nicht.
+    let dir = instance.home().join("replaced-ignores");
+    std::fs::write(&dir, "in the way").unwrap();
+    let refused = reconcile(client, &state).await.unwrap();
+    assert_eq!(refused.failures.len(), 1, "{refused:?}");
+    assert_eq!(
+        std::fs::read_to_string(games.join(".stignore")).unwrap(),
+        own
+    );
+    assert!(client.config().await.unwrap().folders[0].paused);
+    std::fs::remove_file(&dir).unwrap();
+
+    let outcome = reconcile(client, &state).await.unwrap();
+    assert!(outcome.failures.is_empty(), "{outcome:?}");
+    let [kept] = &outcome.kept_ignores[..] else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(kept.folder, FOLDER);
+    assert_eq!(kept.path.parent().unwrap(), dir);
+    assert_eq!(std::fs::read_to_string(&kept.path).unwrap(), own);
+    assert_eq!(client.ignores(FOLDER).await.unwrap(), ["*.sav"]);
+    let again = reconcile(client, &state).await.unwrap();
+    assert_eq!((again.calls, again.kept_ignores), (vec![], vec![]));
+    runs(client, FOLDER).await;
+
+    // Entfernt und wieder hinzugefügt: Darin liegen nur die Muster von Stellwerk.
+    applied(client, &DesiredState::default()).await;
+    let back = reconcile(client, &state).await.unwrap();
+    assert!(back.failures.is_empty(), "{back:?}");
+    assert_eq!(back.kept_ignores, []);
+    instance.stop().await.unwrap();
 }
 
 async fn until(done: impl AsyncFn() -> bool) {

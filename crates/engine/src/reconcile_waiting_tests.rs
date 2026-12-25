@@ -24,7 +24,7 @@ fn a_folder_left_waiting_is_started_by_the_next_plan() {
 
         let (next, after) = apply_twice(left, &state);
         assert!(
-            matches!(&next[..], [ApiCall::SetIgnores { .. }, ApiCall::StartFolder(f)]
+            matches!(&next[..], [ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { .. }, ApiCall::StartFolder(f)]
                 if !f.paused && shared_with(f) == [HUB, ME]),
             "{next:?}"
         );
