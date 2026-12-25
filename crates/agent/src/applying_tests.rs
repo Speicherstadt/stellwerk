@@ -93,6 +93,17 @@ async fn a_list_caught_while_it_is_written_changes_nothing() {
     assert_eq!(applying.lists.as_deref(), Some("/g/y.sav\n"));
 }
 
+/// Ein neuer Ordner kommt, und seine Ausschlüsse stehen seit eben in der Liste: Ohne sie läse
+/// Syncthing ihn ein.
+#[tokio::test(start_paused = true)]
+async fn a_new_state_uses_the_lists_as_they_are_now() {
+    let (_data, list, mut applying) = with_a_list("/g/x.sav\n").await;
+    std::fs::write(&list, "/g/x.sav\n/new/y.sav\n").unwrap();
+    applying.desire(state(2));
+    applying.finished().await;
+    assert_eq!(applying.lists.as_deref(), Some("/g/x.sav\n/new/y.sav\n"));
+}
+
 /// Eine Liste, die da ist, sich aber nicht lesen lässt, auch nicht für root: ein Link auf sich
 /// selbst. Die Datei, die der Test festhält, braucht nur Windows.
 #[cfg(unix)]
