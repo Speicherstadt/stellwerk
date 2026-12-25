@@ -33,6 +33,7 @@ pub mod presence;
 pub mod proton;
 pub mod server;
 pub mod share_paths;
+pub mod stopped;
 pub mod store;
 pub mod versions;
 pub mod waiting;
