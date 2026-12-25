@@ -15,6 +15,7 @@ use stellwerk_protocol::status::{ShareState, SyncState};
 use stellwerk_protocol::{FolderMode, Versioning};
 
 use super::devices::DeviceView;
+use super::folders::Removed;
 use super::live::UiMessage;
 use super::routes::{Enrollment, EnrollmentStatus, HubView, Overview, Revision};
 use super::session::SessionInfo;
@@ -22,7 +23,9 @@ use super::tokens::CreatedToken;
 use super::why::{RevertView, WhyView};
 use crate::files::{ConflictContent, ConflictView, FileContent};
 use crate::leftovers::Leftover;
-use crate::live::{CompletionView, DeviceLiveView, FolderView, HubLiveView, LiveView};
+use crate::live::{
+    ApplyErrorsView, CompletionView, DeviceLiveView, FolderView, HubLiveView, LiveView,
+};
 use crate::model::{Device, DeviceKind, Folder, Share};
 use crate::phones::PendingView;
 use crate::store::{ApiToken, Event, Scope};
@@ -146,6 +149,14 @@ fn live() -> LiveView {
                 folders: folders.clone(),
                 can_update: true,
                 can_explain: true,
+            },
+        )]),
+        apply_errors: BTreeMap::from([(
+            "laptop".into(),
+            ApplyErrorsView {
+                folders: BTreeMap::from([("photos".into(), "no such directory".into())]),
+                device: Some("exclusion lists: unreadable".into()),
+                other: Some("Folder k3j9x-2mwqa: still in use".into()),
             },
         )]),
         hub: HubLiveView {
@@ -309,6 +320,7 @@ fn contract() -> Value {
         },
         "enrollmentStatus": EnrollmentStatus { device: Some(device(DeviceKind::Laptop, true)) },
         "leftovers": [Leftover { name: "k3j9x-2mwqa".into(), bytes: 1 }],
+        "removed": Removed { hub_copy_deleted: true },
         "conflictContent": ConflictContent { original: None, copy: content(Some("text")) },
         "versions": [FileVersions {
             path: "a.txt".into(),
