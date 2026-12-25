@@ -40,8 +40,9 @@ pub struct Settings {
 impl Settings {
     /// Settings for `url`, checked to be an `http` or `https` address.
     pub fn new(url: &str, away: Duration) -> anyhow::Result<Self> {
+        // Ohne die Adresse selbst: Sie kann ein Token enthalten, und der Fehler landet im Log.
         let url = reqwest::Url::parse(url)
-            .map_err(|err| anyhow::anyhow!("webhook address {url:?}: {err}"))?;
+            .map_err(|err| anyhow::anyhow!("the webhook address is not a valid URL: {err}"))?;
         anyhow::ensure!(
             matches!(url.scheme(), "http" | "https"),
             "webhook address must start with http:// or https://"
@@ -374,5 +375,18 @@ mod tests {
         assert_eq!(json["event"], "away");
         assert_eq!(json["lastSeen"], 1);
         assert_eq!(json["folder"], serde_json::Value::Null);
+    }
+
+    /// Die Adresse kann ein Token enthalten; die Fehlermeldung landet im Log.
+    #[test]
+    fn an_unreadable_address_is_not_repeated_in_the_error() {
+        for url in [
+            "https://[ntfy.sh/geheim",
+            "ntfy.sh/geheim",
+            "ftp://x/geheim",
+        ] {
+            let error = Settings::new(url, Duration::from_secs(60)).unwrap_err();
+            assert!(!format!("{error:#}").contains("geheim"), "{error:#}");
+        }
     }
 }

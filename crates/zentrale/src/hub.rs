@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::activity::readable;
 use crate::app::App;
-use crate::hub_troubles::Troubles;
+use crate::hub_troubles::{Troubles, with_usable_ids};
 use crate::live::{Counted, summarize_changes};
 use crate::model::Config;
 use crate::webhook::{self, Event};
@@ -60,7 +60,8 @@ fn next_retry(previous: Option<Duration>, succeeded: bool) -> Option<Duration> {
     Some(previous.map_or(FIRST_RETRY, |delay| (delay * 2).min(MAX_RETRY)))
 }
 
-/// Brings the hub to its desired state; `false` when anything failed.
+/// Brings the hub to its desired state; `false` when anything failed. A device whose Syncthing ID
+/// is unusable is left out, so that it does not hold up the others.
 async fn reconcile(app: &App, client: &Client, troubles: &mut Troubles) -> bool {
     let config = match app.store().config().await {
         Ok(config) => config,
@@ -69,6 +70,8 @@ async fn reconcile(app: &App, client: &Client, troubles: &mut Troubles) -> bool 
             return false;
         }
     };
+    let (config, notices) = with_usable_ids(config);
+    troubles.devices(app, &notices).await;
     let state = desired::for_hub(&config, app.hub());
     match stellwerk_engine::reconcile(client, &state).await {
         Ok(outcome) => {

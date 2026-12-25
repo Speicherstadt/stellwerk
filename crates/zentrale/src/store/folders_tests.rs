@@ -354,3 +354,38 @@ async fn a_device_with_an_agent_takes_only_paths_from_its_home_or_the_root() {
     };
     store.apply_shares(&[mode]).await.unwrap();
 }
+
+/// Syncthing meldet eine Zeile, die es nicht versteht, wörtlich zurück (`lib/ignore/ignore.go`,
+/// `parseIgnoreFile`); über `..` kämen so Zeilen aus fremden Dateien heraus.
+#[tokio::test]
+async fn an_include_stays_inside_the_folder() {
+    let (store, _dir) = test_store().await;
+    let folder = store.create_folder("Plan", 1).await.unwrap();
+    let set = async |lines: &[&str]| {
+        let update = FolderUpdate {
+            ignore_patterns: Some(lines.iter().map(ToString::to_string).collect()),
+            ..FolderUpdate::default()
+        };
+        store.update_folder(&folder.id, &update).await
+    };
+    set(&["*.tmp", "#include .stglobalignore", "#include sub/more.txt"])
+        .await
+        .unwrap();
+    for line in [
+        "#include ../../other.txt",
+        "*.tmp\n  #include sub/../../x",
+        r"#include ..\x",
+        "#includes ../x",
+    ] {
+        let refused = set(&[line]).await;
+        assert!(matches!(refused, Err(StoreError::Invalid(_))), "{line}");
+    }
+    let kept = &store.config().await.unwrap().folders[0].ignore_patterns;
+    assert_eq!(kept.len(), 3);
+    // Was schon so in der Datenbank steht, bleibt änderbar.
+    sqlx::query("UPDATE folders SET ignore_patterns = '#include ../shared.txt'")
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    set(&["#include ../shared.txt", "*.tmp"]).await.unwrap();
+}
