@@ -13,6 +13,9 @@ use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versi
 
 #[path = "new_folders/connected.rs"]
 mod connected;
+#[cfg(unix)]
+#[path = "new_folders/no_answer.rs"]
+mod no_answer;
 
 const FOLDER: &str = "games";
 
@@ -203,26 +206,39 @@ async fn a_moved_folder_starts_once_its_patterns_are_corrected() {
     instance.stop().await.unwrap();
 }
 
-/// Lassen sich die Muster am neuen Ort nicht aufheben, läuft der Ordner am alten weiter.
+/// Lassen sich die Muster am neuen Ort nicht aufheben, synchronisiert der Ordner nicht, auch nicht am
+/// alten: Dort bekäme er neue Ausschlüsse nicht mehr. Danach kommt er wieder, auch nach einem
+/// Neustart dazwischen.
 #[tokio::test]
-async fn a_folder_stays_where_it_runs_while_the_patterns_at_its_new_path_cannot_be_kept() {
+async fn a_moved_folder_waits_until_the_patterns_at_its_new_path_are_kept() {
     let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
     let old = games(&tmp.path().join("old"));
     let new = games(&tmp.path().join("new"));
-    let instance = syncthing(tmp.path().join("home")).await;
-    let client = instance.client();
-    applied(client, &desired(&old, None, "")).await;
-    std::fs::create_dir(new.join(".stignore")).unwrap();
-    let refused = reconcile(client, &desired(&new, None, "")).await.unwrap();
-    assert_eq!(refused.failures.len(), 1, "{refused:?}");
-    let folder = client.config().await.unwrap().folders.remove(0);
-    assert_eq!((Path::new(&folder.path), folder.paused), (&*old, false));
-    runs(client, FOLDER).await;
+    let found = new.join(".stignore");
+    let state = desired(&new, None, "");
+    let mut instance = syncthing(home.clone()).await;
+    applied(instance.client(), &desired(&old, None, "")).await;
+    std::fs::create_dir(&found).unwrap();
+    for _ in 0..2 {
+        let refused = reconcile(instance.client(), &state).await.unwrap();
+        assert_eq!(refused.failures.len(), 1, "{refused:?}");
+        let config = instance.client().config().await.unwrap();
+        assert_eq!(config.folders, []);
+        instance.stop().await.unwrap();
+        instance = syncthing(home.clone()).await;
+    }
 
-    std::fs::remove_dir(new.join(".stignore")).unwrap();
-    applied(client, &desired(&new, None, "")).await;
-    runs(client, FOLDER).await;
+    std::fs::remove_dir(&found).unwrap();
+    std::fs::write(&found, "secrets\n").unwrap();
+    let moved = reconcile(instance.client(), &state).await.unwrap();
+    assert!(moved.failures.is_empty(), "{moved:?}");
+    let kept = std::fs::read_to_string(&moved.kept_ignores[0].path).unwrap();
+    assert_eq!(kept, "secrets\n");
+    runs(instance.client(), FOLDER).await;
+    assert!(!save_was_read(instance.client()).await);
     instance.stop().await.unwrap();
+    assert!(old.join("game.txt").exists() && old.join("slot.sav").exists());
 }
 
 /// Ein Ordner, der schon läuft, läuft weiter, wenn seine neuen Muster nicht zu setzen sind.

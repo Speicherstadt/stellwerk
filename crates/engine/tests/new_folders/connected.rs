@@ -58,7 +58,7 @@ async fn an_interrupted_move_deletes_nothing_on_the_other_side() {
     applied(device.client(), &desired(&paths[0], Some(&hub), &hub_id)).await;
     until(async || paths[0].join("game.txt").exists()).await;
 
-    // Löschen, anlegen, Muster setzen, starten; davor aufheben.
+    // Löschen, aufheben, anlegen, Muster setzen, starten.
     for step in 1..5 {
         paths.swap(0, 1);
         let state = desired(&paths[0], Some(&hub), &hub_id);
@@ -74,6 +74,39 @@ async fn an_interrupted_move_deletes_nothing_on_the_other_side() {
     }
     device.stop().await.unwrap();
     hub.stop().await.unwrap();
+}
+
+/// Lassen sich die Muster am neuen Ort nicht aufheben, verteilt der Ordner auch am alten nicht, was
+/// inzwischen ausgeschlossen ist.
+#[tokio::test]
+async fn a_folder_stuck_at_its_old_path_does_not_send_what_is_excluded_now() {
+    let tmp = tempfile::tempdir().unwrap();
+    let hub = syncthing(tmp.path().join("hub")).await;
+    let device = syncthing(tmp.path().join("device")).await;
+    let hub_id = hub.client().my_id().await.unwrap();
+    let device_id = device.client().my_id().await.unwrap();
+    let copy = tmp.path().join("copy");
+    let old = games(&tmp.path().join("old"));
+    let new = games(&tmp.path().join("new"));
+    applied(hub.client(), &desired(&copy, Some(&device), &device_id)).await;
+    applied(device.client(), &desired(&old, Some(&hub), &hub_id)).await;
+    until(async || copy.join("game.txt").exists()).await;
+
+    std::fs::create_dir(new.join(".stignore")).unwrap();
+    let mut state = desired(&new, Some(&hub), &hub_id);
+    state.folders[0].ignore_patterns.push("secrets".into());
+    let refused = reconcile(device.client(), &state).await.unwrap();
+    assert_eq!(refused.failures.len(), 1, "{refused:?}");
+    std::fs::write(old.join("secrets"), "private").unwrap();
+    // Den Ordner gibt es hier vielleicht nicht mehr.
+    let _ = device.client().scan(FOLDER).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let sent = copy.join("secrets").exists();
+    let game = copy.join("game.txt").exists();
+    device.stop().await.unwrap();
+    hub.stop().await.unwrap();
+    assert!(!sent, "`secrets` is excluded and reached the hub");
+    assert!(game, "nothing is deleted on the hub");
 }
 
 async fn until(done: impl AsyncFn() -> bool) {

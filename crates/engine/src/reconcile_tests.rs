@@ -260,7 +260,7 @@ fn a_new_path_removes_the_folder_and_adds_it_again() {
     let calls = plan(&actual, &moved).unwrap();
 
     assert!(
-        matches!(&calls[..], [ApiCall::KeepIgnores { path, .. }, ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
+        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::KeepIgnores { path, .. }, ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
             if path == "/elsewhere/fotos" && id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty() && s.path == f.path),
         "{calls:?}"
     );

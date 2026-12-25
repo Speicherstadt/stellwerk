@@ -68,6 +68,9 @@ pub enum PlanError {
 /// Syncthings eigener Oberfläche (`_addIgnores` in syncthingController.js): Sonst läse Syncthing
 /// ihn sofort ein, auch was nicht synchronisiert werden soll. Bleibt er unterwegs liegen, setzt der
 /// nächste Abgleich dort fort; ein Ordner, der schon läuft, wird nie pausiert.
+///
+/// Bei einem neuen Pfad endet der alte Ordner zuerst: Ließen sich die Muster am neuen nicht
+/// aufheben, liefe er sonst ohne die Ausschlüsse weiter, die inzwischen dazukamen.
 pub fn plan(actual: &Actual, desired: &DesiredState) -> Result<Vec<ApiCall>, PlanError> {
     validate(&actual.my_id, desired)?;
     let (put_devices, delete_devices) = plan_devices(actual, desired);
@@ -75,8 +78,8 @@ pub fn plan(actual: &Actual, desired: &DesiredState) -> Result<Vec<ApiCall>, Pla
     let set_ignores = plan_ignores(actual, desired, &folders.starting);
     Ok([
         put_devices,
-        folders.keep,
         folders.delete,
+        folders.keep,
         folders.put,
         set_ignores,
         folders.start,

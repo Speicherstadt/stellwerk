@@ -3,6 +3,7 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::atomic::write_atomically;
 use crate::client::Client;
@@ -13,6 +14,9 @@ use crate::reconcile::ignore_lines;
 /// Im Verzeichnis von Syncthing, nicht im Ordner: Dort nimmt es nur `.stignore` selbst aus
 /// (lib/fs/filesystem.go, `internals`) und verteilte die Kopie.
 const DIR: &str = "replaced-ignores";
+
+/// So lange darf ein Zugriff auf den Datenträger dauern; auf einem toten Netzlaufwerk endet er nie.
+const DISK_LIMIT: Duration = Duration::from_secs(30);
 
 /// Kopiert die Muster, die in `path` liegen, bevor `lines` sie ersetzen. `None`: Es gibt keine
 /// anderen, oder sie liegen schon da. Gelesen wird die Datei selbst: Syncthing nennt bei manchen
@@ -26,17 +30,31 @@ pub(super) async fn keep(
     // Ein `~name` nimmt auch Syncthing, wie es dasteht.
     let root = expand_tilde(path, home_dir().as_deref()).unwrap_or_else(|| path.into());
     let file = root.join(".stignore");
-    let found = match std::fs::read(&file) {
-        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
-        found => found.map_err(io_at(&file))?,
+    let read = move || match std::fs::read(&file) {
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+        found => found.map_err(io_at(&file)),
     };
+    let found = on_disk(&root, read).await?;
     let text = String::from_utf8_lossy(&found);
     let differ = ignore_lines(&text.lines().map(str::to_string).collect::<Vec<_>>());
     if differ.is_empty() || differ == lines {
         return Ok(None);
     }
     let dir = client.config_dir().await?.join(DIR);
-    write_once(&dir, folder, &found)
+    let folder = folder.to_string();
+    on_disk(&dir.clone(), move || write_once(&dir, &folder, &found)).await
+}
+
+/// `work` neben der Laufzeit und begrenzt: Ein Datenträger, der nicht antwortet, darf den Agenten
+/// nicht anhalten.
+async fn on_disk<T: Send + 'static>(
+    path: &Path,
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    match tokio::time::timeout(DISK_LIMIT, tokio::task::spawn_blocking(work)).await {
+        Ok(done) => done.map_err(|err| io_at(path)(err.into()))?,
+        Err(_) => Err(io_at(path)(ErrorKind::TimedOut.into())),
+    }
 }
 
 /// Schreibt `text` unter dem ersten freien Namen für `folder`; liegt derselbe Text schon da, nichts.

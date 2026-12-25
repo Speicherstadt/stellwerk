@@ -664,8 +664,10 @@ stop before it removes `status.json`.
    somebody paused in Syncthing by hand is started again: Stellwerk has no pausing. Agents up to
    v0.5.0 don't know `paused`, but they see the missing devices and start a waiting folder as well.
    Before a folder is added, a `.stignore` with other patterns in its directory is copied to
-   `replaced-ignores/` in Syncthing's home (`apply/keep_ignores.rs`). It is read from the disk, before
-   anything changes: if the copy fails, the folder is not added, or keeps running at its old path. The
+   `replaced-ignores/` in Syncthing's home (`apply/keep_ignores.rs`). It is read from the disk, for
+   at most 30 seconds: if the copy fails, the folder is not added, and the next attempt tries again. A
+   folder with a new path is removed at the old one before that, because there it would miss patterns
+   added since; until the copy succeeds it is not synced at all. The
    agent reports the copy once, for the activity log. If the connection drops just then, only the
    agent's log and the directory show it, and for the server's own Syncthing only the server's log and
    the directory do.

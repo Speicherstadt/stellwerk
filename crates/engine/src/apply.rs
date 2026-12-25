@@ -35,7 +35,7 @@ pub struct Outcome {
 /// Runs every call in order; one that fails does not stop the others (a folder with a bad
 /// path must not keep the other folders from being set up). Nur für einen Ordner, der erst starten
 /// soll, bleiben die übrigen aus, bis zum nächsten Versuch: Ohne seine Ausschlüsse darf er nicht
-/// laufen, und am alten Ort läuft er weiter, bis die am neuen aufgehoben sind.
+/// laufen, und die alten in seinem Verzeichnis sind erst aufzuheben.
 pub async fn apply(client: &Client, calls: Vec<ApiCall>) -> Outcome {
     let mut failures = Vec::new();
     let mut kept_ignores = Vec::new();
