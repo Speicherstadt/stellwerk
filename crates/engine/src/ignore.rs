@@ -48,7 +48,8 @@ pub fn exclusion_position(patterns: &[String]) -> usize {
 /// escaping the folders filesystem"), and it repeats a line it cannot parse in its error
 /// (`parseIgnoreFile`). An absolute path is joined too and stays inside; only `..` leads out. It
 /// counts wherever it stands: on Windows the escape character, which `#escape=` sets, becomes a
-/// backslash and so separates paths.
+/// backslash and so separates paths. A link in the folder or an `#include` in the included file can
+/// still lead out; `error::without_included_lines` keeps what is in such a file out of the errors.
 pub fn includes_outside(line: &str) -> bool {
     let line = line.trim();
     line.starts_with("#include") && line.contains("..")
