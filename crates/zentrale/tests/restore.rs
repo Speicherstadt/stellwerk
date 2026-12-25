@@ -251,10 +251,12 @@ async fn parts_of_a_whole_copy_reach_a_device_that_was_off() {
     wait_for_file(&setup.on_hub("monday9.txt"), "monday").await;
     let tuesday: Vec<_> = (0..30).map(|n| format!("tuesday{n}.txt")).collect();
     std::fs::write(setup.file("a", "plan.txt"), "tuesday, even longer").unwrap();
+    // Erst danach die übrigen: Nur eine Datei mit einer kleineren Nummer als die letzte fehlte b mit
+    // dem alten Index.
+    wait_for_file(&setup.on_hub("plan.txt"), "tuesday, even longer").await;
     for name in &tuesday {
         std::fs::write(setup.file("a", name), "tuesday").unwrap();
     }
-    wait_for_file(&setup.on_hub("plan.txt"), "tuesday, even longer").await;
     for name in &tuesday {
         wait_for_file(&setup.on_hub(name), "tuesday").await;
     }
