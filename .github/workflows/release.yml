@@ -37,7 +37,7 @@ jobs:
     uses: ./.github/workflows/agents.yml
 
   # The GitHub release with the agents, the Windows installer, the install scripts and SHA256SUMS;
-  # only for a tag. The image job finds the release and leaves it as it is, hence the notes here.
+  # only for a tag
   attach:
     needs: [tested, checks, agents]
     # The checks passed or were not needed; a cancelled run of them is neither
@@ -71,6 +71,8 @@ jobs:
       description: Central web UI to manage Syncthing on all your devices
       version-file: Cargo.toml
       ghcr: true
+      # Das Release hat schon der Job attach angelegt
+      github-release: false
     # Passed by name: "secrets: inherit" only reaches reusable workflows of the same owner, and since
     # the move to Speicherstadt firsttris/workflows is another owner (DOCKER_PAT would arrive empty and
     # "prepare" be refused before it gets a runner).
