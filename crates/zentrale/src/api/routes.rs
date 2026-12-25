@@ -135,6 +135,9 @@ pub async fn delete_device(
 ) -> ApiResult<StatusCode> {
     let device = app.store().device(&id).await?;
     app.store().delete_device(&id).await?;
+    if device.managed {
+        app.turn_away(&device.syncthing_id);
+    }
     audit::named(&app, "device_removed", &device.name).await;
     app.changed().await?;
     Ok(StatusCode::NO_CONTENT)
