@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use common::setup::{Setup, backup, copy_all};
-use common::{options, wait_for, wait_for_file};
+use common::{options, start_agent, wait_for, wait_for_file};
 
 /// So lange darf der Hub nach dem Wiederherstellen Falsches verteilen, bevor der Test hinsieht.
 const SETTLE: Duration = Duration::from_secs(12);
@@ -219,42 +219,58 @@ async fn old_versions_come_back_without_the_old_files() {
     setup.stop().await;
 }
 
-/// Das ganze Datenverzeichnis, bei gestopptem Server gesichert: Index und Ordner passen zusammen,
-/// und was die Geräte seitdem bekommen, geändert oder gelöscht haben, gilt.
+/// Aus einer Kopie des ganzen Datenverzeichnisses kommen nur Datenbank, Identität und alte Versionen
+/// zurück. `b` ist dabei aus und meldet sich erst, wenn der Hub mehr Änderungen gezählt hat als vor
+/// dem Verlust; mit dem alten Index bekäme es die neuen nie.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_copy_of_the_whole_directory_from_a_stopped_server_is_safe() {
+async fn parts_of_a_whole_copy_reach_a_device_that_was_off() {
     let mut setup = Setup::new().await;
-    setup.write("plan.txt", "sunday").await;
-    setup.write("gone.txt", "sunday").await;
+    setup.write("plan.txt", "saturday").await;
+    setup.write("plan.txt", "sunday, longer").await;
     setup.write_on_hub("server.txt", "sunday").await;
     setup.stop().await;
     let copy = setup.tmp.path().join("sunday");
     copy_all(setup.data(), &copy);
-
     setup.start().await;
-    setup.write("plan.txt", "monday, longer").await;
     setup.write_on_hub("server.txt", "monday, longer").await;
-    std::fs::remove_file(setup.file("a", "gone.txt")).unwrap();
-    let gone = setup.file("b", "gone.txt");
-    wait_for("the deletion", || async { (!gone.exists()).then_some(()) }).await;
+    for n in 0..10 {
+        setup.write(&format!("monday{n}.txt"), "monday").await;
+    }
     setup.stop().await;
-    std::fs::remove_dir_all(setup.data()).unwrap();
-    copy_all(&copy, setup.data());
 
-    setup.start().await;
-    for name in ["plan.txt", "server.txt"] {
-        wait_for_file(&setup.on_hub(name), "monday, longer").await;
+    std::fs::remove_dir_all(setup.data()).unwrap();
+    std::fs::create_dir_all(setup.data().join("hub")).unwrap();
+    for name in ["stellwerk.db", "hub/cert.pem", "hub/key.pem"] {
+        std::fs::copy(copy.join(name), setup.data().join(name)).unwrap();
     }
-    setup.write("later.txt", "still syncing").await;
-    tokio::time::sleep(SETTLE).await;
-    setup.assert_on_devices(&[
-        ("plan.txt", "monday, longer"),
-        ("server.txt", "monday, longer"),
-    ]);
-    for device in ["a", "b"] {
-        assert!(!setup.file(device, "gone.txt").exists(), "on {device}");
+    let versions = Path::new("folders").join(&setup.folder).join(".stversions");
+    copy_all(&copy.join(&versions), &setup.data().join(&versions));
+
+    let zentrale = setup.try_start().await.unwrap();
+    let a = start_agent(setup.tmp.path().join("a")).await;
+    wait_for_file(&setup.on_hub("monday9.txt"), "monday").await;
+    let tuesday: Vec<_> = (0..30).map(|n| format!("tuesday{n}.txt")).collect();
+    std::fs::write(setup.file("a", "plan.txt"), "tuesday, even longer").unwrap();
+    for name in &tuesday {
+        std::fs::write(setup.file("a", name), "tuesday").unwrap();
     }
-    setup.stop().await;
+    wait_for_file(&setup.on_hub("plan.txt"), "tuesday, even longer").await;
+    for name in &tuesday {
+        wait_for_file(&setup.on_hub(name), "tuesday").await;
+    }
+
+    let b = start_agent(setup.tmp.path().join("b")).await;
+    wait_for_file(&setup.file("b", "plan.txt"), "tuesday, even longer").await;
+    for name in &tuesday {
+        wait_for_file(&setup.file("b", name), "tuesday").await;
+    }
+    setup.assert_on_devices(&[("server.txt", "monday, longer"), ("monday0.txt", "monday")]);
+    let hub = zentrale.app.hub_client();
+    let versions = hub.versions(&setup.folder).await.unwrap();
+    assert!(versions.contains_key("plan.txt"), "{versions:?}");
+    a.stop().await;
+    b.stop().await;
+    zentrale.stop().await.unwrap();
 }
 
 /// Nur die Markierung fehlt, oder das Verzeichnis eines Ordners, in dem noch nie eine Datei war:

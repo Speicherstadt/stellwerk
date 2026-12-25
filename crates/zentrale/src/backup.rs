@@ -1,9 +1,11 @@
 //! `stellwerk backup`: was eine Zentrale ausmacht, als Verzeichnis, das sich so in ein leeres
 //! Datenverzeichnis zurücklegen lässt.
 //!
-//! Vom Hub kommen nur `cert.pem` und `key.pem` mit, nie sein Index: Der gilt nur zusammen mit den
-//! Ordnern desselben Augenblicks. Neben älteren oder fehlenden Ordnern hielte der Hub alles, was er
-//! dort nicht findet, für gelöscht und verteilte das an die Geräte. Ohne Index gleicht er ab.
+//! Vom Hub kommen nur `cert.pem` und `key.pem` mit, nie sein Index: Neben älteren oder fehlenden
+//! Ordnern hielte der Hub alles, was er dort nicht findet, für gelöscht und verteilte das an die
+//! Geräte. Auch mit den Ordnern desselben Augenblicks zählte er seine Änderungen ab einem alten Stand
+//! weiter, und ein Gerät, das neuere Nummern schon kennt, bekäme sie nie
+//! (lib/model/indexhandler.go, `MaxSequence`). Ohne Index gleicht er ab.
 
 use std::fs;
 use std::io;
