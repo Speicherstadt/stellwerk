@@ -552,8 +552,9 @@ the task with its own definition and replaces that of an older agent (`service/w
 A data directory belongs to one agent at a time (`lock.rs`, a file lock that the system releases
 even after a crash). On Windows an agent that was ended hard may leave its Syncthing running, which
 would keep every later one out of its home; holding the lock, the next agent ends a Syncthing whose
-program and `--home` are both in its own data directory. If it cannot read either, or another agent
-is running (those up to v0.5.0 don't take the lock), it leaves that Syncthing alone. On Linux and macOS the service manager ends both.
+program and `--home` are both in its own data directory. If it cannot read either, or the agent that
+started that Syncthing is still running (those up to v0.5.0 don't take the lock), it leaves it alone.
+On Linux and macOS the service manager ends both.
 
 **Self-update** (`update.rs`, `update_windows.rs`, `updates.rs`, `trial.rs`): one time limit covers
 the whole update, below the server's own. Two requests run one after the other, and the second

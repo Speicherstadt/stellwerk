@@ -134,6 +134,13 @@ pub fn task_is_outdated(xml: &str) -> bool {
     !xml.contains("<TimeTrigger>") && !xml.contains("<Enabled>false</Enabled>")
 }
 
+/// Ob jemand die Aufgabe als Ganzes deaktiviert hat, nicht nur einen ihrer Auslöser.
+pub fn task_is_disabled(xml: &str) -> bool {
+    let xml = xml.replace('\0', "");
+    xml.split_once("<Settings>")
+        .is_some_and(|(_, settings)| settings.contains("<Enabled>false</Enabled>"))
+}
+
 /// Ob die Aufgabe einen Agenten für dieses Datenverzeichnis startet. In welcher Kodierung
 /// `schtasks` schreibt, hängt vom System ab, und was die Codepage nicht kennt, wird zu `?`; in
 /// Codepage 932 ist `\` auch das zweite Byte mancher Zeichen. Verglichen werden deshalb die Stücke
@@ -247,6 +254,9 @@ mod tests {
         assert!(!task_is_for(&old_task(), Path::new(r"D:\other")));
         let disabled = old_task().replace("<Settings>", "<Settings><Enabled>false</Enabled>");
         assert!(!task_is_outdated(&disabled));
+        assert!(task_is_disabled(&disabled) && !task_is_disabled(&current));
+        let trigger = current.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>");
+        assert!(trigger != current && !task_is_disabled(&trigger));
     }
 
     /// Die alte Aufgabe für `data`, von `encode` so geschrieben, wie `schtasks` es täte.

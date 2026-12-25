@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use anyhow::Context;
 
-use super::definitions::{BACKGROUND_EXE, TASK_NAME, task_is_for, task_is_outdated, task_xml};
+use super::definitions::{
+    BACKGROUND_EXE, TASK_NAME, task_is_disabled, task_is_for, task_is_outdated, task_xml,
+};
 use super::{NO_WINDOW, Service, command, request_stop};
 
 /// How long uninstalling waits for the agent to stop Syncthing.
@@ -30,7 +32,7 @@ pub fn install(service: &Service) -> anyhow::Result<String> {
     );
     std::fs::create_dir_all(&service.data_dir)?;
     // `/Run` is ignored while an older agent runs (`MultipleInstancesPolicy`); stop it first.
-    while_suspended(|| {
+    while_suspended(true, || {
         stop_agent(&service.data_dir)?;
         register(&background, &service.data_dir)
     })?;
@@ -58,14 +60,18 @@ fn register(background: &Path, data_dir: &Path) -> anyhow::Result<()> {
 }
 
 /// Hält die Aufgabe davon ab, den Agenten zu starten, während `work` ihn stoppt; der laufende
-/// bleibt davon unberührt. Scheitert `work`, ist sie wieder aktiv: Sonst käme der Agent nie zurück.
-/// Ohne eingerichtete Aufgabe tun beide Befehle nichts.
-fn while_suspended(work: impl FnOnce() -> anyhow::Result<()>) -> anyhow::Result<()> {
+/// bleibt davon unberührt. Scheitert `work`, ist sie mit `resume` wieder aktiv: Sonst käme der Agent
+/// nie zurück. Ohne eingerichtete Aufgabe tun beide Befehle nichts.
+fn while_suspended(resume: bool, work: impl FnOnce() -> anyhow::Result<()>) -> anyhow::Result<()> {
     let switch = |to: &str| {
         let _ = command("schtasks", &["/Change", "/TN", TASK_NAME, to]);
     };
     switch("/DISABLE");
-    work().inspect_err(|_| switch("/ENABLE"))
+    work().inspect_err(|_| {
+        if resume {
+            switch("/ENABLE");
+        }
+    })
 }
 
 /// See [`super::prepare`]. Nothing here keeps the agent from starting.
@@ -112,23 +118,29 @@ fn refresh_task(data_dir: &Path) -> anyhow::Result<()> {
 
 /// Wer den Agenten hart beendet, etwa über den Task-Manager, lässt sein Syncthing laufen, und das
 /// hält die Sperre auf seinem Verzeichnis: Kein neuer Agent käme hoch. Das Skript beendet nur eins,
-/// dessen Programm und `--home` beide aus diesem Datenverzeichnis sind; was es nicht lesen kann,
-/// lässt es laufen. Einen zweiten Agenten darauf schließt [`crate::lock`] aus, einen bis v0.5.0
-/// ohne Sperre erkennt es am Namen: Solange noch ein Agent läuft, beendet es nichts. `\x22` ist `"`.
+/// dessen Programm und `--home` beide aus diesem Datenverzeichnis sind und dessen Agent nicht mehr
+/// läuft; was es nicht lesen kann, lässt es laufen. Auf [`crate::lock`] allein ist kein Verlass:
+/// Agenten bis v0.5.0 nehmen die Sperre nicht. Ein Elternprozess, der jünger ist als sein Kind, hat
+/// nur dessen freigewordene Nummer. Bis v0.2.1 lag zwischen Agent und Syncthing noch ein
+/// Syncthing, das es überwacht. `\x22` ist `"`.
 const END_ORPHANS: &str = r"$ErrorActionPreference = 'Stop'
-$orphans = @(Get-CimInstance Win32_Process -Filter ('Name = {0}syncthing.exe{0}' -f [char]39) | Where-Object {
+function Get-Parent($child) {
+  Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $child.ParentProcessId) |
+    Where-Object { -not ($_.CreationDate -gt $child.CreationDate) }
+}
+$own = @(Get-CimInstance Win32_Process -Filter ('Name = {0}syncthing.exe{0}' -f [char]39) | Where-Object {
   $_.ExecutablePath -and $_.CommandLine -and
   $_.ExecutablePath.StartsWith($env:STELLWERK_OWN_SYNCTHING, 'OrdinalIgnoreCase') -and
   $_.CommandLine -match '\s--home\s+(?:\x22([^\x22]*)\x22|(\S+))' -and
   [string]::Equals(($Matches[1] + $Matches[2]), $env:STELLWERK_OWN_HOME, 'OrdinalIgnoreCase')
+} | Sort-Object CreationDate)
+$orphans = @(foreach ($syncthing in $own) {
+  $parent = Get-Parent $syncthing
+  while ($parent -and $parent.Name -eq 'syncthing.exe') { $parent = Get-Parent $parent }
+  if ($parent -and $parent.Name -like 'stellwerk-agent*') {
+    [Console]::WriteLine('left Syncthing ' + $syncthing.ProcessId + ' alone: its agent ' + $parent.ProcessId + ' is running')
+  } else { $syncthing }
 })
-if ($orphans.Count -eq 0) { exit 0 }
-$agents = @(Get-CimInstance Win32_Process -Filter ('Name LIKE {0}stellwerk-agent%{0}' -f [char]39) |
-  Where-Object { $_.ProcessId -ne $env:STELLWERK_OWN_PID })
-if ($agents.Count -gt 0) {
-  'left Syncthing ' + $orphans[0].ProcessId + ' alone: agent ' + $agents[0].ProcessId + ' is running'
-  exit 0
-}
 foreach ($orphan in $orphans) {
   Stop-Process -Id $orphan.ProcessId -Force
   Wait-Process -Id $orphan.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
@@ -143,7 +155,6 @@ async fn end_orphans(data_dir: &Path) -> anyhow::Result<()> {
             data_dir.join("syncthing-bin").join(""),
         )
         .env("STELLWERK_OWN_HOME", data_dir.join("syncthing"))
-        .env("STELLWERK_OWN_PID", std::process::id().to_string())
         .creation_flags(NO_WINDOW)
         .kill_on_drop(true)
         .stdin(std::process::Stdio::null())
@@ -165,7 +176,10 @@ async fn end_orphans(data_dir: &Path) -> anyhow::Result<()> {
 /// Ending the task would kill the agent without a signal and leave Syncthing running, so the
 /// agent is asked to stop through the stop file first.
 pub fn uninstall(data_dir: &Path) -> anyhow::Result<()> {
-    while_suspended(|| {
+    // Wer die Aufgabe selbst deaktiviert hat, findet sie nach einem Fehler auch so wieder.
+    let disabled = command("schtasks", &["/Query", "/TN", TASK_NAME, "/XML"])
+        .is_ok_and(|task| task_is_disabled(&task));
+    while_suspended(!disabled, || {
         stop_agent(data_dir)?;
         let _ = command("schtasks", &["/End", "/TN", TASK_NAME]);
         let deleted = command("schtasks", &["/Delete", "/F", "/TN", TASK_NAME]);
