@@ -24,13 +24,15 @@ pub enum ApiCall {
     DeleteDevice(String),
     /// `POST /rest/db/ignores?folder={id}`, after the folder exists.
     SetIgnores { folder: String, lines: Vec<String> },
+    /// `PUT /rest/config/folders/{id}`: startet einen Ordner, der bis hierher pausiert war.
+    StartFolder(FolderConfig),
 }
 
 impl ApiCall {
     /// The folder this call is about, if any.
     pub fn folder(&self) -> Option<&str> {
         match self {
-            Self::PutFolder(folder) => Some(&folder.id),
+            Self::PutFolder(folder) | Self::StartFolder(folder) => Some(&folder.id),
             Self::DeleteFolder(id) | Self::SetIgnores { folder: id, .. } => Some(id),
             Self::PutDevice(_) | Self::DeleteDevice(_) => None,
         }
@@ -52,16 +54,22 @@ pub enum PlanError {
 /// The calls that turn `actual` into `desired`, in an order Syncthing accepts: devices before
 /// the folders that name them, folders removed before the devices they name. Empty when
 /// nothing differs.
+///
+/// Ein neuer Ordner wartet pausiert auf seine Ausschlüsse und startet erst mit ihnen, wie in
+/// Syncthings eigener Oberfläche (`_addIgnores` in syncthingController.js): Sonst läse Syncthing
+/// ihn sofort ein, auch was nicht synchronisiert werden soll. Bleibt er unterwegs liegen, setzt der
+/// nächste Abgleich dort fort; ein Ordner, der schon läuft, wird nie pausiert.
 pub fn plan(actual: &Actual, desired: &DesiredState) -> Result<Vec<ApiCall>, PlanError> {
     validate(&actual.my_id, desired)?;
     let (put_devices, delete_devices) = plan_devices(actual, desired);
     let folders = plan_folders(actual, desired);
-    let set_ignores = plan_ignores(actual, desired, &folders.fresh);
+    let set_ignores = plan_ignores(actual, desired, &folders.starting);
     Ok([
         put_devices,
         folders.delete,
         folders.put,
         set_ignores,
+        folders.start,
         delete_devices,
     ]
     .concat())
@@ -97,8 +105,10 @@ fn plan_devices(actual: &Actual, desired: &DesiredState) -> (Vec<ApiCall>, Vec<A
 struct FolderCalls<'a> {
     delete: Vec<ApiCall>,
     put: Vec<ApiCall>,
-    /// Folders that are new to Syncthing after the plan: added, or removed and added again.
-    fresh: BTreeSet<&'a str>,
+    start: Vec<ApiCall>,
+    /// Folders that do not run yet: added, removed and added again, or left paused by an earlier
+    /// attempt.
+    starting: BTreeSet<&'a str>,
 }
 
 fn plan_folders<'a>(actual: &Actual, desired: &'a DesiredState) -> FolderCalls<'a> {
@@ -125,21 +135,55 @@ fn plan_folders<'a>(actual: &Actual, desired: &'a DesiredState) -> FolderCalls<'
         .filter(|(id, _)| !want.contains_key(*id) || fresh.contains(*id))
         .map(|(id, _)| ApiCall::DeleteFolder(id.to_string()))
         .collect();
+    let starting: BTreeSet<&str> = want
+        .keys()
+        .copied()
+        .filter(|id| fresh.contains(id) || have.get(id).is_some_and(|have| have.paused))
+        .collect();
     let put = want
         .iter()
-        .filter(|(id, want)| {
-            fresh.contains(*id) || have.get(*id).is_some_and(|have| !same_folder(have, want))
+        .filter_map(|(id, want)| {
+            if fresh.contains(id) {
+                return Some(ApiCall::PutFolder(waiting(&actual.my_id, want)));
+            }
+            let differs = !starting.contains(id) && !same_folder(have.get(id)?, want);
+            differs.then(|| ApiCall::PutFolder(want.clone()))
         })
-        .map(|(_, want)| ApiCall::PutFolder(want.clone()))
         .collect();
-    FolderCalls { delete, put, fresh }
+    let start = starting
+        .iter()
+        .map(|id| ApiCall::StartFolder(want[id].clone()))
+        .collect();
+    FolderCalls {
+        delete,
+        put,
+        start,
+        starting,
+    }
 }
 
-/// Ignores live in the folder (.stignore), so a new or re-created folder always gets them set
+/// `folder`, solange er auf seine Ausschlüsse wartet: pausiert und noch mit niemandem geteilt. So
+/// sieht kein anderes Gerät einen pausierten Ordner, und eine Version bis v0.5.0, die `paused` nicht
+/// kennt, findet andere Geräte als gewünscht und startet ihn mit ihrem `PUT`.
+fn waiting(my_id: &str, folder: &FolderConfig) -> FolderConfig {
+    FolderConfig {
+        paused: true,
+        devices: vec![FolderDevice {
+            device_id: my_id.to_string(),
+        }],
+        ..folder.clone()
+    }
+}
+
+/// Ignores live in the folder (.stignore), so a folder that does not run yet always gets them set
 /// after it exists: its directory may already hold a `.stignore` (a folder added again, a
 /// directory left from a removed one) that Syncthing would load, and an empty list removes it
 /// (lib/ignore/ignore.go, `WriteIgnores`).
-fn plan_ignores(actual: &Actual, desired: &DesiredState, fresh: &BTreeSet<&str>) -> Vec<ApiCall> {
+fn plan_ignores(
+    actual: &Actual,
+    desired: &DesiredState,
+    starting: &BTreeSet<&str>,
+) -> Vec<ApiCall> {
     desired
         .folders
         .iter()
@@ -149,7 +193,7 @@ fn plan_ignores(actual: &Actual, desired: &DesiredState, fresh: &BTreeSet<&str>)
                 .ignores
                 .get(&folder.id)
                 .map_or(&[][..], Vec::as_slice);
-            let differs = fresh.contains(folder.id.as_str()) || want != ignore_lines(have);
+            let differs = starting.contains(folder.id.as_str()) || want != ignore_lines(have);
             differs.then(|| ApiCall::SetIgnores {
                 folder: folder.id.clone(),
                 lines: want,
@@ -225,6 +269,7 @@ fn folder_config(my_id: &str, folder: &Folder) -> FolderConfig {
             .collect(),
         watcher_delay_s: WATCHER_DELAY_S,
         watcher_timeout_s: WATCHER_TIMEOUT_S,
+        paused: false,
     }
 }
 

@@ -3,6 +3,9 @@ use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versi
 use super::*;
 use crate::syncthing_config::{Config, FolderType};
 
+#[path = "reconcile_waiting_tests.rs"]
+mod waiting;
+
 const ME: &str = "MEMEMEM";
 const HUB: &str = "HUBHUBH";
 const LAPTOP: &str = "LAPTOPL";
@@ -61,7 +64,7 @@ fn simulate(mut actual: Actual, calls: &[ApiCall]) -> Actual {
                 config.devices.retain(|d| d.device_id != device.device_id);
                 config.devices.push(device.clone());
             }
-            ApiCall::PutFolder(folder) => {
+            ApiCall::PutFolder(folder) | ApiCall::StartFolder(folder) => {
                 let mut folder = folder.clone();
                 folder.devices.retain(|d| {
                     config
@@ -99,7 +102,7 @@ fn apply_twice(actual: Actual, desired: &DesiredState) -> (Vec<ApiCall>, Vec<Api
 }
 
 #[test]
-fn fresh_syncthing_gets_devices_then_folders() {
+fn fresh_syncthing_gets_devices_then_folders_that_start_with_their_patterns() {
     let state = desired(
         &[HUB],
         vec![folder("fotos", FolderMode::SendReceive, &[HUB])],
@@ -107,7 +110,7 @@ fn fresh_syncthing_gets_devices_then_folders() {
 
     let calls = plan(&fresh(), &state).unwrap();
 
-    assert_eq!(calls.len(), 3);
+    assert_eq!(calls.len(), 4);
     let ApiCall::PutDevice(device) = &calls[0] else {
         panic!("expected a device first, got {calls:?}");
     };
@@ -116,13 +119,8 @@ fn fresh_syncthing_gets_devices_then_folders() {
     let ApiCall::PutFolder(folder) = &calls[1] else {
         panic!("expected the folder second, got {calls:?}");
     };
-    assert_eq!(folder.folder_type, FolderType::SendReceive);
-    let ids: Vec<_> = folder
-        .devices
-        .iter()
-        .map(|d| d.device_id.as_str())
-        .collect();
-    assert_eq!(ids, [HUB, ME]);
+    assert!(folder.paused, "it waits for its patterns");
+    assert_eq!(shared_with(folder), [ME], "nobody sees it waiting");
     assert_eq!(
         calls[2],
         ApiCall::SetIgnores {
@@ -130,6 +128,17 @@ fn fresh_syncthing_gets_devices_then_folders() {
             lines: vec![]
         }
     );
+    let ApiCall::StartFolder(folder) = &calls[3] else {
+        panic!("expected the start last, got {calls:?}");
+    };
+    assert!(!folder.paused);
+    assert_eq!(folder.folder_type, FolderType::SendReceive);
+    assert_eq!(shared_with(folder), [HUB, ME]);
+}
+
+fn shared_with(folder: &FolderConfig) -> Vec<&str> {
+    let devices = folder.devices.iter();
+    devices.map(|device| device.device_id.as_str()).collect()
 }
 
 #[test]
@@ -144,7 +153,7 @@ fn applying_the_same_state_twice_changes_nothing_the_second_time() {
 
     let (first, second) = apply_twice(fresh(), &state);
 
-    assert_eq!(first.len(), 6);
+    assert_eq!(first.len(), 8);
     assert_eq!(second, []);
 }
 
@@ -193,7 +202,7 @@ fn ignore_patterns_follow_the_folder_and_only_change_when_they_differ() {
 
     let (first, second) = apply_twice(fresh(), &state);
     assert!(
-        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::PutFolder(_), ApiCall::SetIgnores { folder, lines }]
+        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::PutFolder(_), ApiCall::SetIgnores { folder, lines }, ApiCall::StartFolder(_)]
             if folder == "dev" && lines == &["node_modules/", "*.log"]),
         "{first:?}"
     );
@@ -249,8 +258,8 @@ fn a_new_path_removes_the_folder_and_adds_it_again() {
     let calls = plan(&actual, &moved).unwrap();
 
     assert!(
-        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }]
-            if id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty()),
+        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
+            if id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty() && s.path == f.path),
         "{calls:?}"
     );
 }
@@ -339,7 +348,7 @@ fn calls_name_their_folder_for_error_reports() {
     let state = desired(&[HUB], vec![folder("docs", FolderMode::SendOnly, &[HUB])]);
     let calls = plan(&fresh(), &state).unwrap();
     let folders: Vec<_> = calls.iter().map(ApiCall::folder).collect();
-    assert_eq!(folders, [None, Some("docs"), Some("docs")]);
+    assert_eq!(folders, [None, Some("docs"), Some("docs"), Some("docs")]);
     assert_eq!(ApiCall::DeleteFolder("old".into()).folder(), Some("old"));
     assert_eq!(ApiCall::DeleteDevice(HUB.into()).folder(), None);
 }

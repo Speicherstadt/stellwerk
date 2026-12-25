@@ -21,14 +21,24 @@ pub struct Outcome {
 }
 
 /// Runs every call in order; one that fails does not stop the others (a folder with a bad
-/// path must not keep the other folders from being set up).
+/// path must not keep the other folders from being set up). Nur die übrigen für denselben Ordner
+/// bleiben aus, bis zum nächsten Versuch: Sie bauen darauf auf, und ohne seine Ausschlüsse darf er
+/// nicht starten.
 pub async fn apply(client: &Client, calls: &[ApiCall]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for call in calls {
+        if call
+            .folder()
+            .is_some_and(|folder| failed(&failures, folder))
+        {
+            continue;
+        }
         tracing::debug!(?call, "applying");
         let result = match call {
             ApiCall::PutDevice(device) => client.put_device(device).await,
-            ApiCall::PutFolder(folder) => client.put_folder(folder).await,
+            ApiCall::PutFolder(folder) | ApiCall::StartFolder(folder) => {
+                client.put_folder(folder).await
+            }
             ApiCall::DeleteFolder(id) => client.delete_folder(id).await,
             ApiCall::DeleteDevice(id) => client.delete_device(id).await,
             ApiCall::SetIgnores { folder, lines } => client.set_ignores(folder, lines).await,
@@ -42,6 +52,12 @@ pub async fn apply(client: &Client, calls: &[ApiCall]) -> Vec<Failure> {
         }
     }
     failures
+}
+
+fn failed(failures: &[Failure], folder: &str) -> bool {
+    failures
+        .iter()
+        .any(|failure| failure.call.folder() == Some(folder))
 }
 
 /// Reads the actual configuration, plans and applies. Errors are only reading and planning;

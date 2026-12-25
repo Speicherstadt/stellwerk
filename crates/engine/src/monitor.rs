@@ -143,6 +143,11 @@ pub fn folder_status(folder: &str, summary: &FolderSummary) -> FolderStatus {
     }
 }
 
+/// Für einen Ordner, der noch auf seine Ausschlüsse wartet ([`crate::reconcile::plan`]), meldet
+/// Syncthing nichts (lib/model/folder_summary.go, `Summary`). Bleibt er stehen, soll es auffallen.
+const NOT_STARTED: &str = "the folder has not started: its ignore patterns could not be set yet, \
+                           the activity log says why";
+
 /// `RemoteChangeDetected` events as changes; other events are skipped.
 pub fn remote_changes(events: &[Event]) -> Vec<RemoteChange> {
     events
@@ -219,7 +224,11 @@ async fn refresh(
             continue;
         }
         let summary = client.folder_summary(&folder.id).await?;
-        snapshot.folders.push(folder_status(&folder.id, &summary));
+        let mut status = folder_status(&folder.id, &summary);
+        if folder.paused {
+            (status.state, status.error) = (SyncState::Error, Some(NOT_STARTED.into()));
+        }
+        snapshot.folders.push(status);
         if options.completion {
             let read = completion(client, folder, &my_id, &snapshot.connections).await?;
             snapshot.completion.extend(read);
