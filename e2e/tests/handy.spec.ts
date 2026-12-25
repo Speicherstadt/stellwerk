@@ -108,7 +108,7 @@ test("a share's mode is picked from a list and applied from the bar at the botto
   expect(await onScreen(page, apply)).toBe(true);
   await apply.click();
   await expect(
-    page.getByText("Angewendet. Alle Geräte haben die neue Konfiguration."),
+    page.getByText("Gespeichert, wird an die Geräte übertragen."),
   ).toBeVisible();
   await expect(apply).toBeHidden();
   await expect(mode).toHaveText("Beides");
