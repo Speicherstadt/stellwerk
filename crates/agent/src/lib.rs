@@ -20,6 +20,8 @@ pub mod text;
 #[cfg(target_os = "linux")]
 pub mod tray;
 pub mod update;
+pub mod updates;
+mod wire;
 
 use anyhow::Context;
 
