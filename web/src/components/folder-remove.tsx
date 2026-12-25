@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
-import { refresh } from "../backend/queries";
+import { overviewQuery, refresh } from "../backend/queries";
+import { errorMessage } from "../lib/errors";
 import { m } from "../paraglide/messages.js";
 import { useNotice } from "./notice";
 import { Button } from "./ui/button";
@@ -21,6 +22,33 @@ export function FolderRemove({ folder }: { folder: Folder }) {
   const navigate = useNavigate();
   const router = useRouter();
   const notify = useNotice();
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  /** Deleting the copy takes a while: whoever has left this page meanwhile stays where they are. */
+  const leave = async () => {
+    const here = router.state.location.pathname === `/folders/${encodeURIComponent(folder.id)}`;
+    if (here) await navigate({ to: "/folders" });
+  };
+  /**
+   * The server removes the folder first, so the answer may fail although the folder is gone, and
+   * this page and its message with it.
+   */
+  const explain = async (error: Error, withCopy: boolean) => {
+    const known = await queryClient
+      .fetchQuery({ ...overviewQuery, staleTime: 0 })
+      .catch(() => queryClient.getQueryData(overviewQuery.queryKey));
+    if (known && !known.folders.some((f) => f.id === folder.id)) {
+      if (withCopy) notify(m.settings_remove_copy_unclear({ folder: folder.label }));
+      await leave();
+    } else if (!shown.current) {
+      notify(m.settings_remove_failed({ folder: folder.label, error: errorMessage(error) }));
+    }
+  };
   const remove = useMutation({
     mutationFn: (withCopy: boolean) => api.deleteFolder(folder.id, withCopy),
     onSuccess: async ({ hubCopyDeleted }, withCopy) => {
@@ -28,9 +56,11 @@ export function FolderRemove({ folder }: { folder: Folder }) {
         notify(m.settings_remove_copy_left({ folder: folder.label }));
       }
       await refresh(queryClient);
-      // Deleting the copy takes a while: whoever has left this page meanwhile stays where they are.
-      const here = router.state.location.pathname === `/folders/${encodeURIComponent(folder.id)}`;
-      if (here) await navigate({ to: "/folders" });
+      await leave();
+    },
+    // Not waited for, so that the error shows at once while the page is there.
+    onError: (error, withCopy) => {
+      void explain(error, withCopy);
     },
   });
 

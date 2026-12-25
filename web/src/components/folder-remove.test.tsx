@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Folder } from "../api/types";
+import { ApiError, type Folder } from "../api/types";
 import { FolderRemove } from "./folder-remove";
 import { NoticeProvider } from "./notice";
 
-const api = vi.hoisted(() => ({ deleteFolder: vi.fn() }));
+const api = vi.hoisted(() => ({ deleteFolder: vi.fn(), overview: vi.fn() }));
 vi.mock("../backend", () => ({ api }));
 const navigate = vi.hoisted(() => vi.fn());
 const location = vi.hoisted(() => ({ pathname: "" }));
@@ -24,20 +24,24 @@ const folder: Folder = {
   createdAt: 0,
 };
 
-const show = () =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <NoticeProvider>
-        <FolderRemove folder={folder} />
-      </NoticeProvider>
-    </QueryClientProvider>,
+/** `leave`: the page goes, as with a live update without the folder; the messages stay. */
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const app = (page: boolean) => (
+    <QueryClientProvider client={client}>
+      <NoticeProvider>{page && <FolderRemove folder={folder} />}</NoticeProvider>
+    </QueryClientProvider>
   );
+  const { rerender } = render(app(true));
+  return { leave: () => rerender(app(false)) };
+}
 
 describe("FolderRemove", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     location.pathname = "/folders/fotos";
     api.deleteFolder.mockResolvedValue({ hubCopyDeleted: false });
+    api.overview.mockResolvedValue({ folders: [] });
   });
 
   it("keeps the copy on the server unless asked", async () => {
@@ -97,6 +101,53 @@ describe("FolderRemove", () => {
     await screen.findByRole("alert", { hidden: true });
     await new Promise((done) => setTimeout(done, 50));
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  describe("when the answer fails", () => {
+    /** The server answers with an error after `meanwhile`; `folders` is what it has then. */
+    const fail = (folders: Folder[], meanwhile: () => void = () => undefined) => {
+      api.overview.mockResolvedValue({ folders });
+      api.deleteFolder.mockImplementation(async () => {
+        await Promise.resolve();
+        meanwhile();
+        throw new ApiError(504, "gateway timeout");
+      });
+    };
+
+    it("says that the copy may be left, when the folder is gone and this page with it", async () => {
+      const page = show();
+      fail([], page.leave);
+      await removeWithCopy();
+      const notice = await screen.findByRole("alert", { hidden: true });
+      expect(notice.textContent).toMatch(/„Fotos“ ist entfernt, aber .* nicht gemeldet.*„Reste/);
+    });
+
+    it("goes to the folders without a word about a copy that was meant to stay", async () => {
+      fail([]);
+      show();
+      await userEvent.click(screen.getByRole("button", { name: "Entfernen …" }));
+      await userEvent.click(screen.getByRole("button", { name: "Ordner entfernen" }));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/folders" }));
+      expect(screen.queryByText(/nicht gemeldet/)).toBeNull();
+    });
+
+    it("tells whoever has left the page that the folder is still there", async () => {
+      const page = show();
+      fail([folder], page.leave);
+      await removeWithCopy();
+      const notice = await screen.findByRole("alert", { hidden: true });
+      expect(notice.textContent).toMatch(/„Fotos“ ließ sich nicht entfernen/);
+    });
+
+    it("says it once, in the dialog, while that is open", async () => {
+      fail([folder]);
+      show();
+      await removeWithCopy();
+      await screen.findByRole("alert");
+      await new Promise((done) => setTimeout(done, 50));
+      expect(screen.getAllByRole("alert", { hidden: true })).toHaveLength(1);
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it("removes nothing when cancelled, and forgets the tick", async () => {
