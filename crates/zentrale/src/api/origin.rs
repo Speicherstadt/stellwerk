@@ -49,7 +49,7 @@ fn same_scheme(origin: &str, headers: &HeaderMap) -> bool {
 
 /// Ob der Browser den Proxy über TLS erreicht; `None`, wenn kein Proxy es sagt. Für einen
 /// WebSocket nennt Traefik `wss` und `ws` (pkg/middlewares/forwardedheaders/forwarded_header.go).
-fn forwarded_https(headers: &HeaderMap) -> Option<bool> {
+pub(super) fn forwarded_https(headers: &HeaderMap) -> Option<bool> {
     let proto = forwarded(headers, "x-forwarded-proto")?;
     Some(
         ["https", "wss"]

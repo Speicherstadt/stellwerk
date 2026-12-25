@@ -142,6 +142,76 @@ describe("typed and taken back", () => {
   });
 });
 
+describe("while a change is being saved", () => {
+  it("typing on in the patterns does not take the own change for someone else's", async () => {
+    await show();
+    const waiting: (() => void)[] = [];
+    updateFolder.mockImplementation(async (id: string, patch: FolderPatch) => {
+      await new Promise<void>((done) => waiting.push(done));
+      return demo.current.updateFolder(id, patch);
+    });
+    await userEvent.type(await text(), "\nx");
+    await userEvent.click(savePatterns());
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    await userEvent.type(await text(), "\ny");
+    // It showed only until the save was through, so every state in between counts.
+    const seen: string[] = [];
+    const watch = new MutationObserver(() => {
+      const alert = screen.queryByRole("alert");
+      if (alert) seen.push(alert.textContent ?? "");
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    await act(async () => waiting.shift()?.());
+    await waitFor(() => expect(savePatterns()).toHaveProperty("disabled", false));
+    watch.disconnect();
+    expect(seen).toEqual([]);
+    expect((await text()).value).toBe("a\nb\nx\ny");
+  });
+
+  it("nor does it when the change was stored, but the answer got lost", async () => {
+    const { reload } = await show();
+    const waiting: (() => void)[] = [];
+    updateFolder.mockImplementation(async (id: string, patch: FolderPatch) => {
+      await demo.current.updateFolder(id, patch);
+      await new Promise<void>((done) => waiting.push(done));
+      throw new ApiError(504, "gateway timeout");
+    });
+    await userEvent.type(await text(), "\nx");
+    await userEvent.click(savePatterns());
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    await userEvent.type(await text(), "\ny");
+    await reload();
+    await act(async () => waiting.shift()?.());
+    await screen.findByText(/504/);
+    await userEvent.type(await text(), "z");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(savePatterns()).toHaveProperty("disabled", false);
+  });
+
+  it("a name that could not be saved stays when someone else saves another", async () => {
+    const { elsewhere } = await show();
+    updateFolder.mockRejectedValue(new ApiError(500, "boom"));
+    await userEvent.type(await name(), " 2");
+    const typed = (await name()).value;
+    await userEvent.click(screen.getByRole("button", { name: "Umbenennen" }));
+    await screen.findByRole("alert");
+    await elsewhere({ label: "Neuer Name" });
+    expect((await name()).value).toBe(typed);
+  });
+
+  it("a name saved elsewhere right after the own one holds", async () => {
+    await show();
+    updateFolder.mockImplementation(async (id: string, patch: FolderPatch) => {
+      await demo.current.updateFolder(id, patch);
+      await demo.current.updateFolder(id, { label: "Neuer Name" });
+    });
+    await userEvent.type(await name(), " 2");
+    await userEvent.click(screen.getByRole("button", { name: "Umbenennen" }));
+    await waitFor(async () => expect((await name()).value).toBe("Neuer Name"));
+    expect(screen.getByRole("button", { name: "Umbenennen" })).toHaveProperty("disabled", true);
+  });
+});
+
 describe("patterns changed elsewhere while a text is being edited", () => {
   async function conflict() {
     const page = await show();

@@ -1,14 +1,15 @@
-//! Was auf dem Hub dauerhaft scheitert, kommt in den Verlauf, nicht nur ins Log. Jeder Fehler steht
-//! dort einmal, bis der Hub wieder ganz auf dem Soll-Zustand war, und nach einem Neustart der
-//! Zentrale noch einmal.
+//! Was auf dem Hub dauerhaft scheitert, kommt in den Verlauf: Sonst stünde nur im Log, dass eine
+//! Freigabe oder ihr Entzug nie angekommen ist. Jeder Fehler steht dort einmal, bis der Hub wieder
+//! ganz auf dem Soll-Zustand war, und nach einem Neustart der Zentrale noch einmal.
 
 use std::collections::BTreeSet;
 
+use stellwerk_engine::device_id::canonical;
 use stellwerk_protocol::messages::ApplyError;
 
 use crate::activity::{MAX_ERRORS_PER_DEVICE, entry, error_texts};
 use crate::app::App;
-use crate::model::Folder;
+use crate::model::{Config, Device, Folder};
 use crate::store::now;
 
 /// Erst was so oft hintereinander scheitert, gilt als dauerhaft; mit den Wartezeiten in `hub.rs`
@@ -23,7 +24,21 @@ const MAX_ENTRIES: usize = MAX_ERRORS_PER_DEVICE + 1;
 pub struct Troubles {
     failed_in_a_row: u32,
     reported: BTreeSet<String>,
+    ids: BTreeSet<Affected>,
 }
+
+/// Das Gerät und, wenn seine Syncthing-ID doppelt ist, der andere Eintrag, beide nach ihrer ID bei
+/// uns. Danach merkt sich die Zentrale, was gemeldet ist: Der Text nennt Namen, und die ändern sich.
+type Affected = (String, Option<String>);
+
+/// Was an der Syncthing-ID eines Geräts nicht stimmt.
+pub struct IdNotice {
+    affected: Affected,
+    text: String,
+}
+
+const INVALID_ID: &str = "its Syncthing device ID is invalid, so the server syncs nothing with it; \
+                          restart its agent, or remove it and pair it again";
 
 impl Troubles {
     /// Was nach einem weiteren Abgleich mit diesen Fehlern neu zu melden ist.
@@ -61,6 +76,65 @@ impl Troubles {
             app.tick();
         }
     }
+
+    /// Schreibt in den Verlauf, was an der Syncthing-ID eines Geräts neuerdings nicht stimmt.
+    pub async fn devices(&mut self, app: &App, notices: &[IdNotice]) {
+        for IdNotice { affected, text } in notices {
+            if self.ids.contains(affected) {
+                continue;
+            }
+            let device = &affected.0;
+            tracing::error!(%device, %text, "a device's stored Syncthing ID needs attention");
+            let _ = app
+                .store()
+                .add_event(now(), Some(device), None, "error", text)
+                .await;
+            app.tick();
+        }
+        self.ids = notices.iter().map(|n| n.affected.clone()).collect();
+    }
+}
+
+/// Die Konfiguration mit allen Syncthing-IDs in Normalform, dazu, was den zugelassenen Geräten
+/// fehlt. Neue IDs prüft `agents.rs`; hier geht es um das, was ältere Versionen gespeichert haben:
+///
+/// - Eine ungültige ID bekommt der Hub nicht. Syncthing lehnte sonst jeden Ordner ab, in dem ein
+///   solches Gerät steht (lib/api/confighandler.go, `adjustFolder`).
+/// - Dieselbe ID in zwei Schreibweisen sind zwei Einträge für ein Gerät; `desired.rs` fasst sie
+///   zusammen.
+pub fn with_usable_ids(config: Config) -> (Config, Vec<IdNotice>) {
+    let mut notices = Vec::new();
+    let mut devices: Vec<Device> = Vec::new();
+    for device in config.devices {
+        let Some(syncthing_id) = canonical(&device.syncthing_id) else {
+            if device.approved {
+                notices.push(IdNotice {
+                    affected: (device.id, None),
+                    text: INVALID_ID.to_string(),
+                });
+            }
+            continue;
+        };
+        let twin = devices
+            .iter()
+            .find(|other| other.approved && device.approved && other.syncthing_id == syncthing_id);
+        if let Some(twin) = twin {
+            let text = format!(
+                "it has the same Syncthing device ID as {}, so both are one device to the server; \
+                 remove the one that is no longer used",
+                twin.name
+            );
+            notices.push(IdNotice {
+                affected: (device.id.clone(), Some(twin.id.clone())),
+                text,
+            });
+        }
+        devices.push(Device {
+            syncthing_id,
+            ..device
+        });
+    }
+    (Config { devices, ..config }, notices)
 }
 
 #[cfg(test)]

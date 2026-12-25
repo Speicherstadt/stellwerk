@@ -4,7 +4,7 @@ use reqwest::Method;
 use serde::Deserialize;
 
 use super::Client;
-use crate::error::{Error, Result, repeatable};
+use crate::error::{Error, Result, repeatable, without_included_lines};
 
 /// `ignore` steht auch neben einem `error` (lib/model/model.go, `LoadIgnores`); der kommt mit 200
 /// (lib/api/api.go, `getDBIgnores`).
@@ -48,7 +48,7 @@ impl Client {
         let body = serde_json::json!({ "ignore": lines });
         let response = self.send_to(Method::POST, url, |r| r.json(&body)).await?;
         match response.json::<Ignores>().await?.error {
-            Some(error) => Err(Error::Ignores(repeatable(&error))),
+            Some(error) => Err(Error::Ignores(repeatable(&without_included_lines(&error)))),
             None => Ok(()),
         }
     }

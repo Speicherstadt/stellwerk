@@ -336,3 +336,29 @@ async fn a_known_home_keeps_its_port_until_told_to_listen_elsewhere() {
     );
     instance.stop().await.unwrap();
 }
+
+/// Eine eingebundene Datei kann außerhalb des Ordners liegen; ihr Inhalt gehört in keinen Fehler.
+#[tokio::test]
+async fn an_error_does_not_repeat_a_line_of_an_included_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("linked.txt"), "geheim [abc\n").unwrap();
+    let mut state = one_folder(&data);
+    state.folders[0].ignore_patterns = vec!["#include linked.txt".into()];
+    let instance = start(&options(tmp.path().join("home")).await)
+        .await
+        .unwrap();
+    let outcome = reconcile(instance.client(), &state).await.unwrap();
+    instance.stop().await.unwrap();
+    let errors: Vec<_> = outcome
+        .failures
+        .iter()
+        .map(|f| f.error.to_string())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("linked.txt") && !errors[0].contains("geheim"),
+        "{errors:?}"
+    );
+}

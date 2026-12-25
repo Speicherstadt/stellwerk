@@ -190,15 +190,18 @@ describe("a device that is offline", () => {
     const forgotten: Live = { ...live, devices: {} };
 
     it.each([
-      ["it reported the folder", live, REVISION - 1],
-      ["it applied the revision, and the server restarted since", forgotten, REVISION],
-    ])("has everything: %s", (_why, state, appliedRev) => {
+      ["it reported the folder", live, REVISION - 1, "Wartet, bis das Gerät online ist"],
+      [
+        "it applied the revision, and the server restarted since",
+        forgotten,
+        REVISION,
+        "Offline · vollständig",
+      ],
+    ])("has everything: %s", (_why, state, appliedRev, status) => {
       const { overview, device } = music({ laptop: { ...away, appliedRev } });
       expect(folderBadge(overview, state, "music").text).toBe("Synchron");
       expect(deviceSummary(overview, state, device("laptop"))).toBe("Alles liegt auf dem Server");
-      expect(shareStatus(device("laptop"), live, "music", appliedRev)).toBe(
-        "Offline · vollständig",
-      );
+      expect(shareStatus(device("laptop"), state, "music", REVISION)).toBe(status);
     });
 
     it("is waited for when it may never have heard of the folder, or is a phone", () => {

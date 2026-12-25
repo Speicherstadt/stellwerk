@@ -10,6 +10,7 @@ pub mod auth;
 pub mod backup;
 pub mod browse;
 pub mod ca;
+pub mod data_dir;
 pub mod desired;
 pub mod discovery;
 pub mod disk;
