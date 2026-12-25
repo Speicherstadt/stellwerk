@@ -440,10 +440,10 @@ version of each, both, the current or the other version. It asks first. A file t
 meanwhile comes back with the newer version; with the current version its conflict stays open.
 
 The change happens on the server and is synced from there to every device. A discarded
-side can be restored in the **Versions** tab for as long as the folder keeps versions, even where
-other versions of the file are thinned out; the same goes for a file you replaced by restoring an
-older version. If the folder keeps no versions, it stays in the
-directory `.stversions` on the server, as the text under the conflict says.
+side can be restored in the **Versions** tab until the maximum age set under **Versions on the
+server**, even where other versions of the file are thinned out; the same goes for a file you
+replaced by restoring an older version. If the folder keeps no versions, it stays in the directory
+`.stversions` on the server, as the text under the conflict says.
 
 ## API tokens { #api-tokens }
 

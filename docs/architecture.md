@@ -411,7 +411,7 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
 
   The discarded side is moved to `.stversions` with Syncthing's own naming
   (`name~YYYYMMDD-HHMMSS.ext`, lib/versioner/util.go), so it appears among the versions. A
-  directory that has taken the original's name is never moved there; resolving then fails.
+  directory that has taken the original's name is never moved there; keeping the copy then fails.
 
   Both names carry a time without a zone. Syncthing writes and reads it as local time
   (`conflictName`; `ParseInLocation(…, time.Local)` in lib/versioner/util.go), and so does
@@ -438,9 +438,15 @@ every device (`crates/engine/src/files.rs`, `crates/zentrale/src/files.rs`).
   before it (lib/versioner/staggered.go, `toRemove`), so a version someone discarded on purpose could
   be gone after an hour. Before the current file is replaced by a conflict copy or an older version,
   the server therefore also hard-links (or copies) it to
-  `name.stellwerk-kept-YYYYMMDD-HHMMSS~YYYYMMDD-HHMMSS.ext` (`engine::files::keep_discarded`). As the
-  only version of that name it stays until the maximum age, when Syncthing deletes it. The list shows
-  it with its file, once, and for a restore it gets Syncthing's name first.
+  `.stversions/.stellwerk-kept/<time>/<path>`, with Syncthing's name for a version
+  (`engine::files::keep_discarded`). As the only version of that path it stays until the maximum age,
+  when Syncthing deletes it. The list shows it with its file, once. For a restore a copy of it goes
+  where Syncthing looks, so that editing the restored file never changes the kept version. Its time is
+  a past second without another version of the file, since path and time identify a version. Syncthing
+  overwrites a version made in the same second (`archiveFile`), so a restore waits until that second
+  is over. A folder without versions gets no second copy: nothing is thinned out there. If one of
+  several chosen versions cannot be prepared, it is left as it is and named in the error; the others
+  are restored.
 
   For the view and the download the server reads the version from `.stversions` itself
   (`crates/zentrale/src/versions.rs`): Syncthing lists a version with its tag read in local time
@@ -480,8 +486,8 @@ links, every changed or added file into `.stversions` under Syncthing's version 
 (`engine::files::keep_copy`), all pages of `/rest/db/localchanged`; a symbolic link is kept as a
 link, a directory needs no copy. It then lists the changes again and reverts only when every file
 listed has its copy, so what Syncthing reads in meanwhile gets one too. A listed file that is not on
-disk is rescanned; if it stays listed, the agent reverts nothing and reports an error. Syncthing
-never syncs `.stversions`. The folder's path comes from Syncthing's configuration, where `~` stays as
+disk is rescanned; if it stays listed, the agent reverts nothing and reports an error. A second revert
+of the same folder is refused while one runs. Syncthing never syncs `.stversions`. The folder's path comes from Syncthing's configuration, where `~` stays as
 it was set; `engine::home` resolves it as Syncthing does (lib/fs/util.go, `ExpandTilde`). Setting the device to **Both**
 instead sends its versions, and a conflict goes to the newer one, the other becoming a conflict
 copy; both ways are tested against the pinned Syncthing in `crates/engine/tests/out_of_sync.rs`
