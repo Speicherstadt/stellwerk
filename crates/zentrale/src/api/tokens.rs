@@ -11,7 +11,7 @@ use super::session::Admin;
 use crate::app::App;
 use crate::audit;
 use crate::auth::token_hash;
-use crate::store::{ApiToken, Scope, now};
+use crate::store::{ApiToken, Scope, StoreError, now};
 
 pub async fn list(State(app): State<App>, _: Admin) -> ApiResult<Json<Vec<ApiToken>>> {
     Ok(Json(app.store().api_tokens().await?))
@@ -42,11 +42,12 @@ pub async fn create(
         .store()
         .create_api_token(&body.name, body.scope, &token_hash(&secret), now())
         .await?;
-    // Während der Inhalt der Anfrage noch kam, kann ein neues Passwort die Sitzung beendet haben.
+    // Seit der Prüfung der Sitzung kann ein neues Passwort sie beendet haben.
     // Geprüft wird nach dem Anlegen: Kommt der Wechsel erst danach, löscht er das Token selbst.
     if !admin.still_logged_in(&app).await {
-        if let Err(error) = app.store().delete_api_token(&token.id).await {
-            tracing::debug!(%error, "token of an ended session was already gone");
+        match app.store().delete_api_token(&token.id).await {
+            Ok(()) | Err(StoreError::NotFound(_)) => {}
+            Err(err) => tracing::warn!(%err, "could not remove the token of an ended session"),
         }
         return Err(ApiError::unauthorized());
     }
