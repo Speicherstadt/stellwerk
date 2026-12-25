@@ -8,8 +8,11 @@ use stellwerk_engine::download::ensure_syncthing;
 use stellwerk_engine::monitor::{Options, snapshot};
 use stellwerk_engine::process::{Instance, SpawnOptions, start};
 use stellwerk_engine::{ApiCall, Client, apply, plan, reconcile};
-use stellwerk_protocol::status::{ShareState, SyncState};
+use stellwerk_protocol::status::SyncState;
 use stellwerk_protocol::{DesiredState, DeviceId, Folder, FolderMode, Peer, Versioning};
+
+#[path = "new_folders/connected.rs"]
+mod connected;
 
 const FOLDER: &str = "games";
 
@@ -148,32 +151,78 @@ async fn an_interrupted_start_is_finished_by_the_next_attempt() {
     }
 }
 
-/// Mit Mustern, die nicht gelten, steht der neue Ordner; die berichtigten starten ihn.
+/// Mit Mustern, die nicht gelten, steht der neue Ordner; die berichtigten starten ihn. Bei
+/// `#escape=` nach einem Muster nennt Syncthing nur den Fehler, keine Zeilen (lib/ignore/ignore.go,
+/// `parseIgnoreFile`).
 #[tokio::test]
 async fn a_new_folder_starts_once_its_patterns_are_corrected() {
+    for line in ["[abc", "#escape=|"] {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = desired(&games(tmp.path()), None, "");
+        let mut broken = state.clone();
+        broken.folders[0].ignore_patterns.push(line.into());
+        let instance = syncthing(tmp.path().join("home")).await;
+        let client = instance.client();
+        for _ in 0..2 {
+            let outcome = reconcile(client, &broken).await.unwrap();
+            assert_eq!(outcome.failures.len(), 1, "{outcome:?}");
+            let seen = snapshot(client, Options { completion: true }).await;
+            let status = &seen.unwrap().folders[0];
+            assert_eq!(status.state, SyncState::Error);
+            let error = status.error.as_deref().unwrap();
+            assert!(error.contains("has not started"), "{error}");
+            assert!(!save_was_read(client).await);
+        }
+        let corrected = reconcile(client, &state).await.unwrap();
+        assert!(corrected.failures.is_empty(), "{corrected:?}");
+        assert_eq!(corrected.kept_ignores, [], "Stellwerk wrote them itself");
+        runs(client, FOLDER).await;
+        let status = snapshot(client, Options::default()).await.unwrap();
+        assert_eq!(status.folders[0].error, None);
+        let read = save_was_read(client).await;
+        instance.stop().await.unwrap();
+        assert!(!read);
+    }
+}
+
+/// Auch ein Ordner, der lief und mit einem neuen Pfad falsche Muster bekam.
+#[tokio::test]
+async fn a_moved_folder_starts_once_its_patterns_are_corrected() {
     let tmp = tempfile::tempdir().unwrap();
-    let state = desired(&games(tmp.path()), None, "");
-    let mut broken = state.clone();
-    broken.folders[0].ignore_patterns.push("[abc".into());
     let instance = syncthing(tmp.path().join("home")).await;
     let client = instance.client();
-    for _ in 0..2 {
-        let outcome = reconcile(client, &broken).await.unwrap();
-        assert_eq!(outcome.failures.len(), 1, "{outcome:?}");
-        let seen = snapshot(client, Options { completion: true }).await;
-        let status = &seen.unwrap().folders[0];
-        assert_eq!(status.state, SyncState::Error);
-        let error = status.error.as_deref().unwrap();
-        assert!(error.contains("has not started"), "{error}");
-        assert!(!save_was_read(client).await);
-    }
+    applied(client, &desired(&games(&tmp.path().join("old")), None, "")).await;
+    runs(client, FOLDER).await;
+    let state = desired(&games(&tmp.path().join("new")), None, "");
+    let mut broken = state.clone();
+    broken.folders[0].ignore_patterns.push("#escape=|".into());
+    let outcome = reconcile(client, &broken).await.unwrap();
+    assert_eq!(outcome.failures.len(), 1, "{outcome:?}");
     applied(client, &state).await;
     runs(client, FOLDER).await;
-    let status = snapshot(client, Options::default()).await.unwrap();
-    assert_eq!(status.folders[0].error, None);
-    let read = save_was_read(client).await;
     instance.stop().await.unwrap();
-    assert!(!read);
+}
+
+/// Lassen sich die Muster am neuen Ort nicht aufheben, läuft der Ordner am alten weiter.
+#[tokio::test]
+async fn a_folder_stays_where_it_runs_while_the_patterns_at_its_new_path_cannot_be_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let old = games(&tmp.path().join("old"));
+    let new = games(&tmp.path().join("new"));
+    let instance = syncthing(tmp.path().join("home")).await;
+    let client = instance.client();
+    applied(client, &desired(&old, None, "")).await;
+    std::fs::create_dir(new.join(".stignore")).unwrap();
+    let refused = reconcile(client, &desired(&new, None, "")).await.unwrap();
+    assert_eq!(refused.failures.len(), 1, "{refused:?}");
+    let folder = client.config().await.unwrap().folders.remove(0);
+    assert_eq!((Path::new(&folder.path), folder.paused), (&*old, false));
+    runs(client, FOLDER).await;
+
+    std::fs::remove_dir(new.join(".stignore")).unwrap();
+    applied(client, &desired(&new, None, "")).await;
+    runs(client, FOLDER).await;
+    instance.stop().await.unwrap();
 }
 
 /// Ein Ordner, der schon läuft, läuft weiter, wenn seine neuen Muster nicht zu setzen sind.
@@ -203,6 +252,29 @@ async fn a_running_folder_is_never_paused() {
     instance.stop().await.unwrap();
 }
 
+/// Kann Syncthing `config.xml` nicht schreiben, lehnt es ein `PUT` ab, das schon gilt
+/// (lib/api/confighandler.go, `finish`). Der neue Ausschluss muss trotzdem ankommen.
+#[tokio::test]
+async fn a_running_folder_gets_its_patterns_although_its_put_was_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut state = desired(&games(tmp.path()), None, "");
+    let instance = syncthing(tmp.path().join("home")).await;
+    let client = instance.client();
+    applied(client, &state).await;
+    runs(client, FOLDER).await;
+    let config = instance.home().join("config.xml");
+    std::fs::remove_file(&config).unwrap();
+    std::fs::create_dir_all(config.join("in the way")).unwrap();
+    state.folders[0].label = "Renamed".into();
+    state.folders[0].ignore_patterns.push("secrets".into());
+    let refused = reconcile(client, &state).await.unwrap();
+    assert_eq!(refused.failures.len(), 1, "{refused:?}");
+    let label = client.config().await.unwrap().folders.remove(0).label;
+    assert_eq!(label, "Renamed", "in effect although refused");
+    let ignores = client.ignores(FOLDER).await.unwrap();
+    assert_eq!(ignores, ["*.sav", "secrets"]);
+}
+
 /// v0.5.0 kennt `paused` nicht. Es muss einen Ordner, der noch auf seine Muster wartet, trotzdem
 /// für geändert halten: Sein `PUT` ohne `paused` startet ihn.
 #[tokio::test]
@@ -213,7 +285,7 @@ async fn an_older_version_starts_a_folder_left_waiting() {
     let state = desired(&games(tmp.path()), Some(&hub), &hub_id);
     let instance = syncthing(tmp.path().join("home")).await;
     let client = instance.client();
-    interrupted_after(2, client, &state).await;
+    interrupted_after(3, client, &state).await;
 
     // Was v0.5.0 vergleicht (`same_folder`), liest und schreibt: alles außer `paused`.
     let mut seen = client.actual().await.unwrap();
@@ -231,47 +303,8 @@ async fn an_older_version_starts_a_folder_left_waiting() {
     hub.stop().await.unwrap();
 }
 
-/// Der Hub sieht einen neuen Ordner erst, wenn er läuft, nie pausiert, und bekommt nur, was nicht
-/// ausgeschlossen ist. Beide sind schon verbunden, wie bei einem Gerät mit einem weiteren Ordner.
-#[tokio::test]
-async fn the_other_side_never_sees_a_paused_folder() {
-    let tmp = tempfile::tempdir().unwrap();
-    let hub = syncthing(tmp.path().join("hub")).await;
-    let device = syncthing(tmp.path().join("device")).await;
-    let hub_id = hub.client().my_id().await.unwrap();
-    let device_id = device.client().my_id().await.unwrap();
-    let mut on_hub = desired(&tmp.path().join("copy"), Some(&device), &device_id);
-    on_hub.folders[0].ignore_patterns.clear();
-    applied(hub.client(), &on_hub).await;
-    let on_device = desired(&games(tmp.path()), Some(&hub), &hub_id);
-    let peers_only = DesiredState {
-        folders: vec![],
-        ..on_device.clone()
-    };
-    applied(device.client(), &peers_only).await;
-    let all = Options { completion: true };
-    until(async || snapshot(hub.client(), all).await.unwrap().connections[0].connected).await;
-
-    interrupted_after(1, device.client(), &on_device).await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let seen = snapshot(hub.client(), all).await.unwrap();
-    assert_eq!(seen.completion[0].share, ShareState::Offered);
-    let own = snapshot(device.client(), all).await.unwrap();
-    assert_eq!(own.folders[0].state, SyncState::Error);
-    assert_eq!(own.completion, []);
-
-    applied(device.client(), &on_device).await;
-    until(async || tmp.path().join("copy/game.txt").exists()).await;
-    let seen = snapshot(hub.client(), all).await.unwrap();
-    assert_eq!(seen.completion[0].share, ShareState::Accepted);
-    assert!(!save_was_read(hub.client()).await);
-    device.stop().await.unwrap();
-    hub.stop().await.unwrap();
-}
-
 /// Wer vorher selbst Syncthing nutzte, hat eigene Muster im Ordner. Sie liegen danach bei Syncthing,
-/// nicht im Ordner, wo es sie verteilte. Auch wenn der Agent mittendrin endet, gehen sie nicht
-/// verloren, und gemeldet werden sie einmal.
+/// nicht im Ordner, wo es sie verteilte, so privat wie vorher, und gemeldet werden sie einmal.
 #[tokio::test]
 async fn patterns_already_in_a_folder_are_kept_before_they_are_replaced() {
     let tmp = tempfile::tempdir().unwrap();
@@ -281,18 +314,15 @@ async fn patterns_already_in_a_folder_are_kept_before_they_are_replaced() {
     let state = desired(&games, None, "");
     let instance = syncthing(tmp.path().join("home")).await;
     let client = instance.client();
-    interrupted_after(1, client, &state).await;
 
-    // Lässt sich die Kopie nicht ablegen, bleiben die Muster, und der Ordner startet nicht.
+    // Lässt sich die Kopie nicht ablegen, bleiben die Muster, und der Ordner kommt nicht dazu.
     let dir = instance.home().join("replaced-ignores");
     std::fs::write(&dir, "in the way").unwrap();
     let refused = reconcile(client, &state).await.unwrap();
     assert_eq!(refused.failures.len(), 1, "{refused:?}");
-    assert_eq!(
-        std::fs::read_to_string(games.join(".stignore")).unwrap(),
-        own
-    );
-    assert!(client.config().await.unwrap().folders[0].paused);
+    let left = std::fs::read_to_string(games.join(".stignore")).unwrap();
+    assert_eq!(left, own);
+    assert!(client.config().await.unwrap().folders.is_empty());
     std::fs::remove_file(&dir).unwrap();
 
     let outcome = reconcile(client, &state).await.unwrap();
@@ -303,6 +333,12 @@ async fn patterns_already_in_a_folder_are_kept_before_they_are_replaced() {
     assert_eq!(kept.folder, FOLDER);
     assert_eq!(kept.path.parent().unwrap(), dir);
     assert_eq!(std::fs::read_to_string(&kept.path).unwrap(), own);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::fs::metadata(instance.home()).unwrap();
+        assert_eq!(home.permissions().mode() & 0o077, 0);
+    }
     assert_eq!(client.ignores(FOLDER).await.unwrap(), ["*.sav"]);
     let again = reconcile(client, &state).await.unwrap();
     assert_eq!((again.calls, again.kept_ignores), (vec![], vec![]));
@@ -314,13 +350,4 @@ async fn patterns_already_in_a_folder_are_kept_before_they_are_replaced() {
     assert!(back.failures.is_empty(), "{back:?}");
     assert_eq!(back.kept_ignores, []);
     instance.stop().await.unwrap();
-}
-
-async fn until(done: impl AsyncFn() -> bool) {
-    let waiting = tokio::time::timeout(Duration::from_secs(60), async {
-        while !done().await {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    });
-    waiting.await.expect("it happens within a minute");
 }

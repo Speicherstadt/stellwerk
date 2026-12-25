@@ -22,9 +22,13 @@ pub enum ApiCall {
     DeleteFolder(String),
     /// `DELETE /rest/config/devices/{id}`
     DeleteDevice(String),
-    /// Hebt eine `.stignore`, die schon im neuen Ordner liegt, auf, wenn sie andere Zeilen hat als
-    /// `lines`, die sie gleich ersetzen. Das weiß erst Syncthing, wenn es den Ordner kennt.
-    KeepIgnores { folder: String, lines: Vec<String> },
+    /// Hebt eine `.stignore`, die schon in `path` liegt, auf, wenn sie andere Zeilen hat als `lines`,
+    /// die sie gleich ersetzen; bevor Syncthing den Ordner dort kennt.
+    KeepIgnores {
+        folder: String,
+        path: String,
+        lines: Vec<String>,
+    },
     /// `POST /rest/db/ignores?folder={id}`, after the folder exists.
     SetIgnores { folder: String, lines: Vec<String> },
     /// `PUT /rest/config/folders/{id}`: startet einen Ordner, der bis hierher pausiert war.
@@ -71,6 +75,7 @@ pub fn plan(actual: &Actual, desired: &DesiredState) -> Result<Vec<ApiCall>, Pla
     let set_ignores = plan_ignores(actual, desired, &folders.starting);
     Ok([
         put_devices,
+        folders.keep,
         folders.delete,
         folders.put,
         set_ignores,
@@ -108,6 +113,7 @@ fn plan_devices(actual: &Actual, desired: &DesiredState) -> (Vec<ApiCall>, Vec<A
 }
 
 struct FolderCalls<'a> {
+    keep: Vec<ApiCall>,
     delete: Vec<ApiCall>,
     put: Vec<ApiCall>,
     start: Vec<ApiCall>,
@@ -135,6 +141,16 @@ fn plan_folders<'a>(actual: &Actual, desired: &'a DesiredState) -> FolderCalls<'
         .filter(|(id, want)| have.get(*id).is_none_or(|have| have.path != want.path))
         .map(|(id, _)| *id)
         .collect();
+    let keep = desired
+        .folders
+        .iter()
+        .filter(|folder| fresh.contains(folder.id.as_str()))
+        .map(|folder| ApiCall::KeepIgnores {
+            folder: folder.id.clone(),
+            path: folder.path.clone(),
+            lines: ignore_lines(&folder.ignore_patterns),
+        })
+        .collect();
     let delete = have
         .iter()
         .filter(|(id, _)| !want.contains_key(*id) || fresh.contains(*id))
@@ -160,6 +176,7 @@ fn plan_folders<'a>(actual: &Actual, desired: &'a DesiredState) -> FolderCalls<'
         .map(|id| ApiCall::StartFolder(want[id].clone()))
         .collect();
     FolderCalls {
+        keep,
         delete,
         put,
         start,
@@ -192,23 +209,17 @@ fn plan_ignores(
     desired
         .folders
         .iter()
-        .flat_map(|folder| {
+        .filter_map(|folder| {
             let want = ignore_lines(&folder.ignore_patterns);
             let have = actual
                 .ignores
                 .get(&folder.id)
                 .map_or(&[][..], Vec::as_slice);
-            let starts = starting.contains(folder.id.as_str());
-            let differs = starts || want != ignore_lines(have);
-            let keep = starts.then(|| ApiCall::KeepIgnores {
-                folder: folder.id.clone(),
-                lines: want.clone(),
-            });
-            let set = differs.then(|| ApiCall::SetIgnores {
+            let differs = starting.contains(folder.id.as_str()) || want != ignore_lines(have);
+            differs.then(|| ApiCall::SetIgnores {
                 folder: folder.id.clone(),
                 lines: want,
-            });
-            keep.into_iter().chain(set)
+            })
         })
         .collect()
 }

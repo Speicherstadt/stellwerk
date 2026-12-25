@@ -33,16 +33,16 @@ pub struct Outcome {
 }
 
 /// Runs every call in order; one that fails does not stop the others (a folder with a bad
-/// path must not keep the other folders from being set up). Nur die übrigen für denselben Ordner
-/// bleiben aus, bis zum nächsten Versuch: Sie bauen darauf auf, und ohne seine Ausschlüsse darf er
-/// nicht starten.
+/// path must not keep the other folders from being set up). Nur für einen Ordner, der erst starten
+/// soll, bleiben die übrigen aus, bis zum nächsten Versuch: Ohne seine Ausschlüsse darf er nicht
+/// laufen, und am alten Ort läuft er weiter, bis die am neuen aufgehoben sind.
 pub async fn apply(client: &Client, calls: Vec<ApiCall>) -> Outcome {
     let mut failures = Vec::new();
     let mut kept_ignores = Vec::new();
     for call in &calls {
         if call
             .folder()
-            .is_some_and(|folder| failed(&failures, folder))
+            .is_some_and(|folder| starts(&calls, folder) && failed(&failures, folder))
         {
             continue;
         }
@@ -54,8 +54,12 @@ pub async fn apply(client: &Client, calls: Vec<ApiCall>) -> Outcome {
             }
             ApiCall::DeleteFolder(id) => client.delete_folder(id).await,
             ApiCall::DeleteDevice(id) => client.delete_device(id).await,
-            ApiCall::KeepIgnores { folder, lines } => {
-                let kept = keep_ignores::keep(client, folder, lines).await;
+            ApiCall::KeepIgnores {
+                folder,
+                path,
+                lines,
+            } => {
+                let kept = keep_ignores::keep(client, folder, path, lines).await;
                 kept.map(|path| kept_ignores.extend(path.map(|path| noted(folder, path))))
             }
             ApiCall::SetIgnores { folder, lines } => client.set_ignores(folder, lines).await,
@@ -85,6 +89,12 @@ fn noted(folder: &str, path: PathBuf) -> KeptIgnores {
         folder: folder.to_string(),
         path,
     }
+}
+
+fn starts(calls: &[ApiCall], folder: &str) -> bool {
+    calls
+        .iter()
+        .any(|call| matches!(call, ApiCall::StartFolder(start) if start.id == folder))
 }
 
 fn failed(failures: &[Failure], folder: &str) -> bool {

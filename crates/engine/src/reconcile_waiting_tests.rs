@@ -12,7 +12,7 @@ fn a_folder_left_waiting_is_started_by_the_next_plan() {
         vec![folder("fotos", FolderMode::SendReceive, &[HUB])],
     );
     let calls = plan(&fresh(), &state).unwrap();
-    for done in 2..calls.len() {
+    for done in 3..calls.len() {
         let left = simulate(fresh(), &calls[..done]);
         let mut seen_by_older = left.config.folders[0].clone();
         assert!(seen_by_older.paused);
@@ -24,7 +24,7 @@ fn a_folder_left_waiting_is_started_by_the_next_plan() {
 
         let (next, after) = apply_twice(left, &state);
         assert!(
-            matches!(&next[..], [ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { .. }, ApiCall::StartFolder(f)]
+            matches!(&next[..], [ApiCall::SetIgnores { .. }, ApiCall::StartFolder(f)]
                 if !f.paused && shared_with(f) == [HUB, ME]),
             "{next:?}"
         );

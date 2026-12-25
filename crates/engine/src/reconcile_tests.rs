@@ -117,23 +117,18 @@ fn fresh_syncthing_gets_devices_then_folders_that_start_with_their_patterns() {
     };
     assert_eq!(device.device_id, HUB);
     assert_eq!(device.addresses, ["dynamic"]);
-    let ApiCall::PutFolder(folder) = &calls[1] else {
-        panic!("expected the folder second, got {calls:?}");
+    assert!(matches!(&calls[1], ApiCall::KeepIgnores { folder, .. } if folder == "fotos"));
+    let ApiCall::PutFolder(folder) = &calls[2] else {
+        panic!("expected the folder third, got {calls:?}");
     };
     assert!(folder.paused, "it waits for its patterns");
     assert_eq!(shared_with(folder), [ME], "nobody sees it waiting");
     assert_eq!(
-        calls[2..4],
-        [
-            ApiCall::KeepIgnores {
-                folder: "fotos".into(),
-                lines: vec![]
-            },
-            ApiCall::SetIgnores {
-                folder: "fotos".into(),
-                lines: vec![]
-            }
-        ]
+        calls[3],
+        ApiCall::SetIgnores {
+            folder: "fotos".into(),
+            lines: vec![]
+        }
     );
     let ApiCall::StartFolder(folder) = &calls[4] else {
         panic!("expected the start last, got {calls:?}");
@@ -209,7 +204,7 @@ fn ignore_patterns_follow_the_folder_and_only_change_when_they_differ() {
 
     let (first, second) = apply_twice(fresh(), &state);
     assert!(
-        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::PutFolder(_), ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { folder, lines }, ApiCall::StartFolder(_)]
+        matches!(&first[..], [ApiCall::PutDevice(_), ApiCall::KeepIgnores { .. }, ApiCall::PutFolder(_), ApiCall::SetIgnores { folder, lines }, ApiCall::StartFolder(_)]
             if folder == "dev" && lines == &["node_modules/", "*.log"]),
         "{first:?}"
     );
@@ -265,8 +260,8 @@ fn a_new_path_removes_the_folder_and_adds_it_again() {
     let calls = plan(&actual, &moved).unwrap();
 
     assert!(
-        matches!(&calls[..], [ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::KeepIgnores { .. }, ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
-            if id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty() && s.path == f.path),
+        matches!(&calls[..], [ApiCall::KeepIgnores { path, .. }, ApiCall::DeleteFolder(id), ApiCall::PutFolder(f), ApiCall::SetIgnores { lines, .. }, ApiCall::StartFolder(s)]
+            if path == "/elsewhere/fotos" && id == "fotos" && f.path == "/elsewhere/fotos" && lines.is_empty() && s.path == f.path),
         "{calls:?}"
     );
 }
