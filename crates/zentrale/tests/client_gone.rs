@@ -6,13 +6,27 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Request, header};
-use common::app_without_syncthing;
 use common::browser::logged_in;
+use common::{app_without_syncthing, wait_for};
 use serde_json::json;
+use stellwerk_zentrale::app::App;
 use stellwerk_zentrale::auth::token_hash;
 use stellwerk_zentrale::server::router;
 use stellwerk_zentrale::store::{Scope, now};
 use tower::ServiceExt;
+
+/// Wartet, bis die abgebrochenen Änderungen zu Ende gelaufen sind: Jede gespeicherte ist verteilt
+/// und steht im Verlauf, bis auf `unlogged`. Geht eine verloren, holt das keine spätere auf.
+async fn all_passed_on(app: &App, unlogged: u64) {
+    let stored = wait_for("every change to be passed on and logged", || async {
+        let stored = app.store().revision().await.unwrap();
+        let logged = app.store().events(500).await.unwrap().len();
+        let logged = u64::try_from(logged).unwrap();
+        (*app.revisions().borrow() == stored && logged + unlogged == stored).then_some(stored)
+    })
+    .await;
+    assert!(stored > 10, "only {stored} changes got through");
+}
 
 /// Der Server verwirft einen Handler, sobald der Client die Verbindung trennt; hier wird die
 /// Anfrage dafür nach immer etwas längerer Zeit fallen gelassen.
@@ -35,14 +49,8 @@ async fn a_change_is_passed_on_even_if_the_browser_hangs_up() {
         request.abort();
         let _ = request.await;
     }
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let stored = app.store().revision().await.unwrap();
-    assert!(stored > 10, "only {stored} changes got through");
-    assert_eq!(*app.revisions().borrow(), stored);
-
-    // Der letzte Abbruch allein sagt wenig: Jede Änderung steht auch im Verlauf.
-    let logged = app.store().events(500).await.unwrap().len();
-    assert_eq!(u64::try_from(logged).unwrap(), stored - 1);
+    // Der Ordner selbst entstand oben ohne Eintrag im Verlauf.
+    all_passed_on(&app, 1).await;
 }
 
 /// Dasselbe für einen Assistenten.
@@ -70,10 +78,5 @@ async fn a_change_over_mcp_is_passed_on_even_if_the_assistant_hangs_up() {
         sent.abort();
         let _ = sent.await;
     }
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let stored = app.store().revision().await.unwrap();
-    assert!(stored > 10, "only {stored} changes got through");
-    assert_eq!(*app.revisions().borrow(), stored);
-    let logged = app.store().events(500).await.unwrap().len();
-    assert_eq!(u64::try_from(logged).unwrap(), stored);
+    all_passed_on(&app, 0).await;
 }
