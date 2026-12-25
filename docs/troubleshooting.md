@@ -91,6 +91,9 @@ Syncthing on that device could not sync some files. The text says why; the most 
   Change it on the folder page, **Devices** tab.
 - *folder marker missing*: the folder's directory was deleted or a drive is not mounted. Syncthing
   stops the folder instead of treating everything as deleted. Mount the drive or set the path again.
+  Don't create the directory or `.stfolder` by hand: Syncthing would then take the missing files for
+  deleted and delete them everywhere. On the server, see
+  [The hub's folders are missing](#hub-folders-missing).
 - files that another program has open or locked (common on Windows); they are retried.
 
 **A device stays below 100 % or shows “own” / a folder is set to “Receive only” but has local changes.**
@@ -132,7 +135,37 @@ The proxy does not pass WebSockets on `/api/ws` through. See the
 
 **The server does not start: address in use.**
 Another program is using 8080 or 22001. Change `--listen` or `--hub-listen` (and then
-`--hub-address`).
+`--hub-address`). In a container, change the port mapping instead.
+
+**The server does not start: the database “must belong to the user Stellwerk runs as”.**
+The data directory or a file in it belongs to someone else, often root after a `set-password` or a
+restore as root. The message names the user ID: `chown -R <UID> <data directory>`.
+
+**The server does not start: “last used by a newer Stellwerk”.**
+See [Going back](installation.md#going-back).
+
+**The hub's folders are missing.**{ #hub-folders-missing }
+The hub's index knows files that are not in `folders/` in the data directory. If none of the folders is
+there, the server doesn't start and says `none of the hub's folders is in …`; if single ones are missing,
+only those stop, with an error in the log and under **Needs you**. Nothing is deleted.
+
+- A drive or volume is not mounted: mount it and restart the server.
+- The files are lost, or you restored a backup without them: let the hub rebuild its index and fetch
+  the files from the devices. First make sure that **every** drive for the hub's folders is mounted.
+  Then stop the server, delete everything in `hub/` except `cert.pem` and `key.pem`, and start it. With
+  Docker Compose:
+
+    ```bash
+    docker compose stop stellwerk
+    docker run --rm -v stellwerk_stellwerk:/data alpine \
+      find /data/hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +
+    docker compose start stellwerk
+    ```
+
+    A file that was deleted while a device was offline can come back.
+
+Never create the missing directories or `.stfolder` by hand while the hub still has its index: it would
+delete the missing files on every device.
 
 ## Starting over on a device { #auf-einem-gerat-neu-anfangen }
 
