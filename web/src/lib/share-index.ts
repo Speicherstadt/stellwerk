@@ -1,4 +1,5 @@
 import type { Device, Folder, Overview, Share } from "../api/types";
+import { once } from "./once";
 
 // The shares of an overview by folder, by device and by both. The matrix asks for every cell, and
 // looking through all shares each time takes seconds with 200 folders on 50 devices.
@@ -19,18 +20,6 @@ function group<T>(items: readonly T[], key: (item: T) => string): Map<string, T[
     else groups.set(key(item), [item]);
   }
   return groups;
-}
-
-/** `build` once per value: an answer of the server is never changed, only replaced. */
-function once<K extends object, V>(build: (from: K) => V): (from: K) => V {
-  const built = new WeakMap<K, V>();
-  return (from) => {
-    const known = built.get(from);
-    if (known !== undefined) return known;
-    const value = build(from);
-    built.set(from, value);
-    return value;
-  };
 }
 
 const indexOf = once(

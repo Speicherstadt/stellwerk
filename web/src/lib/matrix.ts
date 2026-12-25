@@ -141,3 +141,11 @@ export function isWaiting(device: Device, revision: number): boolean {
 export function matrixDevices(overview: Overview): Device[] {
   return overview.devices.filter((d) => d.approved);
 }
+
+const UNTOUCHED: Draft = new Map();
+
+/** The draft of one folder; always the same empty one if it has none, so its row stays as it is. */
+export function draftOf(draft: Draft, folderId: string): Draft {
+  const own = [...draft].filter(([key]) => key.startsWith(cellKey(folderId, "")));
+  return own.length > 0 ? new Map(own) : UNTOUCHED;
+}

@@ -9,7 +9,7 @@ import { DeviceActions } from "../../../components/device-actions";
 import { lastSeen, StateBadge, statusLine } from "../../../components/device-card";
 import { DeviceIcon } from "../../../components/device-icon";
 import { LoadState, StatusError } from "../../../components/load-state";
-import { ModeIcon } from "../../../components/matrix-cell";
+import { ModeIcon } from "../../../components/mode-menu";
 import { PageTitle } from "../../../components/page-title";
 import { Card } from "../../../components/ui/card";
 import { deviceMeta, deviceState } from "../../../lib/device-state";

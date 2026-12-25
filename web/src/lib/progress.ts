@@ -1,4 +1,5 @@
 import type { Device, FolderView, Live } from "../api/types";
+import { once } from "./once";
 
 // How far a device is with a folder, as numbers and as what is known at all. Pure functions.
 
@@ -52,7 +53,7 @@ export function standing(live: Live | undefined, folderId: string, device: Devic
 }
 
 /** Whether the server has asked its Syncthing since it started. */
-export const hubReports = (live: Live): boolean => Object.keys(live.hub.folders).length > 0;
+export const hubReports = once((live: Live): boolean => Object.keys(live.hub.folders).length > 0);
 
 /** What is wrong with a folder on the hub or a device: it stopped, or files could not be written. */
 export type Failure = { error: string | undefined; files: number };

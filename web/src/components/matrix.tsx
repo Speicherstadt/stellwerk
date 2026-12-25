@@ -1,6 +1,6 @@
 import { Check, Database } from "lucide-react";
-import { useState } from "react";
-import type { Live, Overview } from "../api/types";
+import { useCallback, useMemo, useState } from "react";
+import type { Overview, ShareChange } from "../api/types";
 import { draftSummary } from "../lib/draft-summary";
 import { errorMessage } from "../lib/errors";
 import { byCount } from "../lib/i18n";
@@ -16,11 +16,13 @@ import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { FolderSearch, useFolderSearch } from "./folder-search";
 import { MatrixCards } from "./matrix-cards";
-import { CELL_STYLE, ModeIcon } from "./matrix-cell";
+import { CELL_STYLE } from "./matrix-cell";
 import { MatrixTable } from "./matrix-table";
+import { ModeIcon } from "./mode-menu";
 import { NewSharePaths } from "./new-share-paths";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { useLive } from "./use-live";
 import { useMatrixDraft } from "./use-matrix-draft";
 import { useWide } from "./use-wide";
 
@@ -74,20 +76,24 @@ function keepFocusAbove(panel: HTMLElement | null) {
 }
 
 /** Folders × devices. Changes collect in a draft; "Anwenden" sends it as one revision. */
-export function Matrix({ overview, live }: { overview: Overview; live: Live | undefined }) {
+export function Matrix({ overview }: { overview: Overview }) {
   const [toast, setToast] = useState("");
   const wide = useWide();
   const draft = useMatrixDraft(overview, setToast);
   const { cells, paths, sending } = draft;
-  const devices = matrixDevices(overview);
+  const devices = useMemo(() => matrixDevices(overview), [overview]);
   const changes = draftChanges(overview, cells, paths);
   const added = newShares(overview, cells);
   const offline = offlineChanges(overview, cells);
-  const { folders, ...search } = useFolderSearch(overview, live);
-  const set = (folderId: string, deviceId: string, mode: CellMode) => {
-    setToast("");
-    draft.setMode(folderId, deviceId, mode);
-  };
+  const { folders, ...search } = useFolderSearch(overview);
+  const { setMode } = draft;
+  const set = useCallback(
+    (folderId: string, deviceId: string, mode: CellMode) => {
+      setToast("");
+      setMode(folderId, deviceId, mode);
+    },
+    [setMode],
+  );
 
   return (
     <Card
@@ -131,7 +137,6 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
       ) : wide ? (
         <MatrixTable
           overview={overview}
-          live={live}
           folders={folders}
           devices={devices}
           draft={cells}
@@ -140,7 +145,6 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
       ) : (
         <MatrixCards
           overview={overview}
-          live={live}
           folders={folders}
           devices={devices}
           draft={cells}
@@ -154,7 +158,7 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
           className="sticky bottom-0 z-30 border-t border-info-border bg-background shadow-[0_-4px_12px_rgb(0_0_0/0.12)]"
         >
           <div className="max-h-[30dvh] overflow-y-auto">
-            <Summary lines={draftSummary(overview, live, changes)} />
+            <Summary overview={overview} changes={changes} />
             {added.length > 0 && (
               <NewSharePaths
                 shares={added}
@@ -184,7 +188,8 @@ export function Matrix({ overview, live }: { overview: Overview; live: Live | un
 }
 
 /** What the draft will do, one line per change. */
-function Summary({ lines }: { lines: readonly { key: string; text: string }[] }) {
+function Summary({ overview, changes }: { overview: Overview; changes: readonly ShareChange[] }) {
+  const lines = useLive((live) => draftSummary(overview, live, changes));
   return (
     <ul
       aria-label={m.draft_title()}

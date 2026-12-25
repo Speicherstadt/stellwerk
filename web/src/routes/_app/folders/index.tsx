@@ -33,7 +33,7 @@ function Folders() {
 }
 
 function FolderList({ overview, live }: { overview: Overview; live: Live | undefined }) {
-  const { folders, searchable, filter, setFilter } = useFolderSearch(overview, live);
+  const { folders, searchable, filter, setFilter } = useFolderSearch(overview);
   return (
     <>
       {searchable && <FolderSearch filter={filter} onFilter={setFilter} />}

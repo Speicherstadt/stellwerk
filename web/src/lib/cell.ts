@@ -1,5 +1,6 @@
 import type { Device, Folder, Live, Overview } from "../api/types";
 import { m } from "../paraglide/messages.js";
+import { type Badge, folderBadge, folderSubline } from "./live";
 import { type CellMode, cellMode, type Draft, isWaiting, storedMode } from "./matrix";
 import { invitation } from "./phones";
 import { keepsOwn, standing, syncProgress } from "./progress";
@@ -76,3 +77,36 @@ export function cellState(
 
 /** Whether the label leads to the files: progress below 100 % or changes of its own. */
 export const explainable = (state: CellState) => state.progress !== undefined || state.own;
+
+/** A cell with what it needs to know about its device. */
+export type Cell = CellState & { deviceId: string; device: string; managed: boolean };
+
+/** What one row of the matrix shows. */
+export type MatrixRow = {
+  id: string;
+  label: string;
+  badge: Badge;
+  subline: string;
+  cells: readonly Cell[];
+};
+
+export function matrixRow(
+  overview: Overview,
+  live: Live | undefined,
+  draft: Draft,
+  folder: Folder,
+  devices: readonly Device[],
+): MatrixRow {
+  return {
+    id: folder.id,
+    label: folder.label,
+    badge: folderBadge(overview, live, folder.id),
+    subline: folderSubline(overview, live, folder.id),
+    cells: devices.map((device) => ({
+      ...cellState(overview, live, draft, folder, device),
+      deviceId: device.id,
+      device: device.name,
+      managed: device.managed,
+    })),
+  };
+}
