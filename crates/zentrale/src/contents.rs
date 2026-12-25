@@ -70,12 +70,11 @@ pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictC
     })
 }
 
-#[cfg(test)]
+// Windows creates symbolic links only with extra rights.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    // Windows creates symbolic links only with extra rights.
-    #[cfg(unix)]
     #[test]
     fn reading_does_not_follow_symbolic_links() {
         let dir = tempfile::tempdir().unwrap();
