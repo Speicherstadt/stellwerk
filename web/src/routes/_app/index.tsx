@@ -11,8 +11,8 @@ import { NeedsCard } from "../../components/needs-card";
 import { NewFolderDialog } from "../../components/new-folder-dialog";
 import { PairDialog } from "../../components/pair-dialog";
 import { isSetUp, StartCard } from "../../components/start-card";
+import { ErrorNote } from "../../components/ui/feedback";
 import { useLive } from "../../components/use-live";
-import { errorMessage } from "../../lib/errors";
 import { nowSeconds } from "../../lib/format";
 import { needs } from "../../lib/needs";
 import { hubReports } from "../../lib/progress";
@@ -37,7 +37,7 @@ function Overview() {
           </>
         }
       />
-      {error && <p className="text-danger">{errorMessage(error)}</p>}
+      <ErrorNote error={error} />
       {overview && (
         <>
           <LoadError />

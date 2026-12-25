@@ -12,8 +12,8 @@ import {
   type RowEdit,
   storedRow,
 } from "../lib/draft-store";
+import { appliedText } from "../lib/draft-summary";
 import { withoutSent } from "../lib/drafts";
-import { errorMessage } from "../lib/errors";
 import { deviceStatus, nowSeconds } from "../lib/format";
 import {
   failureText,
@@ -27,6 +27,7 @@ import { type CellMode, matrixDevices } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
 import { failure, hubMissing } from "../lib/progress";
+import { deviceById } from "../lib/share-index";
 import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
@@ -35,6 +36,7 @@ import { useDrafts } from "./drafts";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 
@@ -100,7 +102,7 @@ export function FolderDevices({
     ];
   });
   const save = useMutation({
-    mutationFn: (sent: { changes: ShareChange[]; edits: FolderEdits }) =>
+    mutationFn: (sent: { changes: ShareChange[]; edits: FolderEdits; done: string }) =>
       api.applyShares(sent.changes),
     onMutate: (sent) => setSending(sent.edits),
     onSuccess: async (_revision, sent) => {
@@ -117,7 +119,11 @@ export function FolderDevices({
     },
     onSettled: () => setSending(undefined),
   });
-  const set = (deviceId: string, patch: RowEdit) =>
+  const offline = changes.filter((c) => !deviceById(devices, c.deviceId)?.online).length;
+  /** The error or the success was about the draft as it was. Not while saving, to see how it ends. */
+  const forgetLast = () => save.isPending || save.reset();
+  const set = (deviceId: string, patch: RowEdit) => {
+    forgetLast();
     changeEdits((now) => ({
       ...now,
       [deviceId]: editedFields(
@@ -126,6 +132,7 @@ export function FolderDevices({
         sending?.[deviceId],
       ),
     }));
+  };
 
   return (
     <Card aria-label={m.folder_devices_label()} className="@container overflow-hidden">
@@ -161,16 +168,29 @@ export function FolderDevices({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-5 py-3 text-xs text-muted-foreground">
         <span>{m.folder_new_path_hint()}</span>
         <div className="flex items-center gap-3">
-          {save.error && <span className="text-danger">{errorMessage(save.error)}</span>}
+          <ErrorNote error={save.error} className="text-xs" />
+          <DoneNote
+            text={save.isSuccess && changes.length === 0 ? save.variables.done : undefined}
+            className="text-xs"
+          />
           {changes.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => changeEdits(() => ({}))}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                forgetLast();
+                changeEdits(() => ({}));
+              }}
+            >
               {m.matrix_discard()}
             </Button>
           )}
           <Button
             size="sm"
             disabled={changes.length === 0 || sending !== undefined}
-            onClick={() => save.mutate({ changes, edits })}
+            onClick={() =>
+              save.mutate({ changes, edits, done: appliedText(changes.length, offline) })
+            }
           >
             {m.save()}
           </Button>

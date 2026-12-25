@@ -1,16 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
-import { errorMessage } from "../lib/errors";
 import { byCount } from "../lib/i18n";
 import { keepChoices, keepDays, keepWarning, versioningFor } from "../lib/versioning";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Field } from "./ui/input";
 import { Select } from "./ui/select";
+import { useEdit } from "./use-edit";
 
 /** „Aus“, „30 Tage“, „1 Jahr“: volle Jahre in Jahren, alles andere in Tagen. */
 export function keepLabel(days: number): string {
@@ -33,11 +33,15 @@ export function keepLabel(days: number): string {
 /** Wie lange der Server Versionen des Ordners hält; vor Aus oder kürzer eine Rückfrage. */
 export function FolderVersioning({ folder }: { folder: Folder }) {
   const current = keepDays(folder.versioning);
-  const [days, setDays] = useState(current);
+  const choice = useEdit(current);
+  const days = choice.value;
   const queryClient = useQueryClient();
   const save = useMutation({
-    mutationFn: () => api.updateFolder(folder.id, { versioning: versioningFor(days) }),
-    onSuccess: () => refresh(queryClient),
+    mutationFn: (sent: number) => api.updateFolder(folder.id, { versioning: versioningFor(sent) }),
+    onSuccess: async (_, sent) => {
+      await refresh(queryClient);
+      choice.saved(sent);
+    },
   });
   const confirmed = () => {
     const warning = keepWarning(current, days);
@@ -62,16 +66,16 @@ export function FolderVersioning({ folder }: { folder: Folder }) {
               id={id}
               className="max-w-48"
               value={String(days)}
-              onValueChange={(choice) => setDays(Number(choice))}
-              options={keepChoices(current).map((choice) => ({
-                value: String(choice),
-                label: keepLabel(choice),
+              onValueChange={(next) => choice.set(Number(next))}
+              options={keepChoices(current).map((option) => ({
+                value: String(option),
+                label: keepLabel(option),
               }))}
             />
             <Button
               variant="outline"
               disabled={days === current || save.isPending}
-              onClick={() => confirmed() && save.mutate()}
+              onClick={() => confirmed() && save.mutate(days)}
             >
               {m.settings_versions_save()}
             </Button>
@@ -79,7 +83,8 @@ export function FolderVersioning({ folder }: { folder: Folder }) {
         )}
       </Field>
       <p className="text-[13px] text-muted-foreground">{m.settings_versions_hint()}</p>
-      {save.error && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <ErrorNote error={save.error} />
+      <DoneNote text={save.isSuccess && !choice.edited ? m.saved() : undefined} />
     </Card>
   );
 }

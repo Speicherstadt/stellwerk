@@ -1,8 +1,7 @@
 import { Check, Database } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { Overview, ShareChange } from "../api/types";
-import { draftSummary } from "../lib/draft-summary";
-import { errorMessage } from "../lib/errors";
+import { appliedText, draftSummary } from "../lib/draft-summary";
 import { byCount } from "../lib/i18n";
 import {
   type CellMode,
@@ -22,6 +21,7 @@ import { ModeIcon } from "./mode-menu";
 import { NewSharePaths } from "./new-share-paths";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { ErrorNote } from "./ui/feedback";
 import { useLive } from "./use-live";
 import { useMatrixDraft } from "./use-matrix-draft";
 import { useWide } from "./use-wide";
@@ -48,18 +48,6 @@ export function Legend() {
       ))}
     </div>
   );
-}
-
-/** What to say once `count` changes are saved, `waiting` of them for offline devices. */
-function appliedText(count: number, waiting: number): string {
-  const now = count - waiting;
-  return waiting === 0
-    ? m.matrix_applied_all()
-    : byCount(
-        waiting,
-        () => m.matrix_applied_waiting_one({ now }),
-        () => m.matrix_applied_waiting_other({ now, waiting }),
-      );
 }
 
 /** Tells the matrix how high the draft in front of it is: what gets the keyboard focus stops above it. */
@@ -113,17 +101,11 @@ export function Matrix({ overview }: { overview: Overview }) {
         <Legend />
       </div>
 
-      {draft.error && (
-        <p className="border-b border-border bg-danger-surface px-5 py-3 text-danger">
-          {errorMessage(draft.error)}
-        </p>
-      )}
-      {toast && changes.length === 0 && (
-        <div className="flex items-center gap-2.5 border-b border-ok-border bg-ok-surface px-5 py-3 text-ok-foreground">
-          <Check className="size-4" strokeWidth={2.4} aria-hidden="true" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <ErrorNote
+        error={draft.error}
+        className="border-b border-border bg-danger-surface px-5 py-3 text-base"
+      />
+      <Applied text={changes.length === 0 ? toast : ""} />
 
       {search.searchable && (
         <div className="border-b border-border px-5 py-3">
@@ -184,6 +166,20 @@ export function Matrix({ overview }: { overview: Overview }) {
         {m.matrix_footer()}
       </div>
     </Card>
+  );
+}
+
+/** That the draft is saved; its place is always there, so that it is read out when it appears. */
+function Applied({ text }: { text: string }) {
+  return (
+    <div role="status">
+      {text && (
+        <div className="flex items-center gap-2.5 border-b border-ok-border bg-ok-surface px-5 py-3 text-ok-foreground">
+          <Check className="size-4" strokeWidth={2.4} aria-hidden="true" />
+          <span>{text}</span>
+        </div>
+      )}
+    </div>
   );
 }
 
