@@ -201,3 +201,36 @@ async fn changes_over_mcp_and_of_tokens_are_logged_with_who_made_them() {
         ]
     );
 }
+
+/// Endgültiges Löschen auf dem Server und neue Kopplungscodes stehen im Verlauf; der Code selbst
+/// nicht.
+#[tokio::test]
+async fn deleting_a_leftover_and_a_new_pairing_code_are_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = axum::Router::new()
+        .fallback(|| async { axum::Json(json!({ "version": 52, "folders": [], "devices": [] })) });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let hub_api = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, hub).await });
+    let app = app_without_syncthing(dir.path(), &hub_api).await;
+    let router = router(app.clone());
+    let mut admin = logged_in(&router, &app).await;
+    std::fs::create_dir_all(dir.path().join("folders/abcde-12345")).unwrap();
+
+    let uri = "/api/leftovers/abcde-12345";
+    let (status, answer) = admin.send(&router, "DELETE", uri, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+    let (status, _) = admin.send(&router, "DELETE", uri, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = admin.send(&router, "POST", "/api/enrollments", None).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let (_, events) = admin.send(&router, "GET", "/api/events", None).await;
+    assert_eq!(
+        entries(&events),
+        [
+            ("copy_removed", "abcde-12345", None),
+            ("code_created", "", None),
+        ]
+    );
+}
