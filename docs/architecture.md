@@ -657,11 +657,18 @@ stop before it removes `status.json`.
    its patterns written, even none, so a `.stignore` lying in its directory doesn't stay in effect.
    It is added paused and shared with nobody, and started only once its patterns are written: a
    folder that runs before that is scanned at once, with the files it should leave out. When one of
-   these steps fails or the agent ends in between, the next attempt goes on from there; a folder that
-   runs is never paused. Patterns that its directory already had are copied to `replaced-ignores/` in
-   Syncthing's home first (`apply/keep_ignores.rs`), and the activity log says so; if that fails, they
-   stay and the folder waits. While it waits, its status is an error saying so. Agents up to v0.5.0 don't know `paused`, but they see the missing devices
-   and start such a folder as well.
+   these steps fails, the rest is left out for this folder, and the next attempt goes on from there,
+   also after the agent ended in between. While the folder waits, its status is an error saying so;
+   with patterns that cannot be set it waits until they are corrected. The reconciler never pauses a
+   folder that runs at its path, and a refused step doesn't keep its other changes from it. A folder that
+   somebody paused in Syncthing by hand is started again: Stellwerk has no pausing. Agents up to
+   v0.5.0 don't know `paused`, but they see the missing devices and start a waiting folder as well.
+   Before a folder is added, a `.stignore` with other patterns in its directory is copied to
+   `replaced-ignores/` in Syncthing's home (`apply/keep_ignores.rs`). It is read from the disk, before
+   anything changes: if the copy fails, the folder is not added, or keeps running at its old path. The
+   agent reports the copy once, for the activity log. If the connection drops just then, only the
+   agent's log and the directory show it, and for the server's own Syncthing only the server's log and
+   the directory do.
    Syncthing also accepts patterns it cannot read, with `200` and an `error` in the answer, and then
    stops the folder. The engine reports that as an error and writes the patterns again with every
    attempt, so the error stays until they are corrected.

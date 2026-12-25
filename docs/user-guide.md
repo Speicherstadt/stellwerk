@@ -105,7 +105,9 @@ empty, the path is `~/Stellwerk/<folder name>`. You can change it later on the f
 If the folder on the device already has ignore patterns, for example because you synced it with
 Syncthing before, the server's patterns replace them: what only the old ones left out is synced from
 then on. **Activity** says where the old ones are kept, so you can copy them into the folder's
-settings; better do that before you add the folder.
+settings; better do that before you add the folder. If the connection dropped at that moment,
+**Activity** may miss it; the old ones are in `replaced-ignores/` all the same
+([data directory](reference.md#agent-data-directory)).
 Every folder needs a directory of its own on a device: the server refuses a path that another folder
 already uses there, or that lies inside or above it, because files and deletions would spill from
 one folder into the other. Two folders whose names give the same default path
