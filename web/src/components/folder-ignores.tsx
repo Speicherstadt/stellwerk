@@ -22,11 +22,6 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
   const [edit, setEdit] = useState<Edit>();
   const queryClient = useQueryClient();
   const stored = folder.ignorePatterns;
-  const text = edit?.text ?? stored.join("\n");
-  const lines = linesOf(text);
-  const changed = !sameLines(lines, stored);
-  const conflict = edit !== undefined && changed && !sameLines(edit.base, stored);
-
   const save = useMutation({
     mutationFn: async (sent: Edit) => {
       const latest = await queryClient.fetchQuery({ ...overviewQuery, staleTime: 0 });
@@ -45,9 +40,17 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
       );
     },
   });
+  // Typed and taken back is no edit, but while saving it is: what is stored is about to change.
+  const own = edit && (save.isPending || !sameLines(linesOf(edit.text), edit.base));
+  // Without one, the text stays as typed (an empty line more) until the patterns change.
+  const active = edit && (own || sameLines(edit.base, stored)) ? edit : undefined;
+  const text = active?.text ?? stored.join("\n");
+  const lines = linesOf(text);
+  const changed = !sameLines(lines, stored);
+  const conflict = active !== undefined && changed && !sameLines(active.base, stored);
   const change = (next: string) => {
     if (!save.isPending) save.reset();
-    setEdit((now) => ({ text: next, base: now?.base ?? stored }));
+    setEdit({ text: next, base: active?.base ?? stored });
   };
 
   return (
@@ -72,10 +75,10 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
       </Field>
       {conflict && (
         <Conflict
-          base={edit.base}
+          base={active.base}
           stored={stored}
           onTake={() => setEdit(undefined)}
-          onKeep={() => setEdit({ ...edit, base: stored })}
+          onKeep={() => setEdit({ ...active, base: stored })}
         />
       )}
       <div className="flex items-center justify-between gap-3">
@@ -90,7 +93,7 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
         <Button
           variant="outline"
           disabled={!changed || conflict || save.isPending}
-          onClick={() => save.mutate({ text, base: edit?.base ?? stored })}
+          onClick={() => save.mutate({ text, base: active?.base ?? stored })}
         >
           {m.settings_ignore_save()}
         </Button>

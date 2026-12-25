@@ -1,8 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
-import { refresh } from "../backend/queries";
 import { MAX_LABEL } from "../lib/folder-list";
 import { m } from "../paraglide/messages.js";
 import { FolderIgnores } from "./folder-ignores";
@@ -12,7 +10,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Input } from "./ui/input";
-import { useEdit } from "./use-edit";
+import { useSavedField } from "./use-saved-field";
 
 /** Name, versions on the server, ignore patterns and removal of a folder. */
 export function FolderSettings({ folder }: { folder: Folder }) {
@@ -27,15 +25,8 @@ export function FolderSettings({ folder }: { folder: Folder }) {
 }
 
 function FolderName({ folder }: { folder: Folder }) {
-  const label = useEdit(folder.label);
-  const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: (sent: string) => api.updateFolder(folder.id, { label: sent }),
-    onSuccess: async (_, sent) => {
-      await refresh(queryClient);
-      label.saved(sent);
-    },
-  });
+  const label = useSavedField(folder.label, (sent) => api.updateFolder(folder.id, { label: sent }));
+  const { save } = label;
   const rename = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(label.value);

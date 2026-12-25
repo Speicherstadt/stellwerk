@@ -1,7 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
-import { refresh } from "../backend/queries";
 import { byCount } from "../lib/i18n";
 import { keepChoices, keepDays, keepWarning, versioningFor } from "../lib/versioning";
 import { m } from "../paraglide/messages.js";
@@ -10,7 +8,7 @@ import { Card } from "./ui/card";
 import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Field } from "./ui/input";
 import { Select } from "./ui/select";
-import { useEdit } from "./use-edit";
+import { useSavedField } from "./use-saved-field";
 
 /** „Aus“, „30 Tage“, „1 Jahr“: volle Jahre in Jahren, alles andere in Tagen. */
 export function keepLabel(days: number): string {
@@ -33,16 +31,10 @@ export function keepLabel(days: number): string {
 /** Wie lange der Server Versionen des Ordners hält; vor Aus oder kürzer eine Rückfrage. */
 export function FolderVersioning({ folder }: { folder: Folder }) {
   const current = keepDays(folder.versioning);
-  const choice = useEdit(current);
-  const days = choice.value;
-  const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: (sent: number) => api.updateFolder(folder.id, { versioning: versioningFor(sent) }),
-    onSuccess: async (_, sent) => {
-      await refresh(queryClient);
-      choice.saved(sent);
-    },
-  });
+  const choice = useSavedField(current, (sent) =>
+    api.updateFolder(folder.id, { versioning: versioningFor(sent) }),
+  );
+  const { value: days, save } = choice;
   const confirmed = () => {
     const warning = keepWarning(current, days);
     if (warning === "off") {

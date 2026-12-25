@@ -99,6 +99,49 @@ describe("the settings of a folder", () => {
   });
 });
 
+describe("typed and taken back", () => {
+  it("is no edit: the name follows what is saved elsewhere", async () => {
+    const { elsewhere } = await show();
+    await userEvent.type(await name(), "x{Backspace}");
+    await elsewhere({ label: "Neuer Name" });
+    await waitFor(async () => expect((await name()).value).toBe("Neuer Name"));
+  });
+
+  it("is no edit: the patterns follow without a conflict", async () => {
+    const { elsewhere } = await show();
+    await userEvent.type(await text(), "\nx{Backspace}");
+    expect((await text()).value).toBe("a\nb\n");
+    await elsewhere({ ignorePatterns: ["new"] });
+    await waitFor(async () => expect((await text()).value).toBe("new"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("stays while the change before it is being saved", async () => {
+    await show();
+    const before = (await name()).value;
+    const waiting: (() => void)[] = [];
+    updateFolder.mockImplementation(async (id: string, patch: FolderPatch) => {
+      await new Promise<void>((done) => waiting.push(done));
+      return demo.current.updateFolder(id, patch);
+    });
+    await userEvent.type(await name(), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Umbenennen" }));
+    await userEvent.type(await name(), "{Backspace}");
+    await userEvent.type(await text(), "\nx");
+    await userEvent.click(savePatterns());
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    await userEvent.type(await text(), "{Backspace}{Backspace}");
+    await act(async () => {
+      for (const answer of waiting) answer();
+    });
+    await waitFor(async () => expect(await stored()).toEqual(["a", "b", "x"]));
+    await waitFor(() => expect(savePatterns()).toHaveProperty("disabled", false));
+    expect((await text()).value).toBe("a\nb");
+    expect((await name()).value).toBe(before);
+    expect(screen.getByRole("button", { name: "Umbenennen" })).toHaveProperty("disabled", false);
+  });
+});
+
 describe("patterns changed elsewhere while a text is being edited", () => {
   async function conflict() {
     const page = await show();
@@ -158,6 +201,20 @@ describe("saving the devices of a folder", () => {
     expect(done).toHaveProperty("role", "status");
     await userEvent.type(await path(), "er");
     expect(screen.queryByText(/^Gespeichert/)).toBeNull();
+  });
+
+  it("does not wait for a phone without an agent, as the matrix does not", async () => {
+    const overview = async () => {
+      const now = await demo.current.overview();
+      const devices = now.devices.map((d) => (d.managed ? d : { ...d, online: false }));
+      return { ...now, devices };
+    };
+    Object.assign(holder.api, { overview });
+    await show({ devices: true });
+    await userEvent.click(await screen.findByRole("combobox", { name: "Modus für pixel-9" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Nur senden" }));
+    await save();
+    expect(await screen.findByText("Gespeichert, wird an die Geräte übertragen.")).toBeTruthy();
   });
 
   it("reads out why it failed, until it is discarded", async () => {
