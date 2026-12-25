@@ -26,11 +26,20 @@ const FILE: &str = "update.json";
 /// So oft darf die neue Version ausfallen.
 const FAILED_STARTS: u32 = 5;
 
-/// Läuft der Agent so lange, zählen die Ausfälle davor nicht mehr: Er kommt nur nicht zum Server.
-const STANDING: Duration = Duration::from_secs(300);
+/// Wie lange die neue Version durchhalten muss; die Tests nehmen kürzere Zeiten.
+#[derive(Debug, Clone, Copy)]
+pub struct Times {
+    /// Läuft der Agent so lange, zählen die Ausfälle davor nicht mehr: Er kommt nur nicht zum
+    /// Server.
+    pub standing: Duration,
+    /// So lange nach dem Einlass muss er noch laufen: Dann hat er auch den Soll-Zustand gesehen.
+    pub after_welcome: Duration,
+}
 
-/// So lange nach dem Einlass muss er noch laufen: Dann hat er auch den Soll-Zustand gesehen.
-const AFTER_WELCOME: Duration = Duration::from_secs(60);
+pub const TIMES: Times = Times {
+    standing: Duration::from_secs(300),
+    after_welcome: Duration::from_secs(60),
+};
 
 /// Ein Update, das sich noch bewähren muss.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +50,9 @@ struct Record {
     syncthing: String,
     /// Starts von `to`, seit es zuletzt lief.
     starts: u32,
+    /// Die Probezeit von `from`, falls sie noch lief: Scheitert dieses Update, geht sie weiter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    before: Option<Box<Record>>,
 }
 
 /// Welcher Agent hier läuft; für die Tests von außen gegeben.
@@ -66,6 +78,7 @@ impl Me {
 pub struct Trial {
     data_dir: PathBuf,
     me: Me,
+    times: Times,
 }
 
 fn path(data_dir: &Path) -> PathBuf {
@@ -87,39 +100,64 @@ fn save(data_dir: &Path, record: &Record) -> anyhow::Result<()> {
 
 /// Vor dem Tausch: `me` macht `version` Platz.
 pub fn expect(data_dir: &Path, me: &Me, version: &str) -> anyhow::Result<()> {
+    let before = load(data_dir)
+        .filter(|record| record.to == me.version)
+        .map(|record| {
+            Box::new(Record {
+                before: None,
+                ..record
+            })
+        });
     let record = Record {
         from: me.version.clone(),
         to: version.into(),
         syncthing: me.syncthing.clone(),
         starts: 0,
+        before,
     };
     save(data_dir, &record)
 }
 
-/// Der Tausch fiel aus.
+/// Der Tausch fiel aus: Es gilt wieder, was vor [`expect`] galt.
 pub fn withdraw(data_dir: &Path) {
+    match load(data_dir).and_then(|record| record.before) {
+        Some(before) => {
+            if let Err(err) = save(data_dir, &before) {
+                tracing::warn!("cannot restore the trial of {}: {err:#}", before.to);
+            }
+        }
+        None => forget(data_dir),
+    }
+}
+
+fn forget(data_dir: &Path) {
     let _ = std::fs::remove_file(path(data_dir));
 }
 
 /// Beim Start: Nach zu vielen Ausfällen liegt danach die vorige Version an ihrem Platz, und der
 /// Fehler lässt den Dienst sie starten. `None`: `me` ist nicht auf Probe.
-pub fn begin(data_dir: &Path, me: Me) -> anyhow::Result<Option<Trial>> {
-    let Some(mut record) = load(data_dir) else {
+pub fn begin(data_dir: &Path, me: Me, times: Times) -> anyhow::Result<Option<Trial>> {
+    let Some(record) = load(data_dir) else {
         update::clean_up(&me.exe);
         return Ok(None);
     };
-    if record.to != me.version {
-        if record.from == me.version {
-            tracing::warn!(
-                "the update to {} failed; {} runs again",
-                record.to,
-                me.version
-            );
-        }
-        withdraw(data_dir);
+    if record.from == me.version {
+        tracing::warn!(
+            "the update to {} failed; {} runs again",
+            record.to,
+            me.version
+        );
+    }
+    let own = if record.to == me.version {
+        Some(record)
+    } else {
+        record.before.map(|before| *before)
+    };
+    let Some(mut record) = own.filter(|record| record.to == me.version) else {
+        forget(data_dir);
         update::remove_previous(&me.exe);
         return Ok(None);
-    }
+    };
     if record.starts >= FAILED_STARTS {
         let (to, from) = (&record.to, &record.from);
         if record.syncthing != me.syncthing {
@@ -144,7 +182,11 @@ pub fn begin(data_dir: &Path, me: Me) -> anyhow::Result<Option<Trial>> {
         tracing::warn!("cannot count the starts after the update: {err:#}");
     }
     let data_dir = data_dir.to_path_buf();
-    Ok(Some(Trial { data_dir, me }))
+    Ok(Some(Trial {
+        data_dir,
+        me,
+        times,
+    }))
 }
 
 impl Trial {
@@ -154,12 +196,12 @@ impl Trial {
         let welcome = async {
             // Scheitert nur, wenn der Agent endet, und dann endet auch diese Aufgabe.
             let _ = status.wait_for(|s| s.link == Link::Connected).await;
-            tokio::time::sleep(AFTER_WELCOME).await;
+            tokio::time::sleep(self.times.after_welcome).await;
         };
         tokio::pin!(welcome);
         tokio::select! {
             () = &mut welcome => {}
-            () = tokio::time::sleep(STANDING) => {
+            () = tokio::time::sleep(self.times.standing) => {
                 self.recount(|_| 0);
                 welcome.await;
             }
@@ -184,7 +226,7 @@ impl Trial {
     fn pass(&self) {
         if self.record().is_some() {
             tracing::info!("the update to {} works", self.me.version);
-            withdraw(&self.data_dir);
+            forget(&self.data_dir);
             update::remove_previous(&self.me.exe);
         }
     }

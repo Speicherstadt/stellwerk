@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 
-use super::{REPLACING, WINDOWS_EXES, check, write_program};
+use super::{WINDOWS_EXES, check, write_program};
 
 /// `stellwerk-agent.exe` as `stellwerk-agent.<tag>.exe`: Windows starts only `.exe` files.
 fn tagged(dir: &Path, name: &str, tag: &str) -> PathBuf {
@@ -48,7 +48,6 @@ pub async fn replace_all(
     files: Vec<(&'static str, Vec<u8>)>,
     version: &str,
 ) -> anyhow::Result<()> {
-    let _replacing = REPLACING.lock().await;
     let mut staged = Vec::new();
     for (name, contents) in files {
         let new = tagged(dir, name, "new");

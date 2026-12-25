@@ -93,10 +93,6 @@ pub fn current_exe() -> anyhow::Result<PathBuf> {
     )
 }
 
-/// One at a time: an update keeps running when its session ends, and the next session can start
-/// another, which would write to the same `.new` file while the first runs or renames it.
-static REPLACING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 /// Schreibt ein Programm so, dass es nach einem Stromausfall nicht leer unter seinem Namen steht.
 async fn write_program(path: &Path, contents: Vec<u8>) -> anyhow::Result<()> {
     let file = path.to_path_buf();
@@ -130,7 +126,6 @@ fn keep_previous(exe: &Path) {
 /// Puts `binary` in place of `exe` if it runs and reports `version`; anything else changes
 /// nothing. The rename is atomic, and the running process keeps its old file until it exits.
 async fn replace(exe: &Path, binary: &[u8], version: &str) -> anyhow::Result<()> {
-    let _replacing = REPLACING.lock().await;
     let new = exe.with_extension("new");
     write_program(&new, binary.to_vec()).await?;
     let checked = check(&new, version).await;

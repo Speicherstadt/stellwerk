@@ -118,8 +118,8 @@ pub async fn run_on_trial(
         updates: &updates,
     };
     // Syncthing runs with --no-restart: when it exits, the agent exits with an error and the
-    // service manager (systemd Restart=on-failure, launchd KeepAlive, the task's
-    // RestartOnFailure) starts both again, instead of the agent reporting a dead Syncthing.
+    // service manager (systemd Restart=on-failure, launchd KeepAlive, the trigger of the Windows
+    // task that repeats every minute) starts both again, instead of the agent reporting a dead Syncthing.
     let mut updated = false;
     let exited = tokio::select! {
         () = follow_zentrale(agent, &mut config, &mut status) => {

@@ -291,7 +291,7 @@ async fn a_new_program_that_hangs_is_ended_with_the_update() {
 }
 
 /// A session that drops during a download leaves that update running, and the next session
-/// takes a new request: two can be at this point at once.
+/// takes a new request: two can be at this point at once. [`crate::updates::Updates`] lets one after the other in.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_updates_at_the_same_time_both_get_through() {
@@ -300,8 +300,13 @@ async fn two_updates_at_the_same_time_both_get_through() {
     let new = script(dir.path(), "new", "echo stellwerk-agent 0.2.0");
     for round in 0..50 {
         std::fs::write(&exe, "old").unwrap();
-        let (first, second) =
-            tokio::join!(replace(&exe, &new, "0.2.0"), replace(&exe, &new, "0.2.0"));
+        let updates = crate::updates::Updates::default();
+        let update = || {
+            let (updates, exe, new) = (updates.clone(), exe.clone(), new.clone());
+            tokio::spawn(async move { updates.run(replace(&exe, &new, "0.2.0")).await })
+        };
+        let (first, second) = tokio::join!(update(), update());
+        let (first, second) = (first.unwrap(), second.unwrap());
         assert!(
             first.is_ok() && second.is_ok(),
             "round {round}: {first:?} {second:?}"

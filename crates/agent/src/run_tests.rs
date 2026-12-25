@@ -168,13 +168,12 @@ async fn an_update_that_outlives_its_session_still_ends_the_agent() {
     let agent = Offline::new("http://127.0.0.1:9".into());
     let mut config = agent.config.clone();
     let (_snapshots, mut status) = watch::channel(Snapshot::default());
-    let running = agent.updates.begin().unwrap();
     let mut shown = agent.feed.subscribe();
     let finish = async {
         // Die erste Sitzung ist gescheitert.
         let offline = shown.wait_for(|status| status.link == Link::Offline);
         assert!(offline.await.is_ok());
-        running.replaced();
+        agent.updates.run(async { Ok(()) }).await.unwrap();
         std::future::pending::<()>().await;
     };
     tokio::select! {
@@ -191,10 +190,9 @@ async fn an_update_from_an_earlier_session_ends_a_running_one() {
     let agent = Offline::new(format!("http://{}", listener.local_addr().unwrap()));
     let mut config = agent.config.clone();
     let (_snapshots, mut status) = watch::channel(Snapshot::default());
-    let running = agent.updates.begin().unwrap();
     let silent = async {
         let _open = listener.accept().await.unwrap();
-        running.replaced();
+        agent.updates.run(async { Ok(()) }).await.unwrap();
         std::future::pending::<()>().await;
     };
     tokio::select! {

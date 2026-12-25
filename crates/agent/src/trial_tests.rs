@@ -55,7 +55,7 @@ impl Device {
     }
 
     fn start(&self) -> anyhow::Result<Option<Trial>> {
-        begin(self.data(), self.me(NEW, "v2.2.0"))
+        begin(self.data(), self.me(NEW, "v2.2.0"), TIMES)
     }
 
     fn installed(&self) -> String {
@@ -91,7 +91,7 @@ fn a_version_that_keeps_failing_gives_way_to_the_previous_one() {
 
     // Der alte Agent räumt auf und zählt nichts mehr: keine Schleife.
     assert!(
-        begin(device.data(), device.me("0.5.0", "v2.2.0"))
+        begin(device.data(), device.me("0.5.0", "v2.2.0"), TIMES)
             .unwrap()
             .is_none()
     );
@@ -114,7 +114,7 @@ async fn an_unreachable_server_brings_nothing_back() {
     let device = Device::updated();
     for _ in 0..FAILED_STARTS * 3 {
         let trial = device.start().unwrap().unwrap();
-        watch_for(trial, Link::Offline, STANDING * 2).await;
+        watch_for(trial, Link::Offline, TIMES.standing * 2).await;
     }
     assert_eq!(device.installed(), "new");
     assert!(device.keeps_previous(), "not proven yet");
@@ -124,9 +124,9 @@ async fn an_unreachable_server_brings_nothing_back() {
 async fn a_welcome_ends_the_trial() {
     let device = Device::updated();
     let trial = device.start().unwrap().unwrap();
-    watch_for(trial.clone(), Link::Connected, AFTER_WELCOME / 2).await;
+    watch_for(trial.clone(), Link::Connected, TIMES.after_welcome / 2).await;
     assert!(device.keeps_previous(), "it may still fail on the state");
-    watch_for(trial, Link::Connected, AFTER_WELCOME * 2).await;
+    watch_for(trial, Link::Connected, TIMES.after_welcome * 2).await;
     assert!(!device.keeps_previous());
     assert!(device.start().unwrap().is_none());
 }
@@ -136,7 +136,7 @@ async fn a_welcome_ends_the_trial() {
 fn a_newer_syncthing_leaves_no_way_back() {
     let device = Device::updated();
     for _ in 0..FAILED_STARTS * 2 {
-        let trial = begin(device.data(), device.me(NEW, "v2.3.0")).unwrap();
+        let trial = begin(device.data(), device.me(NEW, "v2.3.0"), TIMES).unwrap();
         assert!(trial.is_some());
     }
     assert_eq!(device.installed(), "new");
@@ -159,7 +159,7 @@ fn a_missing_previous_version_does_not_keep_the_new_one_from_starting() {
 #[test]
 fn another_version_is_not_on_trial() {
     let device = Device::updated();
-    let trial = begin(device.data(), device.me("0.7.0", "v2.2.0")).unwrap();
+    let trial = begin(device.data(), device.me("0.7.0", "v2.2.0"), TIMES).unwrap();
     assert!(trial.is_none());
     assert_eq!(load(device.data()), None);
     assert!(!device.keeps_previous());
@@ -171,7 +171,29 @@ async fn the_end_of_a_trial_leaves_the_next_update_alone() {
     let device = Device::updated();
     let trial = device.start().unwrap().unwrap();
     expect(device.data(), &device.me(NEW, "v2.2.0"), "0.7.0").unwrap();
-    watch_for(trial, Link::Connected, AFTER_WELCOME * 2).await;
+    watch_for(trial, Link::Connected, TIMES.after_welcome * 2).await;
     assert_eq!(load(device.data()).unwrap().to, "0.7.0");
+    assert!(device.keeps_previous());
+}
+
+#[test]
+fn a_failed_update_during_the_trial_keeps_the_way_back() {
+    let device = Device::updated();
+    device.start().unwrap().unwrap();
+    expect(device.data(), &device.me(NEW, "v2.2.0"), "0.7.0").unwrap();
+    withdraw(device.data());
+    let went_back = (0..FAILED_STARTS * 2).any(|_| device.start().is_err());
+    assert!(went_back, "{:?}", load(device.data()));
+    assert_eq!(device.installed(), "old");
+}
+
+/// Der Agent endet hart, während das nächste Update noch lädt.
+#[test]
+fn an_update_cut_short_during_the_trial_keeps_the_way_back() {
+    let device = Device::updated();
+    device.start().unwrap().unwrap();
+    expect(device.data(), &device.me(NEW, "v2.2.0"), "0.7.0").unwrap();
+    assert!(device.start().unwrap().is_some());
+    assert_eq!(load(device.data()).unwrap().starts, 2);
     assert!(device.keeps_previous());
 }

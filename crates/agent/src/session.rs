@@ -20,7 +20,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::applying::Applying;
 use crate::config::{self, AgentConfig};
 use crate::status::{self, Feed, Link};
-use crate::updates::{Running, Updates};
+use crate::updates::Updates;
 use crate::wire::{Frame, Outgoing, next_frame, receive};
 use crate::{identity, update};
 
@@ -201,20 +201,14 @@ async fn follow(
                         });
                     }
                     // A download takes a while: heartbeat and desired state go on meanwhile.
-                    ServerMessage::Update { id, version } => match agent.updates.begin() {
-                        Some(running) => {
-                            let answer = answer_tx.clone();
-                            let data_dir = agent.data_dir.to_path_buf();
-                            tokio::spawn(async move {
-                                let result = replace_agent(running, &version, &data_dir).await;
-                                let _ = answer.send(AgentMessage::Updated { id, result });
-                            });
-                        }
-                        None => {
-                            let result = Err("an update is already running".to_string());
-                            sink.send(&AgentMessage::Updated { id, result }).await?;
-                        }
-                    },
+                    ServerMessage::Update { id, version } => {
+                        let (answer, updates) = (answer_tx.clone(), agent.updates.clone());
+                        let data_dir = agent.data_dir.to_path_buf();
+                        tokio::spawn(async move {
+                            let result = replace_agent(&updates, &version, &data_dir).await;
+                            let _ = answer.send(AgentMessage::Updated { id, result });
+                        });
+                    }
                     ServerMessage::OutOfSync { id, folder, paths, limit } => {
                         let (answer, syncthing) = (answer_tx.clone(), applying.syncthing().clone());
                         tokio::spawn(async move {
@@ -277,18 +271,15 @@ fn hello(config: &AgentConfig, report: &Report, nonce: &str) -> anyhow::Result<H
 
 /// Tauscht den Agenten gegen `version`. Vor der Antwort steht fest, dass er ersetzt ist: Ist die
 /// Sitzung inzwischen weg, endet der Agent trotzdem.
-async fn replace_agent(running: Running, version: &str, data_dir: &Path) -> Result<(), String> {
+async fn replace_agent(updates: &Updates, version: &str, data_dir: &Path) -> Result<(), String> {
     tracing::info!(%version, "updating the agent");
-    match update::to(version, data_dir).await {
-        Ok(()) => {
-            running.replaced();
-            Ok(())
-        }
-        Err(err) => {
+    updates
+        .run(update::to(version, data_dir))
+        .await
+        .map_err(|err| {
             tracing::warn!("update failed: {err:#}");
-            Err(format!("{err:#}"))
-        }
-    }
+            format!("{err:#}")
+        })
 }
 
 /// A directory for the UI's folder picker, read off the async runtime.
