@@ -321,3 +321,17 @@ fn a_link_that_points_nowhere_is_not_lost() {
     let archived = dir.path().join(".stversions/src/config~19700101-000000.ts");
     assert!(std::fs::read_link(archived).is_ok());
 }
+
+/// „Diese Fassung behalten“ für eine Kopie, deren Original inzwischen ein Verzeichnis ist: Es
+/// wegzuräumen hieße, alles darin auf jedem Gerät zu löschen.
+#[test]
+fn keeping_the_copy_does_not_put_a_directory_away() {
+    let (dir, copy) = folder_with_conflict();
+    let original = dir.path().join("src/config.ts");
+    std::fs::remove_file(&original).unwrap();
+    std::fs::create_dir(&original).unwrap();
+    std::fs::write(original.join("inside.txt"), "new").unwrap();
+    assert!(resolve(dir.path(), &copy, Keep::Copy, "x", 0, &utc).is_err());
+    assert!(original.join("inside.txt").exists());
+    assert!(dir.path().join(&copy).exists());
+}
