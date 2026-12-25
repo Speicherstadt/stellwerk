@@ -83,9 +83,7 @@ test("a new folder starts from a folder picked on a device", async ({ page }) =>
   await picker.getByRole("button", { name: "Pictures" }).click();
   await picker.getByRole("button", { name: "Eine Ebene höher" }).click();
   await picker.getByRole("button", { name: "Downloads" }).click();
-  await expect(picker.getByLabel("Pfad", { exact: true })).toHaveValue(
-    "/home/demo/Downloads",
-  );
+  await expect(picker.getByLabel("Pfad", { exact: true })).toHaveValue("/home/demo/Downloads");
   await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
   await expect(picker).toBeHidden();
 
@@ -99,9 +97,7 @@ test("a new folder starts from a folder picked on a device", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "Modus für workbench" })).toHaveText(
     "Senden & empfangen",
   );
-  await expect(page.getByLabel("Pfad auf workbench")).toHaveValue(
-    "/home/demo/Downloads",
-  );
+  await expect(page.getByLabel("Pfad auf workbench")).toHaveValue("/home/demo/Downloads");
 });
 
 test("the picker walks a Windows device's drives and is off for offline devices", async ({

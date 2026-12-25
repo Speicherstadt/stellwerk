@@ -1,19 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Database } from "lucide-react";
-import type { Device, Folder, Live, Overview, ShareChange } from "../api/types";
-import { api } from "../backend";
-import { overviewQuery, refresh } from "../backend/queries";
-import {
-  editedFields,
-  type FolderEdits,
-  mapEdits,
-  type Row,
-  type RowEdit,
-  storedRow,
-} from "../lib/draft-store";
-import { appliedText } from "../lib/draft-summary";
-import { withoutSent } from "../lib/drafts";
+import type { Device, Folder, Live, Overview } from "../api/types";
+import type { Row } from "../lib/draft-store";
 import { deviceStatus, nowSeconds } from "../lib/format";
 import {
   failureText,
@@ -23,7 +11,7 @@ import {
   syncProgress,
   unknownText,
 } from "../lib/live";
-import { type CellMode, matrixDevices, waitingFor } from "../lib/matrix";
+import { type CellMode, matrixDevices } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
 import { failure, hubMissing } from "../lib/progress";
@@ -31,13 +19,13 @@ import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
 import { StatusDot } from "./device-icon";
-import { useDrafts } from "./drafts";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
+import { useFolderRows } from "./use-folder-rows";
 
 const options = (): { value: CellMode; label: string }[] => [
   { value: "sendReceive", label: m.folder_option_both() },
@@ -65,73 +53,7 @@ export function FolderDevices({
 }) {
   const devices = matrixDevices(overview);
   const now = nowSeconds();
-  const stored = (deviceId: string): Row => storedRow(overview, folder.id, deviceId);
-  // Only what was edited here; the rest follows the stored state, also when another tab or the
-  // matrix changes it meanwhile.
-  const [drafts, setDrafts] = useDrafts();
-  const edits = drafts.folders[folder.id] ?? {};
-  const shown = (deviceId: string): Row => ({ ...stored(deviceId), ...edits[deviceId] });
-  const changeEdits = (change: (now: FolderEdits) => FolderEdits) =>
-    setDrafts((current) => ({
-      ...current,
-      folders: { ...current.folders, [folder.id]: change(current.folders[folder.id] ?? {}) },
-    }));
-  const sending = drafts.sending.folders[folder.id];
-  const setSending = (sent: FolderEdits | undefined) =>
-    setDrafts((current) => {
-      const { [folder.id]: _, ...others } = current.sending.folders;
-      const folders = sent ? { ...others, [folder.id]: sent } : others;
-      return { ...current, sending: { ...current.sending, folders } };
-    });
-  const queryClient = useQueryClient();
-
-  const changes: ShareChange[] = devices.flatMap((d) => {
-    const row = shown(d.id);
-    const before = stored(d.id);
-    if (row.mode === before.mode && (row.mode === "off" || row.path === before.path)) {
-      return [];
-    }
-    return [
-      {
-        folderId: folder.id,
-        deviceId: d.id,
-        mode: row.mode === "off" ? null : row.mode,
-        path: row.mode === "off" ? undefined : row.path.trim() || undefined,
-      },
-    ];
-  });
-  const save = useMutation({
-    mutationFn: (sent: { changes: ShareChange[]; edits: FolderEdits; done: string }) =>
-      api.applyShares(sent.changes),
-    onMutate: (sent) => setSending(sent.edits),
-    onSuccess: async (_revision, sent) => {
-      await refresh(queryClient);
-      changeEdits((now) =>
-        mapEdits(now, (edit, id) => withoutSent<string | undefined>(edit, sent.edits[id] ?? {})),
-      );
-    },
-    onError: () => {
-      const latest = queryClient.getQueryData(overviewQuery.queryKey) ?? overview;
-      changeEdits((now) =>
-        mapEdits(now, (edit, id) => editedFields(edit, storedRow(latest, folder.id, id))),
-      );
-    },
-    onSettled: () => setSending(undefined),
-  });
-  const offline = waitingFor(overview, changes);
-  /** The error or the success was about the draft as it was. Not while saving, to see how it ends. */
-  const forgetLast = () => save.isPending || save.reset();
-  const set = (deviceId: string, patch: RowEdit) => {
-    forgetLast();
-    changeEdits((now) => ({
-      ...now,
-      [deviceId]: editedFields(
-        { ...now[deviceId], ...patch },
-        stored(deviceId),
-        sending?.[deviceId],
-      ),
-    }));
-  };
+  const rows = useFolderRows(overview, folder, devices);
 
   return (
     <Card aria-label={m.folder_devices_label()} className="@container overflow-hidden">
@@ -152,8 +74,8 @@ export function FolderDevices({
           <DeviceRow
             key={device.id}
             device={device}
-            row={shown(device.id)}
-            onChange={(row) => set(device.id, row)}
+            row={rows.shown(device.id)}
+            onChange={(row) => rows.set(device.id, row)}
             status={shareStatus(device, live, folder.id, overview.revision)}
             files={explainable(live, folder.id, device) ? folder : undefined}
             placeholder={defaultPath(folder.label)}
@@ -167,30 +89,14 @@ export function FolderDevices({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-5 py-3 text-xs text-muted-foreground">
         <span>{m.folder_new_path_hint()}</span>
         <div className="flex items-center gap-3">
-          <ErrorNote error={save.error} className="text-xs" />
-          <DoneNote
-            text={save.isSuccess && changes.length === 0 ? save.variables.done : undefined}
-            className="text-xs"
-          />
-          {changes.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                forgetLast();
-                changeEdits(() => ({}));
-              }}
-            >
+          <ErrorNote error={rows.error} className="text-xs" />
+          <DoneNote text={rows.done} className="text-xs" />
+          {rows.changed && (
+            <Button variant="outline" size="sm" onClick={rows.discard}>
               {m.matrix_discard()}
             </Button>
           )}
-          <Button
-            size="sm"
-            disabled={changes.length === 0 || sending !== undefined}
-            onClick={() =>
-              save.mutate({ changes, edits, done: appliedText(changes.length, offline) })
-            }
-          >
+          <Button size="sm" disabled={!rows.changed || rows.sending} onClick={rows.save}>
             {m.save()}
           </Button>
         </div>
