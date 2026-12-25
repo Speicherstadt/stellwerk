@@ -61,6 +61,9 @@ impl Client {
     pub fn new(base: Url, api_key: impl Into<String>) -> Self {
         let http = reqwest::Client::builder()
             .timeout(REQUEST_TIMEOUT)
+            // Syncthing läuft auf diesem Rechner; ein Proxy aus der Umgebung (`HTTP_PROXY`) käme
+            // nicht hin und sähe den API-Schlüssel.
+            .no_proxy()
             .build()
             .expect("an HTTP client with a timeout builds like the default one");
         Self {
