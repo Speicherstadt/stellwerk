@@ -21,7 +21,7 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 | `--public-url` (`STELLWERK_PUBLIC_URL`) | – | the address the devices use for the web port, e.g. `https://sync.example.org`; announced in the LAN |
 | `--lan-pairing` (`STELLWERK_LAN_PAIRING`) | `true` | announce the server via mDNS and let devices without a code wait for approval; `false` turns both off |
 | `--syncthing` (`STELLWERK_SYNCTHING`) | download the pinned release | use this Syncthing binary instead (the image sets `/opt/syncthing/syncthing`) |
-| `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
+| `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; the first certificate in the file is served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
 | `--webhook-url` (`STELLWERK_WEBHOOK_URL`) | – | send a notice to this `http`/`https` address on a new conflict, an error applying the configuration on a device, a device away too long, many files deleted at once and a server running out of space ([Webhook](#webhook)) |
 | `--webhook-away-hours` (`STELLWERK_WEBHOOK_AWAY_HOURS`) | `72` | how long a device may be offline before the webhook reports it |
 | `--version`, `--help` | | |

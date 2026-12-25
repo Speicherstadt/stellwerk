@@ -216,7 +216,12 @@ and one for the hub, as pure functions. The topology is a star:
 - a phone without an agent gets no desired state either, only the hub's side: it is a peer of the
   hub and in the folders it has;
 - a Syncthing device ID is one peer, even if two devices report it; the store rejects a device
-  whose Syncthing ID already belongs to another.
+  whose Syncthing ID already belongs to another;
+- two devices that an older version stored with one ID in different spellings are one peer with the
+  folders of both, and the activity log says so;
+- a device whose stored Syncthing ID is invalid is left out on the hub, so that Syncthing does not
+  refuse the folders it shares with others. IDs are checked and stored in their normal form
+  whenever an agent signs in (`crates/engine/src/device_id.rs`).
 
 ## Devices without an agent { #ohne-agent }
 
@@ -575,7 +580,8 @@ stop before it removes `status.json`.
 | `monitor` | event stream, folder status, completion of other devices, incoming changes |
 | `files` | conflict copies and versions in a folder on disk: find, parse, resolve, archive, keep a copy |
 | `out_of_sync` | the files that keep a folder from being complete on this device; revert after keeping a copy of each local change |
-| `peers` | other Syncthings as this one sees them: connections, devices that knocked, device ID check |
+| `peers` | other Syncthings as this one sees them: connections, devices that knocked, device ID check by Syncthing |
+| `device_id` | pure function: checks a device ID and gives its normal form, without asking Syncthing |
 
 ### Reconciler { #reconciler }
 
