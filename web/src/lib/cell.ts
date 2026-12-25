@@ -60,7 +60,7 @@ export function cellState(
     !changed &&
     mode !== "off" &&
     invitation(live, folder.id, device.id) === "offered";
-  const state = settled ? standing(live, folder.id, device) : "known";
+  const state = settled ? standing(live, folder.id, device, overview.revision) : "known";
   const setup = state === "setup" && !invited;
   // While the state is still loading the folder's own badge says so, once instead of in every cell.
   const unknown = state === "unknown" && live !== undefined;

@@ -111,7 +111,7 @@ export function deviceState(
     return { tone: "info", text: m.badge_running_percent({ percent }), rank: 1 };
   }
   const standings = sharesOfDevice(overview, device.id).map((s) =>
-    standing(live, s.folderId, device),
+    standing(live, s.folderId, device, overview.revision),
   );
   if (standings.includes("unknown")) return { tone: "neutral", text: unknownText(live), rank: 1 };
   if (standings.includes("setup")) return { tone: "info", text: m.badge_setup(), rank: 1 };

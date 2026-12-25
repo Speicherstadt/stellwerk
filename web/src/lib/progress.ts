@@ -43,13 +43,31 @@ export function syncProgress(live: Live | undefined, folderId: string, deviceId:
  */
 export type Standing = "unknown" | "setup" | "known";
 
-export function standing(live: Live | undefined, folderId: string, device: Device): Standing {
+export function standing(
+  live: Live | undefined,
+  folderId: string,
+  device: Device,
+  revision: number,
+): Standing {
   if (!live || !hubReports(live)) return "unknown";
   const share = completion(live, folderId, device.id);
   // `unknown`: not connected to the hub, and nothing about the folder ever came from it.
   const taken = share !== undefined && share.share !== "offered" && share.share !== "unknown";
-  if (taken) return "known";
+  if (taken || hasEmpty(live, folderId, device, revision)) return "known";
   return device.online ? "setup" : "unknown";
+}
+
+/**
+ * Whether a device that is offline took a folder without files. The hub's Syncthing forgets that when
+ * the connection ends, and says `unknown`, as nothing ever came from it; the device itself
+ * reported the folder, or has applied the configuration that has it. A phone does neither.
+ */
+function hasEmpty(live: Live, folderId: string, device: Device, revision: number): boolean {
+  if (!device.managed || device.online) return false;
+  const share = completion(live, folderId, device.id);
+  const empty = live.hub.folders[folderId]?.globalFiles === 0 && share?.needItems === 0;
+  const reported = live.devices[device.id]?.folders[folderId] !== undefined;
+  return share?.share === "unknown" && empty && (reported || (device.appliedRev ?? -1) >= revision);
 }
 
 /** Whether the server has asked its Syncthing since it started. */

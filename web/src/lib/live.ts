@@ -97,7 +97,12 @@ export function unwatched(overview: Overview, live: Live | undefined, folderId: 
  * What still runs in a folder: a device receiving, the hub at work or lacking files, a device that
  * has not taken the folder yet.
  */
-function runningBadge(live: Live, folderId: string, online: readonly Device[]): Badge | undefined {
+function runningBadge(
+  live: Live,
+  folderId: string,
+  online: readonly Device[],
+  revision: number,
+): Badge | undefined {
   const percents = online
     .map((d) => syncProgress(live, folderId, d.id)?.percent ?? 100)
     .filter((p) => p < 100);
@@ -111,7 +116,7 @@ function runningBadge(live: Live, folderId: string, online: readonly Device[]): 
   }
   const missing = hubMissing(hub);
   if (missing > 0) return { tone: "info", text: hubMissingText(missing) };
-  const taking = online.filter((d) => standing(live, folderId, d) === "setup");
+  const taking = online.filter((d) => standing(live, folderId, d, revision) === "setup");
   if (hub && taking.length === 0) return undefined;
   const onlyPhones = taking.length > 0 && taking.every((d) => !d.managed);
   return { tone: "info", text: onlyPhones ? m.device_state_invited() : m.badge_setup() };
@@ -123,11 +128,14 @@ export const hubMissingText = (missing: number) =>
     m.badge_hub_missing_other({ count: formatCount(missing) }),
   );
 
-/** Whether a device that is offline lacks something of the folder, as far as anyone knows. */
+/**
+ * Whether a device that is offline lacks something of the folder, as far as anyone knows. Not that
+ * it has yet to hear of the current revision: that may be about any other folder.
+ */
 const isBehind = (overview: Overview, live: Live, folderId: string, device: Device) =>
-  isWaiting(device, overview.revision) ||
-  standing(live, folderId, device) !== "known" ||
-  (syncProgress(live, folderId, device.id)?.missing ?? 0) > 0;
+  standing(live, folderId, device, overview.revision) !== "known" ||
+  // Below 100 % with nothing to fetch, deletions are left.
+  (syncProgress(live, folderId, device.id)?.percent ?? 100) < 100;
 
 /**
  * The badge next to a folder: conflicts, error, a device keeping its own version, running with
@@ -160,6 +168,7 @@ export function folderBadge(overview: Overview, live: Live | undefined, folderId
     live,
     folderId,
     devices.filter((d) => d.online),
+    overview.revision,
   );
   if (running) return running;
   if (devices.length === 0) return { tone: "neutral", text: m.badge_server_only() };
@@ -239,12 +248,20 @@ export function deviceSummary(overview: Overview, live: Live | undefined, device
     );
   }
   const shares = sharesOfDevice(overview, device.id);
-  const unclear = shares.filter((s) => standing(live, s.folderId, device) !== "known").length;
-  const unknown = shares.some((s) => standing(live, s.folderId, device) === "unknown");
+  const unclear = shares.filter(
+    (s) => standing(live, s.folderId, device, overview.revision) !== "known",
+  ).length;
+  const unknown = shares.some(
+    (s) => standing(live, s.folderId, device, overview.revision) === "unknown",
+  );
   const waiting = waitingChanges(overview, live, device.id);
   const count = formatCount(waiting);
   if (!device.online) {
-    if (waiting === 0) return unknown ? unknownText(live) : m.device_all_on_server();
+    if (waiting === 0) {
+      if (unknown) return unknownText(live);
+      const deletions = deviceProgress(overview, live, device.id) !== undefined;
+      return deletions ? m.device_deletions_waiting() : m.device_all_on_server();
+    }
     return byCount(waiting, m.device_waiting_one, () => m.device_waiting_other({ count }));
   }
   const percent = deviceProgress(overview, live, device.id);
@@ -314,8 +331,9 @@ export function shareStatus(
         m.share_offline_waiting_other({ count }),
       );
     }
+    if (done && done.percent < 100) return m.share_offline_deletions();
     if (isWaiting(device, revision)) return m.share_waiting_online();
-    if (standing(live, folderId, device) !== "known") {
+    if (standing(live, folderId, device, revision) !== "known") {
       return live ? m.share_offline_unknown() : "…";
     }
     return m.share_offline_complete();
@@ -335,7 +353,7 @@ export function shareStatus(
       local,
     );
   }
-  const state = standing(live, folderId, device);
+  const state = standing(live, folderId, device, revision);
   if (state === "unknown") return unknownText(live);
   if (state === "setup") return m.share_setup();
   // Nothing to fetch, but changes of its own the others lack: not "in sync".

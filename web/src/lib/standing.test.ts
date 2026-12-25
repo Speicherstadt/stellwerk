@@ -154,8 +154,6 @@ describe("a device that is offline", () => {
     expect(folderBadge(overview, liveWith({ completion: { laptop: behind } }), "music").text).toBe(
       "Wartet auf 1 Gerät",
     );
-    const old = music({ laptop: { ...away, appliedRev: REVISION - 1 } });
-    expect(folderBadge(old.overview, liveWith(), "music").text).toBe("Wartet auf 1 Gerät");
   });
 
   it("is not called complete when nothing ever came from it", () => {
@@ -165,6 +163,50 @@ describe("a device that is offline", () => {
     expect(shareStatus(device("laptop"), live, "music", REVISION)).toBe(
       "Offline · Stand unbekannt",
     );
+  });
+
+  it("does not hold up a folder it has in full with a new revision, as after any rename", () => {
+    const { overview } = music({ laptop: { ...away, appliedRev: REVISION - 1 } });
+    expect(folderBadge(overview, liveWith(), "music").text).toBe("Synchron");
+    const filter = { search: "", unsettled: true };
+    expect(filterFolders(overview, liveWith(), filter)).toHaveLength(0);
+  });
+
+  it("does not make the folder in sync while only deletions are left (Syncthing: 95 %)", () => {
+    const { overview, device } = music({ laptop: away });
+    const deletions: Completion = { percent: 95, needBytes: 0, needItems: 0, share: "accepted" };
+    const live = liveWith({ completion: { laptop: deletions } });
+    expect(folderBadge(overview, live, "music").text).toBe("Wartet auf 1 Gerät");
+    expect(shareStatus(device("laptop"), live, "music", REVISION)).toBe(
+      "Offline · Löschungen stehen aus",
+    );
+    expect(deviceSummary(overview, live, device("laptop"))).toBe("Löschungen stehen aus");
+  });
+
+  describe("and took a folder without files (Syncthing says `unknown` once it is gone)", () => {
+    const unknown: Completion = { percent: 100, needBytes: 0, needItems: 0, share: "unknown" };
+    const empty = { globalFiles: 0, globalBytes: 0 };
+    const live = liveWith({ hub: empty, own: empty, completion: { laptop: unknown } });
+    const forgotten: Live = { ...live, devices: {} };
+
+    it.each([
+      ["it reported the folder", live, REVISION - 1],
+      ["it applied the revision, and the server restarted since", forgotten, REVISION],
+    ])("has everything: %s", (_why, state, appliedRev) => {
+      const { overview, device } = music({ laptop: { ...away, appliedRev } });
+      expect(folderBadge(overview, state, "music").text).toBe("Synchron");
+      expect(deviceSummary(overview, state, device("laptop"))).toBe("Alles liegt auf dem Server");
+      expect(shareStatus(device("laptop"), live, "music", appliedRev)).toBe(
+        "Offline · vollständig",
+      );
+    });
+
+    it("is waited for when it may never have heard of the folder, or is a phone", () => {
+      const late = music({ laptop: { ...away, appliedRev: REVISION - 1 } });
+      expect(folderBadge(late.overview, forgotten, "music").text).toBe("Wartet auf 1 Gerät");
+      const phone = music({ laptop: { ...away, managed: false } });
+      expect(folderBadge(phone.overview, live, "music").text).toBe("Wartet auf 1 Gerät");
+    });
   });
 });
 
