@@ -1,8 +1,8 @@
 import type { Device, Folder, Live, Overview } from "../api/types";
 import { m } from "../paraglide/messages.js";
-import { keepsOwn, syncProgress } from "./live";
 import { type CellMode, cellMode, type Draft, isWaiting, storedMode } from "./matrix";
 import { invitation } from "./phones";
+import { keepsOwn, standing, syncProgress } from "./progress";
 import { hasReason } from "./why";
 
 // What one folder on one device shows, in the matrix on a wide screen and in its cards on a
@@ -23,6 +23,8 @@ export type CellState = {
   keeps: boolean;
   /** A phone has not accepted the folder in its app yet. */
   invited: boolean;
+  /** The device is online and has not taken the folder yet. */
+  setup: boolean;
   /** The label's text, if any. */
   badge: string | undefined;
 };
@@ -57,17 +59,19 @@ export function cellState(
     !changed &&
     mode !== "off" &&
     invitation(live, folder.id, device.id) === "offered";
-  const badge =
-    progress !== undefined
-      ? m.matrix_progress({ percent: progress })
-      : own
-        ? m.matrix_local_changes()
-        : waiting
-          ? m.matrix_waiting()
-          : invited
-            ? m.matrix_invited()
-            : undefined;
-  return { mode, changed, waiting, progress, own, keeps, invited, badge };
+  const state = settled ? standing(live, folder.id, device) : "known";
+  const setup = state === "setup" && !invited;
+  // While the state is still loading the folder's own badge says so, once instead of in every cell.
+  const unknown = state === "unknown" && live !== undefined;
+  const badge = () => {
+    if (progress !== undefined) return m.matrix_progress({ percent: progress });
+    if (own) return m.matrix_local_changes();
+    if (waiting) return m.matrix_waiting();
+    if (invited) return m.matrix_invited();
+    if (setup) return m.matrix_setup();
+    return unknown ? m.matrix_unknown() : undefined;
+  };
+  return { mode, changed, waiting, progress, own, keeps, invited, setup, badge: badge() };
 }
 
 /** Whether the label leads to the files: progress below 100 % or changes of its own. */

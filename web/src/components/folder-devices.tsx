@@ -7,10 +7,19 @@ import { overviewQuery, refresh } from "../backend/queries";
 import { onlyEdits, withoutSent } from "../lib/drafts";
 import { errorMessage } from "../lib/errors";
 import { deviceStatus, nowSeconds } from "../lib/format";
-import { folderSize, shareStatus, syncProgress } from "../lib/live";
+import {
+  failureText,
+  folderSize,
+  hubMissingText,
+  shareStatus,
+  syncProgress,
+  unknownText,
+} from "../lib/live";
 import { type CellMode, matrixDevices, storedMode } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
+import { failure, hubMissing } from "../lib/progress";
+import { shareOf } from "../lib/share-index";
 import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
@@ -33,7 +42,7 @@ type Row = { mode: CellMode; path: string };
 
 const storedRow = (overview: Overview, folderId: string, deviceId: string): Row => ({
   mode: storedMode(overview, folderId, deviceId),
-  path: overview.shares.find((s) => s.folderId === folderId && s.deviceId === deviceId)?.path ?? "",
+  path: shareOf(overview, folderId, deviceId)?.path ?? "",
 });
 
 /** Every device's edit after `change`; devices without one left are dropped. */
@@ -189,6 +198,16 @@ function explainable(live: Live | undefined, folderId: string, device: Device): 
   return done !== undefined && hasReason(done.percent, done.localChanges);
 }
 
+/** The hub's own copy: complete, or what is wrong with it. */
+function hubStatus(live: Live | undefined, folderId: string): string {
+  const hub = live?.hub.folders[folderId];
+  if (!hub) return unknownText(live);
+  const failed = failure(hub);
+  if (failed) return m.share_error({ error: failureText(failed) });
+  const missing = hubMissing(hub);
+  return missing > 0 ? hubMissingText(missing) : m.folder_hub_copy();
+}
+
 function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
   const size = folderSize(live, folder.id);
   return (
@@ -215,7 +234,7 @@ function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
         value={`folders/${folder.syncthingFolderId}`}
       />
       <span className="text-[13px] text-muted-foreground">
-        {m.folder_hub_copy()}
+        {hubStatus(live, folder.id)}
         {size ? ` · ${size}` : ""}
       </span>
     </div>
