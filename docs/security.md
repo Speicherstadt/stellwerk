@@ -71,7 +71,8 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
   `Origin` names a different host, even another subdomain of the same domain, where the browser
   still sends the `SameSite=Strict` cookie; behind a proxy, `X-Forwarded-Host` counts as the own
   host, and where the proxy sends `X-Forwarded-Proto`, a page over another scheme (`http` next to
-  `https`) is refused too.
+  `https`) is refused too; `wss` and `ws`, which Traefik sends for a WebSocket, count as `https`
+  and `http`.
 - Behind a TLS proxy, the cookie only gets `Secure` if the proxy sets
   `X-Forwarded-Proto: https` (the examples in
   [Installation](installation.md#reverse-proxy-and-tls) do).

@@ -65,7 +65,8 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 applies; `message` is one English sentence to show as it is. The body holds names, never file
 contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
 down or slow holds nothing up, and the failure goes to the log (without the address, which may
-carry a token). What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away and a disk that is still nearly full are reported again.
+carry a token). A receiver that redirects with 307 or 308 gets the notice at the new address; any
+other redirect would drop its contents, so it counts as a failure. What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away and a disk that is still nearly full are reported again.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 

@@ -279,7 +279,8 @@ token the tools of its scope. A request with an `Origin` from another host is re
 | `tools` | the tools with their annotations (`readOnlyHint`, `destructiveHint`) and what each calls on the server |
 | `schemas` | the JSON schemas of the tools' arguments |
 | `activity` | the activity feed for `list_activity`, with device and folder names |
-| `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share), and a description with the folder's size |
+| `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share) |
+| `describe` | the draft in sentences, with the folder's size and how long the server keeps its versions |
 
 `preview_shares` and `apply_shares` take the same draft: cells of folder, device, mode
 (`sendReceive`, `sendOnly`, `receiveOnly`, `off`) and an optional path. The preview runs the same
@@ -364,6 +365,11 @@ so do events that Syncthing dropped and about 30 seconds without a full read: co
 - Changes to shares, folders, devices (renamed, blocked, removed) and API tokens are logged with the
   name of the API token that made them, `null` for the browser (`crates/zentrale/src/audit.rs`); more than five shares at once are one entry with their
   number.
+- Also logged are a copy deleted on the server, a device that gave up its own changes, an agent
+  update and a new pairing code (without the code).
+- What the hub's Syncthing refuses three times in a row is logged as an error on the server, each
+  error once until the hub has fully reached its desired state again, at most 21 entries, and once
+  more after a restart (`crates/zentrale/src/hub_troubles.rs`).
 - The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
   cut to 1,000 characters, at most 20 of a device's current errors are listed one by one plus one
   line with the number of the others, and every 100th entry removes everything older than a year or

@@ -5,10 +5,13 @@ use std::time::Duration;
 
 use stellwerk_engine::Client;
 use stellwerk_engine::monitor::{self, Snapshot};
+use stellwerk_protocol::messages::ApplyError;
 use stellwerk_protocol::status::RemoteChange;
 use tokio::sync::{mpsc, watch};
 
+use crate::activity::readable;
 use crate::app::App;
+use crate::hub_troubles::Troubles;
 use crate::live::{Counted, summarize_changes};
 use crate::webhook::{self, Event};
 use crate::{desired, phones, store};
@@ -30,9 +33,10 @@ const MAX_RETRY: Duration = Duration::from_secs(60);
 pub async fn run(app: App, client: Client) {
     let mut revisions = app.revisions();
     let mut retry = None;
+    let mut troubles = Troubles::default();
     loop {
         revisions.borrow_and_update();
-        retry = next_retry(retry, reconcile(&app, &client).await);
+        retry = next_retry(retry, reconcile(&app, &client, &mut troubles).await);
         let changed = match retry {
             None => revisions.changed().await,
             Some(delay) => tokio::select! {
@@ -56,7 +60,7 @@ fn next_retry(previous: Option<Duration>, succeeded: bool) -> Option<Duration> {
 }
 
 /// Brings the hub to its desired state; `false` when anything failed.
-async fn reconcile(app: &App, client: &Client) -> bool {
+async fn reconcile(app: &App, client: &Client, troubles: &mut Troubles) -> bool {
     let config = match app.store().config().await {
         Ok(config) => config,
         Err(err) => {
@@ -75,10 +79,25 @@ async fn reconcile(app: &App, client: &Client) -> bool {
                 calls = outcome.calls.len(),
                 "hub reconciled"
             );
-            outcome.failures.is_empty()
+            let errors: Vec<ApplyError> = outcome
+                .failures
+                .iter()
+                .map(|failure| ApplyError {
+                    folder: failure.call.folder().map(str::to_string),
+                    // Der Ordner und seine Muster scheitern oft am selben Grund: ein Eintrag.
+                    message: readable(&failure.error.to_string()).to_string(),
+                })
+                .collect();
+            troubles.hub(app, &errors, &config.folders).await;
+            errors.is_empty()
         }
         Err(err) => {
             tracing::error!(%err, "could not reconcile the hub");
+            let error = ApplyError {
+                folder: None,
+                message: err.to_string(),
+            };
+            troubles.hub(app, &[error], &config.folders).await;
             false
         }
     }

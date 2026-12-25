@@ -96,7 +96,10 @@ pub struct Notice {
 
 impl Webhook {
     pub fn new(settings: Settings) -> anyhow::Result<Self> {
-        let client = reqwest::Client::builder().timeout(SEND_TIMEOUT).build()?;
+        let client = reqwest::Client::builder()
+            .timeout(SEND_TIMEOUT)
+            .redirect(keeping_the_notice())
+            .build()?;
         Ok(Self { settings, client })
     }
 
@@ -109,6 +112,10 @@ impl Webhook {
                 .await
                 .and_then(reqwest::Response::error_for_status)
             {
+                Ok(answer) if answer.status().is_redirection() => {
+                    let status = answer.status();
+                    tracing::warn!(event = ?notice.event, %status, "webhook failed: the receiver redirects; set the address it redirects to");
+                }
                 Ok(_) => tracing::debug!(event = ?notice.event, "webhook sent"),
                 Err(err) => {
                     tracing::warn!(event = ?notice.event, err = %without_url(&err), "webhook failed");
@@ -116,6 +123,22 @@ impl Webhook {
             }
         });
     }
+}
+
+/// So vielen Weiterleitungen folgt eine Meldung höchstens.
+const MAX_REDIRECTS: usize = 5;
+
+/// Folgt nur 307 und 308: Bei 301 bis 303 wird aus dem POST ein GET ohne Inhalt (reqwest,
+/// `redirect.rs`), und die Meldung ginge still verloren.
+fn keeping_the_notice() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let keeps = matches!(attempt.status().as_u16(), 307 | 308);
+        if keeps && attempt.previous().len() <= MAX_REDIRECTS {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
 }
 
 /// The error without the address, which may carry a token in its path or query.
