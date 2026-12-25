@@ -10,7 +10,7 @@ use stellwerk_protocol::status::SyncState;
 
 use crate::live::LiveView;
 use crate::model::{Config, Device, Folder, Share};
-use crate::share_paths::collision;
+use crate::share_paths::refusal;
 use crate::store::{ShareChange, default_path};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -244,7 +244,7 @@ pub fn plan(
             ));
         }
     }
-    match collision(
+    match refusal(
         &config.devices,
         &config.folders,
         &config.shares,
