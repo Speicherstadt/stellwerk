@@ -4,7 +4,7 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use sha2::{Digest, Sha256};
+use stellwerk_protocol::sha256_hex;
 
 use crate::error::{Error, Result, io_at};
 use crate::pin::{ArchiveKind, Asset, asset_for};
@@ -58,7 +58,7 @@ async fn fetch(url: &str, stall: Duration) -> Result<Vec<u8>> {
 
 /// Fails unless `data` has the expected SHA-256 (lower-case hex).
 pub fn check_sha256(asset: &str, data: &[u8], expected: &str) -> Result<()> {
-    let actual = hex(&Sha256::digest(data));
+    let actual = sha256_hex(data);
     if actual == expected {
         Ok(())
     } else {
@@ -68,10 +68,6 @@ pub fn check_sha256(asset: &str, data: &[u8], expected: &str) -> Result<()> {
             actual,
         })
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The binary and the license from the archive, by file name.
