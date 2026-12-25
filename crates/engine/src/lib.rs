@@ -10,6 +10,7 @@
 //! - [`device_id`] checks device IDs and gives their normal form.
 //! - [`out_of_sync`] lists the files that keep a folder from being complete, and reverts.
 //! - [`files`] finds and resolves conflict copies and archives versions in a folder on disk.
+//! - [`home`] resolves `~` in a folder's path as Syncthing does.
 //! - [`ignore`] writes patterns that exclude exactly one path.
 
 pub mod apply;
@@ -18,6 +19,7 @@ pub mod device_id;
 pub mod download;
 pub mod error;
 pub mod files;
+pub mod home;
 pub mod ignore;
 pub mod monitor;
 pub mod out_of_sync;

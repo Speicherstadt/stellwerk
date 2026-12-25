@@ -266,7 +266,7 @@ fn report(hello: &Hello) -> Result<NewDevice, String> {
 fn told(err: StoreError) -> String {
     match err {
         StoreError::NotFound(_) | StoreError::Invalid(_) => err.to_string(),
-        StoreError::Db(_) | StoreError::Migrate(_) => {
+        _ => {
             tracing::error!(%err, "store error while an agent signed in");
             "internal error on the server".to_string()
         }
