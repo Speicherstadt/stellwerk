@@ -51,14 +51,35 @@ async fn some_checks(app: &App, told: &mut Told) {
 async fn the_server_looks_for_stopped_folders_by_itself() {
     let tmp = tempfile::tempdir().unwrap();
     let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
-    let folders = [app.store().create_folder("Fotos", now()).await.unwrap()];
-    hub_says(&app, &folders, Some("folder path missing"));
+    let mut folders = Vec::new();
     let watching = tokio::spawn(stopped::watch(app.clone(), EVERY));
-    wait_for("the entry", || async {
-        logged(&app, "hub_error").await.pop()
-    })
-    .await;
+    // Der zweite Ordner zeigt, dass es nach der ersten Meldung weitergeht, ohne sie zu wiederholen.
+    for (n, label) in ["Fotos", "Musik"].into_iter().enumerate() {
+        folders.push(app.store().create_folder(label, now()).await.unwrap());
+        hub_says(&app, &folders, Some("folder path missing"));
+        let entries = wait_for("the entry", || async {
+            let entries = logged(&app, "hub_error").await;
+            let last = Some(&folders[n].id);
+            entries
+                .iter()
+                .any(|e| e.folder_id.as_ref() == last)
+                .then_some(entries)
+        })
+        .await;
+        assert_eq!(entries.len(), n + 1, "{entries:?}");
+    }
     watching.abort();
+}
+
+#[tokio::test]
+async fn a_folder_stopped_only_once_seen_is_not_told() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
+    let folders = [app.store().create_folder("Fotos", now()).await.unwrap()];
+    let mut told = Told::default();
+    hub_says(&app, &folders, Some("folder path missing"));
+    stopped::check(&app, &mut told).await.unwrap();
+    assert!(logged(&app, "hub_error").await.is_empty());
 }
 
 #[tokio::test]
