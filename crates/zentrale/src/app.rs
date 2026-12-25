@@ -157,9 +157,10 @@ impl App {
     pub async fn changed(&self) -> Result<()> {
         let revision = self.inner.store.revision().await?;
         self.inner.revision.send_if_modified(|current| {
-            let modified = *current != revision;
-            *current = revision;
-            modified
+            // Eine spätere Änderung kann ihre Nummer schon gemeldet haben.
+            let newer = revision > *current;
+            *current = revision.max(*current);
+            newer
         });
         self.tick();
         Ok(())
