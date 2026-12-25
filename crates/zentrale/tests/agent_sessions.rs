@@ -28,7 +28,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-const SYNCTHING_ID: &str = "LAPTOP";
+const SYNCTHING_ID: &str = "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2";
 
 /// Eine Zentrale mit der Datenbank in `dir`, ohne Syncthing dahinter.
 async fn serve(dir: &Path) -> (App, SocketAddr) {
