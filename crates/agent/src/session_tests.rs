@@ -97,7 +97,8 @@ async fn a_silent_zentrale_counts_as_lost() {
 }
 
 /// Eine Meldung, größer als alle Puffer, an eine Zentrale, die nicht liest: Das Senden hängt, und
-/// die Frist für das Schweigen muss trotzdem gelten.
+/// die Frist für das Schweigen muss trotzdem gelten. Windows nimmt die eine Meldung ganz an, dort
+/// endet die Sitzung an der Frist des Lesens.
 #[tokio::test]
 async fn a_zentrale_that_takes_nothing_counts_as_lost() {
     use stellwerk_protocol::status::FolderStatus;
@@ -142,7 +143,33 @@ async fn a_zentrale_that_takes_nothing_counts_as_lost() {
     let how = ended
         .expect("the session noticed that nothing goes out")
         .how;
-    assert!(how.unwrap_err().to_string().contains("took nothing"));
+    assert!(how.is_err());
+}
+
+/// Auch Windows nimmt nichts mehr an, sobald sein Puffer voll ist: Dann gilt die Frist des Sendens.
+#[tokio::test]
+async fn sending_to_a_zentrale_that_takes_nothing_has_a_limit() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let _unread = tokio_tungstenite::accept_async(stream).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    });
+    let (socket, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+    let (sink, _stream) = futures_util::StreamExt::split(socket);
+    let mut outgoing = Outgoing::new(sink, QUICK.silence);
+    let sending = async {
+        loop {
+            let frame = Message::text("f".repeat(16 << 20));
+            if let Err(err) = outgoing.frame(frame).await {
+                return err;
+            }
+        }
+    };
+    let ended = tokio::time::timeout(Duration::from_secs(20), sending).await;
+    let err = ended.expect("sending gave up").to_string();
+    assert!(err.contains("took nothing"), "{err}");
 }
 
 /// Takes the connection and never answers the WebSocket handshake, like a proxy whose Zentrale
