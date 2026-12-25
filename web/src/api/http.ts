@@ -111,11 +111,20 @@ const folderFilesApi = (
       .then((reverted) => reverted.backups),
 });
 
+/**
+ * By how many seconds the browser's clock is ahead of the server's, from an answer's `Date`; 0
+ * without one, and for the second or so that only the rounding and the way here make.
+ */
+function clockAhead(date: string | null): number {
+  const ahead = date ? Math.round((Date.now() - Date.parse(date)) / 1000) : 0;
+  return Math.abs(ahead) > 2 ? ahead : 0;
+}
+
 /** The real Zentrale. Remembers the CSRF token from the session for every change. */
 export function httpApi(): Api {
   let csrfToken: string | undefined;
 
-  const request: Request = async (method, path, body) => {
+  const send = async (method: string, path: string, body?: unknown) => {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -127,8 +136,9 @@ export function httpApi(): Api {
     });
     const json = parseJson(await response.text());
     if (!response.ok) throw new ApiError(response.status, errorText(json) ?? response.statusText);
-    return json;
+    return { json, clockAhead: clockAhead(response.headers.get("Date")) };
   };
+  const request: Request = async (method, path, body) => (await send(method, path, body)).json;
 
   const remember = (session: Session): Session => {
     csrfToken = session.csrfToken;
@@ -175,7 +185,12 @@ export function httpApi(): Api {
         "GET",
         `/api/devices/${encodeURIComponent(deviceId)}/browse?path=${encodeURIComponent(path)}`,
       ).then(parsed(directorySchema)),
-    createEnrollment: () => request("POST", "/api/enrollments").then(parsed(enrollmentSchema)),
+    createEnrollment: async () => {
+      const { json, clockAhead } = await send("POST", "/api/enrollments");
+      const enrollment = enrollmentSchema.parse(json);
+      // By the browser's clock, which the page counts down with.
+      return { ...enrollment, expiresAt: enrollment.expiresAt + clockAhead };
+    },
     enrollmentStatus: (code) =>
       request("POST", "/api/enrollments/status", { code }).then(parsed(enrollmentStatusSchema)),
     approveWaiting: async (fingerprint) => {
