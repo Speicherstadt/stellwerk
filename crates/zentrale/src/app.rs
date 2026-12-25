@@ -58,8 +58,12 @@ struct Inner {
     waiting: Mutex<Waiting>,
     /// Syncthing IDs of removed computers the hub has yet to turn away.
     turned_away: Mutex<BTreeSet<String>>,
-    /// Failed logins in a row; held while a password is checked, so checks run one at a time.
-    login_failures: tokio::sync::Mutex<u32>,
+    /// Falsche Anmeldungen in Folge; gesperrt, solange ein Passwort geprüft wird, damit die
+    /// Prüfungen einzeln laufen.
+    login_failures: Arc<tokio::sync::Mutex<u32>>,
+    /// Gesperrt, solange eine falsche Anmeldung ihre Strafzeit wartet, damit die Strafzeiten
+    /// nacheinander laufen.
+    login_penalty: tokio::sync::Mutex<()>,
     /// The private CA devices are told to trust, set once at start.
     ca: OnceLock<Ca>,
     webhook: OnceLock<Webhook>,
@@ -85,7 +89,8 @@ impl App {
                 lan_pairing: AtomicBool::new(false),
                 waiting: Mutex::default(),
                 turned_away: Mutex::default(),
-                login_failures: tokio::sync::Mutex::default(),
+                login_failures: Arc::default(),
+                login_penalty: tokio::sync::Mutex::default(),
                 ca: OnceLock::new(),
                 webhook: OnceLock::new(),
             }),
@@ -160,9 +165,14 @@ impl App {
         Ok(())
     }
 
-    /// Failed logins in a row. Lock it around checking a password.
-    pub fn login_failures(&self) -> &tokio::sync::Mutex<u32> {
+    /// Falsche Anmeldungen in Folge. Sperren, solange ein Passwort geprüft wird.
+    pub fn login_failures(&self) -> &Arc<tokio::sync::Mutex<u32>> {
         &self.inner.login_failures
+    }
+
+    /// Sperren, solange eine falsche Anmeldung ihre Strafzeit wartet.
+    pub fn login_penalty(&self) -> &tokio::sync::Mutex<()> {
+        &self.inner.login_penalty
     }
 
     /// Something the UI shows changed.
