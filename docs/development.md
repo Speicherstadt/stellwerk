@@ -126,11 +126,11 @@ discovery, no relays.
 | `ci.yml` | every push to `main` and every pull request (not for changes only to docs, skills or `.github/werkbank.json`) | Rust: fmt, clippy and tests (`cargo nextest`, each test in its own process, all at once) on Linux, Windows and macOS, then the service smoke test with the agent the tests built; web checks; `bun checks`; E2E in the Playwright image; the Docker image is built, started and used in a browser (`test:real`). A pull request runs only what it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust (unless it is `contract.json`), one only in `crates/` skips the UI checks, and the image is built only if `docker/`, a lockfile, a `package.json`, `e2e/real` or `ci.yml` itself changed |
 | `pr-regeln.yml` | every pull request, drafts too | the pull request rules from the [Werkbank](https://github.com/Speicherstadt/werkbank), configured in `.github/werkbank.json`: title, references to issues, new dependencies, skills, hints about long functions, grown files, code without docs and fix without test ([Contributing](mitwirken.md#automatische-pruefungen)); `pr-regeln-kommentar.yml` posts the result as a comment |
 | `board.yml`, `uebernehmen.yml` | issues and pull requests | move the cards on the board and handle `/übernehmen` and `/freigeben` ([Contributing](mitwirken.md#etwas-uebernehmen)); without a board in `.github/werkbank.json` they do nothing |
-| `agents.yml` | pushes to `main`, from `release.yml` or by hand | the agent for each platform; on Windows also the installer and its test for silent install and uninstall; `SHA256SUMS` and the install scripts. On `main` it keeps the release build cache warm, and a broken release build shows up there |
+| `agents.yml` | pushes to `main`, from `release.yml` or by hand | the agent for each platform; on Windows also the installer and its test (silent install, restart after a crash, renewed task, failed pairing, uninstall); `SHA256SUMS` and the install scripts. On `main` it keeps the release build cache warm, and a broken release build shows up there |
 | `docs.yml` | pushes to `main` and pull requests that change `docs/`, `overrides/`, `mkdocs.yml`, `requirements-docs.txt` or `web/` | builds the docs with [Zensical](https://zensical.org/), the successor of MkDocs Material (`zensical build --strict`; the date under each page is written by `scripts/docs-revision-date` from the last commit of its file, until Zensical can do it itself; the `privacy` plugin downloads fonts and the Mermaid script at build time, so the site loads nothing from third parties) as well as the demo without a server (`bun run build:demo` to `site/demo`); on `main` it publishes both to GitHub Pages |
 | `screenshots.yml` | after each successful release if something the pictures show changed, or by hand: **Actions → Update screenshots** | generates the images in `docs/` from the demo data and commits them |
 | `bump.yml` | by hand: **Actions → Bump version** | bumps the version and tags it, which starts `release.yml` |
-| `release.yml` | a tag `vX.Y.Z`, or by hand | CI, agents, the multi-arch image on Docker Hub and GHCR, the GitHub release with the agents; afterwards it closes the issues merged with `Umgesetzt #…` since the previous version |
+| `release.yml` | a tag `vX.Y.Z`, or by hand | CI, agents, the GitHub release with the agents, then the multi-arch image on Docker Hub and GHCR; afterwards it closes the issues merged with `Umgesetzt #…` since the previous version |
 
 The reusable parts (bump, “tested on main”, Docker release, screenshots) come from
 [firsttris/workflows](https://github.com/firsttris/workflows).
@@ -142,12 +142,13 @@ The reusable parts (bump, “tested on main”, Docker release, screenshots) com
 2. The tag starts `release.yml`, which runs nothing twice. `tested-on-main.yml` from
    firsttris/workflows checks whether CI on `main` was green for the commit before the release
    commit, which only bumps the version; only if not does the release run CI first. The agents are
-   built from the start, alongside the image `tristanteu/stellwerk` and
+   built from the start. Once they are built and the checks passed, the GitHub release gets the agents,
+   the Windows installer, the install scripts and `SHA256SUMS`. Only then the image is published, so
+   `latest` never points to a version whose agents cannot be downloaded: `tristanteu/stellwerk` and
    `ghcr.io/speicherstadt/stellwerk` for `linux/amd64` and `linux/arm64` (tags `x.y.z`, `x.y`,
    `latest`, the description on Docker Hub from the README). The image's build cache is the one the
    CI's Docker job fills, and `cargo-chef` keeps the compiled dependencies in it, so only
-   Stellwerk's own crates are compiled. Finally the GitHub release gets the agents, the Windows
-   installer, the install scripts and `SHA256SUMS`.
+   Stellwerk's own crates are compiled.
 
 Started by hand on `main`, `release.yml` publishes the image only as `edge`, without a release: a
 dry run of publishing.
@@ -159,9 +160,10 @@ token.
 
 The version and the SHA-256 of each platform's archive are in `crates/engine/src/pin.rs`. Renovate
 (`.github/renovate.json5`) opens a pull request for every new Syncthing release; on its branch,
-`syncthing-pin.yml` fills in the checksums from the release's `sha256sum.txt.asc` and starts CI,
-whose integration tests must be green with the new version. By hand: enter the version and the
-checksums and run `cargo test`. Syncthing's sources (`lib/config`, `lib/api`) are the reference for
+`syncthing-pin.yml` checks that Syncthing's release key (`.github/syncthing-release-key.asc`) signed the
+release's `sha256sum.txt.asc`, fills in the checksums from it and starts CI, whose integration tests
+must be green with the new version. By hand: enter the version and the checksums that
+`scripts/verify-syncthing-sums.sh sha256sum.txt.asc` prints, and run `cargo test`. Syncthing's sources (`lib/config`, `lib/api`) are the reference for
 everything the engine relies on.
 
 ## Documentation { #dokumentation }

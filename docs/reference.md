@@ -8,6 +8,7 @@ variables (in parentheses); an option on the command line wins over the variable
 ```text
 stellwerk [OPTIONS]                       start the server (the default)
 stellwerk set-password                    set the admin password
+stellwerk backup <DIR>                    back up the database and the hub's identity to a new directory
 stellwerk healthcheck                     exit 0 if the server at --listen is healthy (/api/health)
 stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR and verify it
 ```
@@ -16,12 +17,12 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 |---|---|---|
 | `--data-dir` (`STELLWERK_DATA`) | `data` (`/data` in the image) | database, hub Syncthing and the hub's copy of every folder; for every command |
 | `--listen` (`STELLWERK_LISTEN`) | `0.0.0.0:8080` | address of the web UI, the API and the agents' WebSocket |
-| `--hub-listen` (`STELLWERK_HUB_LISTEN`) | `tcp://0.0.0.0:22001` | where the hub Syncthing accepts sync connections |
+| `--hub-listen` (`STELLWERK_HUB_LISTEN`) | `tcp://0.0.0.0:22001` | where the hub Syncthing accepts sync connections; applied at every start |
 | `--hub-address` (`STELLWERK_HUB_ADDRESS`) | `tcp://<hostname>:<hub port>` | where the devices reach the hub; set it in a container and behind NAT |
 | `--public-url` (`STELLWERK_PUBLIC_URL`) | – | the address the devices use for the web port, e.g. `https://sync.example.org`; announced in the LAN |
 | `--lan-pairing` (`STELLWERK_LAN_PAIRING`) | `true` | announce the server via mDNS and let devices without a code wait for approval; `false` turns both off |
 | `--syncthing` (`STELLWERK_SYNCTHING`) | download the pinned release | use this Syncthing binary instead (the image sets `/opt/syncthing/syncthing`) |
-| `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
+| `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; the first certificate in the file is served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
 | `--webhook-url` (`STELLWERK_WEBHOOK_URL`) | – | send a notice to this `http`/`https` address on a new conflict, an error applying the configuration on a device, a device away too long, many files deleted at once and a server running out of space ([Webhook](#webhook)) |
 | `--webhook-away-hours` (`STELLWERK_WEBHOOK_AWAY_HOURS`) | `72` | how long a device may be offline before the webhook reports it |
 | `--version`, `--help` | | |
@@ -29,6 +30,11 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 `set-password` stores the password's argon2id hash and logs out every session. At a terminal it
 asks twice and doesn't show what you type; otherwise it reads one line from standard input, e.g.
 `stellwerk set-password <<< 'a long password'`.
+
+`backup` creates the directory, copies the database and the hub's `cert.pem` and `key.pem` into it and
+lets only its owner read them. It works while the server runs, and refuses a directory that exists.
+The files of the folders and the hub's index are not in it
+([Backup and restore](installation.md#sichern-und-wiederherstellen)).
 
 ### Webhook { #webhook }
 
@@ -59,13 +65,15 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 applies; `message` is one English sentence to show as it is. The body holds names, never file
 contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
 down or slow holds nothing up, and the failure goes to the log (without the address, which may
-carry a token). What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away and a disk that is still nearly full are reported again.
+carry a token). A receiver that redirects with 307 or 308 gets the notice at the new address; any
+other redirect would drop its contents, so it counts as a failure. What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away and a disk that is still nearly full are reported again.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 
 | Path | Contents |
 |---|---|
-| `stellwerk.db` | SQLite database: admin, sessions, devices, folders, shares, pairing codes, activity |
+| `stellwerk.db` | SQLite database: admin, sessions, devices, folders, shares, pairing codes, activity; while the server runs also `stellwerk.db-wal` and `stellwerk.db-shm` |
+| `stellwerk.db.schema-<number>` | the database as it was before an update migrated it from this schema ([Going back](installation.md#going-back)) |
 | `hub/` | home of the hub Syncthing: `cert.pem`/`key.pem` (its identity), `config.xml`, index database, `stellwerk-syncthing.log` |
 | `folders/<Syncthing folder ID>/` | the hub's copy of every folder; old versions in `.stversions/` inside it |
 | `syncthing-bin/` | the downloaded and verified Syncthing release |
@@ -123,7 +131,7 @@ agent.
 is given, and starts it. Run it again after moving the binary, or to restart the agent.
 
 On Windows there is a second program, `stellwerk-agent-background.exe`: the same agent without a
-console window, which the task starts at login. It runs `run` and writes its log to `agent.log`.
+console window, which the task starts at login and whenever it doesn't run. It runs `run` and writes its log to `agent.log`.
 
 ### Agent data directory { #agent-data-directory }
 
@@ -142,6 +150,8 @@ By default:
 | `syncthing-bin/` | the downloaded and verified Syncthing release |
 | `agent.log` | the log on macOS and Windows (on Linux it goes to the journal) |
 | `status.json` | the running agent's status for `stellwerk-agent status`; rewritten on every change and once a minute, removed when the agent stops |
+| `agent.lock` | locked while an agent runs, so that no second one starts with this directory |
+| `update.json` | after an update, until the new version has proved itself: the versions and the number of starts |
 | `stop` | written by `service uninstall` to ask a running agent to stop; removed by the agent |
 | `ignore.d/*.list` | exclusions that other programs on this device write (below) |
 
@@ -161,8 +171,12 @@ pattern from the folder's root that matches exactly that path (characters that S
 read specially are escaped, with `\` or `|` on Windows). A path that reaches the folder through a
 link counts as inside it. The pattern goes before the first line with `!` or `#include`, because
 Syncthing stops at the first matching pattern. The agent applies the lists with every desired state
-and rereads them every 10 seconds, so a changed list takes effect without the server; if applying
-fails, it tries again after a pause that grows up to an hour. The lists stay on the device: the
+and rereads them every 10 seconds, so a changed list takes effect without the server, once two
+readings in a row are the same; if applying fails, it tries again after a pause that grows up to an
+hour. While a list cannot be read, the exclusions stay as they were. If the agent has not read the
+lists since it last connected, it changes nothing in Syncthing and shows the reason as an error on
+the device. Programs should write a list to another name and rename it, so that the agent never sees
+half of it. The lists stay on the device: the
 patterns from the server are unchanged, and every other device gets the same exclusions from its
 own list.
 

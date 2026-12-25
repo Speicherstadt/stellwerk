@@ -94,8 +94,11 @@ pub async fn delete_folder(
     // The folder is gone either way, so this is no error; a copy the hub does not let go of in
     // time stays a leftover, and the answer says so.
     let deleted = leftovers::delete_once_dropped(&app, &folder.syncthing_folder_id).await;
-    if let Err(err) = &deleted {
-        tracing::warn!(%err, folder = %folder.syncthing_folder_id, "the copy on the hub stays a leftover");
+    match &deleted {
+        Ok(()) => audit::named(&app, "copy_removed", &folder.label).await,
+        Err(err) => {
+            tracing::warn!(%err, folder = %folder.syncthing_folder_id, "the copy on the hub stays a leftover");
+        }
     }
     let removed = Removed {
         hub_copy_deleted: deleted.is_ok(),

@@ -216,7 +216,12 @@ and one for the hub, as pure functions. The topology is a star:
 - a phone without an agent gets no desired state either, only the hub's side: it is a peer of the
   hub and in the folders it has;
 - a Syncthing device ID is one peer, even if two devices report it; the store rejects a device
-  whose Syncthing ID already belongs to another.
+  whose Syncthing ID already belongs to another;
+- two devices that an older version stored with one ID in different spellings are one peer with the
+  folders of both, and the activity log says so;
+- a device whose stored Syncthing ID is invalid is left out on the hub, so that Syncthing does not
+  refuse the folders it shares with others. IDs are checked and stored in their normal form
+  whenever an agent signs in (`crates/engine/src/device_id.rs`).
 
 ## Devices without an agent { #ohne-agent }
 
@@ -279,7 +284,8 @@ token the tools of its scope. A request with an `Origin` from another host is re
 | `tools` | the tools with their annotations (`readOnlyHint`, `destructiveHint`) and what each calls on the server |
 | `schemas` | the JSON schemas of the tools' arguments |
 | `activity` | the activity feed for `list_activity`, with device and folder names |
-| `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share), and a description with the folder's size |
+| `views` | pure functions: devices and folders by ID or name, and a draft, checked against the configuration, with the paths it gets (the store's default for a new share) |
+| `describe` | the draft in sentences, with the folder's size and how long the server keeps its versions |
 
 `preview_shares` and `apply_shares` take the same draft: cells of folder, device, mode
 (`sendReceive`, `sendOnly`, `receiveOnly`, `off`) and an optional path. The preview runs the same
@@ -364,6 +370,11 @@ so do events that Syncthing dropped and about 30 seconds without a full read: co
 - Changes to shares, folders, devices (renamed, blocked, removed) and API tokens are logged with the
   name of the API token that made them, `null` for the browser (`crates/zentrale/src/audit.rs`); more than five shares at once are one entry with their
   number.
+- Also logged are a copy deleted on the server, a device that gave up its own changes, an agent
+  update and a new pairing code (without the code).
+- What the hub's Syncthing refuses three times in a row is logged as an error on the server, each
+  error once until the hub has fully reached its desired state again, at most 21 entries, and once
+  more after a restart (`crates/zentrale/src/hub_troubles.rs`).
 - The activity log stays bounded, so neither time nor a paired device fills the disk: a text is
   cut to 1,000 characters, at most 20 of a device's current errors are listed one by one plus one
   line with the number of the others, and every 100th entry removes everything older than a year or
@@ -498,7 +509,8 @@ and end to end in `crates/zentrale/tests/why.rs`.
 `stellwerk-agent run` loads `agent.json`, starts its Syncthing (on first start it downloads the
 pinned release), starts the monitor and connects to the server. It pings the server every 30
 seconds and considers the connection lost when nothing at all has come back for 90 seconds, so a
-connection that silently dropped (standby, NAT timeout) gets noticed; connecting has the same limit.
+connection that silently dropped (standby, NAT timeout) gets noticed; connecting and every message it
+sends have the same limit.
 A lost connection is retried after 1 second, doubling up to 30 seconds and starting over once the
 server has welcomed the agent; after `rejected` it waits a minute. Syncthing keeps
 running while the server is unreachable, so syncing with the hub continues with the last applied
@@ -530,7 +542,8 @@ passed the function that resolves links): each listed path in a folder becomes a
 escaped pattern for exactly that path, placed before any line that could keep the file
 (`engine::ignore::anchored_pattern`, tested against the pinned Syncthing in
 `crates/engine/tests/anchored_ignores.rs`). The lists are reread every 10 seconds; a changed list
-is applied to the last desired state right away.
+is applied to the last desired state as soon as two readings are the same. An unreadable list is an
+error, never an empty one: without its exclusions the files would be synced.
 
 **Directories on request** (`crates/agent/src/browse.rs`, `search.rs`): `browse` lists a
 directory's subdirectories for the folder picker; `search` goes breadth-first from a start
@@ -538,7 +551,8 @@ directory and returns the directories whose name contains every word of the sear
 start, in that order (“game of thrones” finds `Game.of.Thrones.S01`), without searching below a
 match. It skips hidden directories, follows no symbolic links and stops after 8 levels, 50 matches
 or 10 seconds, and says so (`truncated`). Both run outside the async runtime and side by side, so
-a search holds up neither the folder picker nor a new desired state; an agent that doesn't know a
+a search holds up neither the folder picker nor a new desired state. A disconnected network drive may
+never answer, so when the agent ends it doesn't wait for them (`runtime.rs`); an agent that doesn't know a
 request leaves it unanswered, and after its timeout the server reports that the device did not
 answer and its agent should be updated.
 
@@ -555,14 +569,40 @@ so a replaced binary takes over. The definitions are pure functions with unit te
 |---|---|---|
 | Linux | systemd user unit, `Restart=on-failure` | `systemctl --user enable`, `restart` |
 | macOS | launchd agent with `RunAtLoad`, `KeepAlive` | `launchctl bootout`, `bootstrap gui/<uid>` |
-| Windows | Task Scheduler task at logon, restart on failure, starts `stellwerk-agent-background.exe` | stop file (below), `schtasks /Create /XML`, `/Run` |
+| Windows | Task Scheduler task at logon and every minute, starts `stellwerk-agent-background.exe` unless it runs | stop file (below), `schtasks /Create /XML`, `/Run` |
 
 systemd and launchd stop the agent with `SIGTERM`, on which it shuts down its Syncthing cleanly. A
 Windows task cannot be ended with a signal, so `service uninstall`, and `service install` when an
 agent is running, write a file `stop` into the data directory, which the running agent checks for
 every second, and wait until the agent has exited before they remove or replace the task. A stop
 file older than the agent's start is ignored, so a leftover from an interrupted uninstall cannot
-stop a new agent.
+stop a new agent. They disable the task first, so that it doesn't start the agent again meanwhile.
+
+What starts a Windows agent again after an update or a crash is the task's trigger that repeats
+every minute; with `IgnoreNew` it does nothing while the agent runs. The task's `RestartOnFailure`
+is not relied on: reports say that Task Scheduler counts a run that ends with an error code as
+completed. A self-update replaces only the programs, so at every start the background agent compares
+the task with its own definition and replaces that of an older agent (`service/windows.rs`,
+`refresh_task`), unless someone disabled the task.
+
+A data directory belongs to one agent at a time (`lock.rs`, a file lock that the system releases
+even after a crash). On Windows an agent that was ended hard may leave its Syncthing running, which
+would keep every later one out of its home; holding the lock, the next agent ends a Syncthing whose
+program and `--home` are both in its own data directory. If it cannot read either, or the agent that
+started that Syncthing is still running (those up to v0.5.0 don't take the lock), it leaves it alone.
+On Linux and macOS the service manager ends both.
+
+**Self-update** (`update.rs`, `update_windows.rs`, `updates.rs`, `trial.rs`): one time limit covers
+the whole update, below the server's own. Two requests run one after the other, and the second
+has nothing left to do if the first succeeded. Once the new program is in place the agent exits, whether
+or not the connection that asked for it still exists. The previous program stays next to the new one,
+and `update.json` in the data directory records the versions and counts the starts. A new version that
+ends on its own five times in a row, without running for five minutes or for a minute after the
+server's welcome, puts the previous one back. An agent that runs but cannot reach the server, or that
+is stopped, has not failed. There is no way back when the two versions pin different Syncthing
+versions: the older Syncthing refuses the newer one's configuration and doesn't know its database.
+After going back, the agent updates again only when someone asks for it in the UI, so there is no
+loop.
 
 **Status, tray icon and `status`** (`crates/agent/src/status.rs`, `health.rs`, `text.rs`,
 `status_file.rs`, `tray/`): `status.rs` holds what the agent knows beyond Syncthing's snapshot (the
@@ -594,7 +634,8 @@ stop before it removes `status.json`.
 | `monitor` | event stream, folder status, completion of other devices, incoming changes |
 | `files` | conflict copies and versions in a folder on disk: find, parse, resolve, archive, keep a copy |
 | `out_of_sync` | the files that keep a folder from being complete on this device; revert after keeping a copy of each local change |
-| `peers` | other Syncthings as this one sees them: connections, devices that knocked, device ID check |
+| `peers` | other Syncthings as this one sees them: connections, devices that knocked, device ID check by Syncthing |
+| `device_id` | pure function: checks a device ID and gives its normal form, without asking Syncthing |
 
 ### Reconciler { #reconciler }
 

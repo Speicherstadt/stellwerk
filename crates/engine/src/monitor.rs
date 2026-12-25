@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
 use crate::client::Client;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, without_included_lines};
 use crate::peers::{PeerConnection, PendingDevice, share_state};
 use crate::syncthing_config::FolderConfig;
 
@@ -69,6 +69,9 @@ pub struct FolderSummary {
     pub receive_only_changed_deletes: u64,
     pub local_total_items: u64,
     pub global_total_items: u64,
+    /// The number of the last local change in the index; 0 for a folder Syncthing has not
+    /// scanned a file of yet.
+    pub sequence: u64,
 }
 
 /// `GET /rest/db/completion` (lib/model/model.go, `FolderCompletion.Map`).
@@ -135,7 +138,7 @@ pub fn folder_status(folder: &str, summary: &FolderSummary) -> FolderStatus {
         local_changes: Some(summary.receive_only_total_items),
         local_changes_on_hub: Some(local_changes_on_hub(summary, need_items)),
         errors: summary.errors,
-        error: some(&summary.error),
+        error: some(&without_included_lines(&summary.error).into_owned()),
         watch_error: some(&summary.watch_error).filter(|text| !text.ends_with(VANISHED)),
     }
 }
