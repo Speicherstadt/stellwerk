@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use stellwerk_engine::client::FileVersion;
@@ -14,6 +15,10 @@ use crate::app::App;
 use crate::files::{FileContent, FilesError, Result, folder, read, root};
 use crate::local_time;
 use crate::store::now;
+
+/// So oft und in diesem Abstand schaut [`wait_for_a_free_second`] nach, zusammen 5 Sekunden.
+const FREE_SECOND_TRIES: u32 = 50;
+const FREE_SECOND_PAUSE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -121,20 +126,25 @@ async fn restore_alone(app: &App, folder_id: &str, chosen: Vec<VersionRef>) -> R
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
     let root = root(app, folder);
-    let chosen = tokio::task::spawn_blocking(move || prepare(&root, chosen))
+    let thinned = folder.versioning != Versioning::None;
+    let prepared = tokio::task::spawn_blocking(move || prepare(&root, chosen, thinned))
         .await
         .map_err(|err| FilesError::Failed(err.to_string()))??;
-    let request: BTreeMap<String, String> = chosen
+    let request: BTreeMap<String, String> = prepared
+        .ready
         .iter()
         .map(|v| (v.path.clone(), v.version_time.clone()))
         .collect();
-    let errors = app
-        .hub_client()
-        .restore_versions(&folder.syncthing_folder_id, &request)
-        .await?;
+    let mut errors = BTreeMap::new();
+    if !request.is_empty() {
+        errors = app
+            .hub_client()
+            .restore_versions(&folder.syncthing_folder_id, &request)
+            .await?;
+    }
     let restored = request.len() - errors.len();
     if restored > 0 {
-        let (kind, text) = match chosen.as_slice() {
+        let (kind, text) = match prepared.ready.as_slice() {
             [one] if errors.is_empty() => ("restored", one.path.clone()),
             _ => ("restored_many", restored.to_string()),
         };
@@ -143,6 +153,7 @@ async fn restore_alone(app: &App, folder_id: &str, chosen: Vec<VersionRef>) -> R
             .add_event(now(), None, Some(folder_id), kind, &text)
             .await;
     }
+    errors.extend(prepared.failed);
     if errors.is_empty() {
         Ok(())
     } else {
@@ -154,17 +165,57 @@ async fn restore_alone(app: &App, folder_id: &str, chosen: Vec<VersionRef>) -> R
     }
 }
 
+/// Was [`prepare`] ergab: die Versionen, die Syncthing jetzt zurücklegen kann, und je Datei, bei
+/// der das nicht ging, warum.
+struct Prepared {
+    ready: Vec<VersionRef>,
+    failed: BTreeMap<String, String>,
+}
+
 /// Prüft erst jede Version und bereitet dann alle vor: Sie liegt, wo Syncthing sie sucht, und die
-/// aktuelle Datei, die sie verdrängt, übersteht das Ausdünnen.
-fn prepare(root: &Path, chosen: Vec<VersionRef>) -> Result<Vec<VersionRef>> {
+/// aktuelle Datei, die sie verdrängt, übersteht das Ausdünnen, wenn der Ordner ausdünnt
+/// (`thinned`). Geht das bei einer nicht, bleibt sie, wie sie ist, und die übrigen kommen zurück.
+fn prepare(root: &Path, chosen: Vec<VersionRef>, thinned: bool) -> Result<Prepared> {
     for version in &chosen {
         check_restorable(root, version)?;
     }
-    for version in &chosen {
-        files::prepare_restore(root, &version.path, &version.version_time)?;
+    let mut prepared = Prepared {
+        ready: Vec::with_capacity(chosen.len()),
+        failed: BTreeMap::new(),
+    };
+    for version in chosen {
+        match prepare_one(root, &version, thinned) {
+            Ok(()) => prepared.ready.push(version),
+            Err(err) => {
+                tracing::warn!(%err, path = version.path, "could not prepare restoring a version");
+                let reason = "the server could not prepare this version".to_string();
+                prepared.failed.insert(version.path, reason);
+            }
+        }
+    }
+    wait_for_a_free_second(root, &prepared.ready);
+    Ok(prepared)
+}
+
+fn prepare_one(root: &Path, version: &VersionRef, thinned: bool) -> stellwerk_engine::Result<()> {
+    files::prepare_restore(root, &version.path, &version.version_time)?;
+    if thinned {
         files::keep_discarded(root, &version.path, now(), &local_time::offset)?;
     }
-    Ok(chosen)
+    Ok(())
+}
+
+/// Wartet, bis Syncthing beim Ablegen der aktuellen Dateien keine Version aus derselben Sekunde
+/// ersetzt, womöglich gerade die gewählte.
+fn wait_for_a_free_second(root: &Path, chosen: &[VersionRef]) {
+    let replaces =
+        |v: &VersionRef| files::archiving_replaces(root, &v.path, now(), &local_time::offset);
+    for _ in 0..FREE_SECOND_TRIES {
+        if !chosen.iter().any(replaces) {
+            return;
+        }
+        std::thread::sleep(FREE_SECOND_PAUSE);
+    }
 }
 
 /// Ob sich eine Version zurücklegen lässt, bevor Syncthing etwas tut. Syncthing folgt beim
@@ -235,7 +286,7 @@ mod tests {
 
     #[test]
     fn a_kept_version_is_listed_with_its_file_and_only_once() {
-        let kept = "a.stellwerk-kept-20261221-103000.txt";
+        let kept = ".stellwerk-kept/20261221-103000/a.txt";
         let at = "2026-12-21T10:30:00Z";
         // Syncthing legte dieselbe Fassung eine Sekunde später selbst ab.
         let own = version("2026-12-21T10:30:01Z", 5);

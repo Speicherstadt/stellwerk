@@ -13,7 +13,8 @@ mod tag;
 mod versions;
 pub use tag::{Offset, format_tag, parse_tag, tag_filename, utc, version_file};
 pub use versions::{
-    archive, keep_copy, keep_discarded, kept_original, prepare_restore, stored_version,
+    archive, archiving_replaces, keep_copy, keep_discarded, kept_original, prepare_restore,
+    stored_version,
 };
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
@@ -231,7 +232,8 @@ fn slashes(path: &Path) -> String {
 
 /// Resolves a conflict copy in place; Syncthing then sends the result to every device.
 /// `label` names the copy for [`Keep::Both`] (usually the device it came from). Returns the paths
-/// in the folder that changed, for a rescan.
+/// in the folder that changed, for a rescan. `thinned`: Syncthing dünnt die Versionen des Ordners
+/// aus, die ersetzte Fassung braucht also mehr als ihren Platz unter ihnen ([`keep_discarded`]).
 pub fn resolve(
     root: &Path,
     copy: &str,
@@ -239,6 +241,7 @@ pub fn resolve(
     label: &str,
     now: i64,
     offset: &Offset,
+    thinned: bool,
 ) -> Result<Vec<String>> {
     let (original, _, _) = conflict_original(copy, offset)
         .ok_or_else(|| Error::Archive(format!("not a conflict copy: {copy}")))?;
@@ -283,7 +286,9 @@ pub fn resolve(
         }
         Keep::Copy => {
             if taken(&original_path) {
-                keep_discarded(root, &original, now, offset)?;
+                if thinned {
+                    keep_discarded(root, &original, now, offset)?;
+                }
                 archive(root, &original, now, offset)?;
             }
             Some(original)

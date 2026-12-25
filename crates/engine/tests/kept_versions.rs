@@ -40,6 +40,14 @@ fn config_with_folder(listen: &str, data: &Path) -> String {
     seed_config(listen, false).replace("</configuration>", &folder)
 }
 
+/// Wie viele Dateien unter `dir` liegen.
+fn files_in(dir: &Path) -> usize {
+    let entries = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path());
+    entries
+        .map(|path| if path.is_dir() { files_in(&path) } else { 1 })
+        .sum()
+}
+
 async fn wait_until_gone(path: &Path) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     while path.exists() {
@@ -67,11 +75,11 @@ async fn a_discarded_version_survives_the_thinning_until_the_maximum_age() {
         let (stem, ext) = path.split_at(path.rfind('.').unwrap());
         let copy = format!("{stem}.sync-conflict-20261221-103000-ABCDEFG{ext}");
         std::fs::write(data.join(&copy), "chosen").unwrap();
-        resolve(&data, &copy, Keep::Copy, "x", discarded, &utc).unwrap();
+        resolve(&data, &copy, Keep::Copy, "x", discarded, &utc, true).unwrap();
     }
     std::fs::write(data.join("old.txt"), "old").unwrap();
     keep_discarded(&data, "old.txt", now() - 400 * DAY, &utc).unwrap();
-    let count = || std::fs::read_dir(&versions).unwrap().count();
+    let count = || files_in(&versions);
     assert_eq!(count(), 7);
 
     let binary = ensure_syncthing(&cache_dir()).await.unwrap();
