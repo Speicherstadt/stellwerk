@@ -10,6 +10,7 @@ pub mod health;
 pub mod identity;
 pub mod local_ignores;
 pub mod run;
+pub mod runtime;
 pub mod search;
 pub mod service;
 pub mod session;
