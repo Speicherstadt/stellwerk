@@ -141,6 +141,12 @@ Another program is using 8080 or 22001. Change `--listen` or `--hub-listen` (and
 The data directory or a file in it belongs to someone else, often root after a `set-password` or a
 restore as root. The message names the user ID: `chown -R <UID> <data directory>`.
 
+**The server does not start: “could not copy the database … before updating it”.**{ #no-copy-before-update }
+Before an update changes the database, the server copies it, and that failed, mostly because the disk
+is full. The database is unchanged. The message says how much space the copy needs: free that much on
+the disk with the data directory, for example by deleting older `stellwerk.db.schema-…` files, and
+start the server again. Until then you can also keep running the previous version.
+
 **The server does not start: “last used by a newer Stellwerk”.**
 See [Going back](installation.md#going-back).
 
@@ -163,6 +169,9 @@ only those stop, with an error in the log and under **Needs you**. Nothing is de
     ```
 
     A file that was deleted while a device was offline can come back.
+
+- The log says that only the marker `.stfolder` is missing and files are there: check that the files are
+  complete, then follow the same steps. The hub creates the marker again.
 
 Never create the missing directories or `.stfolder` by hand while the hub still has its index: it would
 delete the missing files on every device.

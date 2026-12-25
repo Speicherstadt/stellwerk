@@ -397,6 +397,10 @@ migrated on start; before that the server copies it to `stellwerk.db.schema-<num
 agents reconnect on their own within 30 seconds. To decide yourself when a new version with new
 features arrives, use the tag of a minor version, e.g. `tristanteu/stellwerk:0.6`, instead of `latest`.
 
+Up to v0.5.0, `--hub-listen` (`STELLWERK_HUB_LISTEN`) only counted on the very first start. Now it
+counts on every start and replaces a port you set by hand in `hub/config.xml`; the log warns when that
+happens. If you did that, set the option to your port before updating.
+
 **Agents.** **Devices** shows “Update available” next to an agent that is older than the server,
 with a button that updates it: the agent downloads the server's version from the GitHub release,
 checks it against `SHA256SUMS` and that it runs, replaces itself, and the service restarts it. So
@@ -438,26 +442,32 @@ with `the database was last used by a newer Stellwerk`. To go back anyway, use t
 the migration. What you changed in Stellwerk since then is lost; the synced files are not affected.
 
 1. Stop the server.
-2. Put the copy in place of the database. An older version may also ship an older Syncthing that cannot
-   read the newer hub, so leave only the hub's identity; it rebuilds the rest. With Docker Compose:
+2. Empty `hub/` except for `cert.pem` and `key.pem`, also if the older version starts without that
+   message. It may ship an older Syncthing, which would run on the newer one's index without noticing
+   that it doesn't fit. The hub rebuilds the rest. With Docker Compose:
 
     ```bash
     docker compose stop stellwerk
     docker run --rm -v stellwerk_stellwerk:/data alpine sh -c '
-      cd /data && ls stellwerk.db.schema-* &&
-      rm -f stellwerk.db-wal stellwerk.db-shm &&
-      cp stellwerk.db.schema-6 stellwerk.db &&
-      find hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +'
+      test -f /data/hub/cert.pem && test -f /data/hub/key.pem &&
+      find /data/hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +'
     ```
 
-    Take the number the error message names; if there are several copies, the highest one the older
-    version knows.
+3. If the older version stops with that message, put the copy in place of the database. The message
+   names the copy that fits. v0.5.0 only says `migration … was previously applied but is missing`; its
+   copy is `stellwerk.db.schema-6`.
 
-3. Enter the older version as the image's tag, e.g. `tristanteu/stellwerk:0.6.1`, and start it.
+    ```bash
+    docker compose stop stellwerk
+    docker run --rm -v stellwerk_stellwerk:/data alpine sh -c '
+      cd /data && test -f stellwerk.db.schema-6 &&
+      cp stellwerk.db.schema-6 stellwerk.db.new && chown 65532:65532 stellwerk.db.new &&
+      rm -f stellwerk.db-wal stellwerk.db-shm && mv stellwerk.db.new stellwerk.db'
+    ```
 
-If the older version still starts without that message, the database hasn't changed, and step 3 is
-enough. Agents don't go back by themselves; those of the next version work with the older server.
-You can delete the copies once you no longer need them.
+4. Enter the older version as the image's tag, e.g. `tristanteu/stellwerk:0.6.1`, and start it.
+
+Agents don't go back by themselves. You can delete the copies once you no longer need them.
 
 ## Backup and restore { #sichern-und-wiederherstellen }
 
@@ -468,7 +478,7 @@ Everything the server knows is in its data directory (`/data` in the container):
 | `stellwerk.db` | devices, folders, shares, sessions, activity (SQLite) | **yes**, with `stellwerk backup` |
 | `hub/cert.pem`, `hub/key.pem` | the hub Syncthing's identity | **yes**, with `stellwerk backup` |
 | the rest of `hub/` | the hub's configuration and index | **no, never**: both are rebuilt, and an index that doesn't match the folders makes the hub delete files on the devices |
-| `folders/` | the hub's copy of every folder, with `.stversions` | as your data requires; the devices have the current files, only the server has the versions |
+| `folders/` | the hub's copy of every folder, with `.stversions` | only the old versions in `.stversions`, if you need them; the devices have the current files |
 | `syncthing-bin/` | the downloaded Syncthing | no |
 
 `stellwerk backup <directory>` writes the first two into a new directory, also while the server runs:
@@ -500,15 +510,36 @@ Everything the server knows is in its data directory (`/data` in the container):
 The directory contains the hub's private key and the hashes of the password and tokens. Only its owner
 can read it; keep it that way where you store it. An existing directory is never overwritten.
 
-To keep the versions as well, back up `folders/` with a program that keeps the files' times, such as
-`tar` or `rsync -a`. It doesn't have to be from the same moment as the rest.
+The current files are not in the backup: the hub fetches them from the devices. Only the server has the
+old versions. To keep them as well, back up the `.stversions` directories, also while the server runs:
+
+```bash
+docker run --rm -v stellwerk_stellwerk:/data:ro -v "$PWD":/backup debian:stable-slim \
+  sh -c 'cd /data && tar czf /backup/stellwerk-versions.tgz folders/*/.stversions'
+```
+
+**Everything at once.** If the server may be down for as long as it takes, you can instead copy the whole
+data directory while it is **stopped**. Database, index and folders are then from the same moment. Put
+back all of it, never parts of it:
+
+```bash
+docker compose stop stellwerk
+docker run --rm -v stellwerk_stellwerk:/data:ro -v "$PWD":/backup debian:stable-slim \
+  tar --format=posix -czf /backup/stellwerk-all.tgz -C /data .
+docker compose start stellwerk
+```
+
+`--format=posix` matters: it keeps the files' times exactly. `tar` without it, or Alpine's `tar`, rounds
+them to seconds. The hub would then take every file for changed, and its old files could replace newer
+ones on the devices. Snapshots of the file system work too.
 
 Backups made as this page described up to v0.5.0 contain all of `hub/`. When you restore one, take only
-`stellwerk.db` (with `stellwerk.db-wal`, if it is there), `hub/cert.pem` and `hub/key.pem` from it.
+`stellwerk.db` (with `stellwerk.db-wal`, if it is there), `hub/cert.pem` and `hub/key.pem` from it, and
+from a separate copy of `folders/` only the `.stversions` directories.
 
 ### Restore { #restore }
 
-Put the backup, and `folders/` if you have it, into an **empty** data directory before the first start,
+Put the backup into an **empty** data directory before the first start,
 owned by the user the server runs as (UID 65532 in the container). With Docker Compose:
 
 ```bash
@@ -518,10 +549,27 @@ docker run --rm -v stellwerk_stellwerk:/data -v "$PWD/stellwerk-2027-01-31-0400"
 docker compose up -d
 ```
 
-The hub then compares its folders with the devices and fetches what it lacks. Where it has an older
-version of a file than a device, the newer one wins and the older one may stay as a conflict copy.
-Files deleted since the backup of `folders/` can come back. Devices paired after the backup have to be
-paired again.
+The hub then fetches the files from the devices. Devices paired after the backup have to be paired
+again. If you have more than the backup, unpack it before the last command:
+
+- **Old versions**, in addition to the backup. They appear in the folders' **Versions** tab again.
+
+    ```bash
+    docker run --rm -v stellwerk_stellwerk:/data -v "$PWD":/backup:ro debian:stable-slim \
+      sh -c 'tar xzf /backup/stellwerk-versions.tgz -C /data && chown -R 65532:65532 /data'
+    ```
+
+- **Everything at once** (`stellwerk-all.tgz`), with the same command, but into the empty volume and
+  without the backup. What the devices changed or deleted since then stays as it is.
+  The data directory must have the same path as before (in the container it always is `/data`): at another
+  path the hub starts with a new index, and the warning below applies.
+
+!!! danger "Never put old files next to a new index"
+
+    If you restore `folders/` with its current files but without the index from the same moment, the hub
+    takes the old files for new ones. They can then **replace newer files on the devices**, without a
+    conflict copy. Do it only for a folder whose files no device has any more, and check that first, also
+    on the devices that are switched off.
 
 If the hub's identity is missing, the hub gets a new device ID. The server passes it to every agent
 with the next desired state, so those devices follow without pairing again. Android phones have no
@@ -530,8 +578,7 @@ agent and keep the old ID: remove them in the UI and [add them again](user-guide
 ### Moving to another server { #moving }
 
 Stop the old server for good after the backup, [restore](#restore) on the new one, and point the DNS
-name at it. Two servers with the same hub identity must not run at the same time. Without `folders/`
-the hub fetches the files from the devices, but the old versions are gone. If the
+name at it. Two servers with the same hub identity must not run at the same time. If the
 hub address changes, set the new `STELLWERK_HUB_ADDRESS`; the agents get it with their next
 desired state. If the web address changes, the agents keep using the old one from `agent.json`:
 pair them again, or change `server` in `agent.json` and restart the agent.
