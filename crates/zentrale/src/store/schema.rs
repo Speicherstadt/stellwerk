@@ -1,13 +1,12 @@
 //! Bringt die Datenbank auf das Schema dieser Version. Davor entsteht eine Kopie, denn eine ältere
 //! Version kann mit dem neuen Schema nichts anfangen.
 
-use std::io;
 use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
 
-use super::copy::copy_from;
+use super::copy::{copy_from, discard};
 use super::{Result, StoreError};
 
 static MIGRATIONS: Migrator = sqlx::migrate!("./migrations");
@@ -21,7 +20,14 @@ pub(super) async fn migrate(pool: &SqlitePool, path: &Path) -> Result<()> {
             return Err(StoreError::Newer { found, known, copy });
         }
         if found < known {
-            keep_copy(pool, &copy_path(path, found)).await?;
+            let copy = copy_path(path, found);
+            if let Err(reason) = keep_copy(pool, &copy).await {
+                return Err(StoreError::NoCopy {
+                    megabytes: size(pool).await?.div_ceil(1_000_000),
+                    copy,
+                    reason: Box::new(reason),
+                });
+            }
         }
     }
     Ok(MIGRATIONS.run(pool).await?)
@@ -42,6 +48,15 @@ async fn version(pool: &SqlitePool) -> Result<Option<i64>> {
     Ok(version)
 }
 
+/// So viele Bytes kann die Kopie höchstens brauchen.
+async fn size(pool: &SqlitePool) -> Result<u64> {
+    let (bytes,): (i64,) =
+        sqlx::query_as("SELECT page_count * page_size FROM pragma_page_count, pragma_page_size")
+            .fetch_one(pool)
+            .await?;
+    Ok(super::to_u64(bytes))
+}
+
 /// `stellwerk.db.schema-6`: nach dem Schema benannt, damit eine ältere Version die Kopie nennen
 /// kann, die zu ihr passt.
 fn copy_path(database: &Path, version: i64) -> PathBuf {
@@ -58,10 +73,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 async fn keep_copy(pool: &SqlitePool, copy: &Path) -> Result<()> {
     let failed = |err| StoreError::Copy(copy.to_path_buf(), err);
     let partial = with_suffix(copy, ".partial");
-    match std::fs::remove_file(&partial) {
-        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(failed(err)),
-        _ => {}
-    }
+    discard(&partial).map_err(failed)?;
     copy_from(pool, &partial).await?;
     std::fs::rename(&partial, copy).map_err(failed)?;
     tracing::info!(copy = %copy.display(), "copied the database before migrating it");
@@ -102,6 +114,7 @@ mod tests {
         // Von einem früheren Update, nach dem jemand zurückgegangen ist, und von einem Abbruch.
         std::fs::write(&copy, "older").unwrap();
         std::fs::write(with_suffix(&copy, ".partial"), "half").unwrap();
+        std::fs::write(with_suffix(&copy, ".partial-journal"), "half").unwrap();
 
         let store = Store::open(&path).await.unwrap();
         assert_eq!(store.revision().await.unwrap(), 41);
@@ -116,6 +129,7 @@ mod tests {
         assert_eq!(revision, 41);
         pool.close().await;
         assert!(!with_suffix(&copy, ".partial").exists());
+        assert!(!with_suffix(&copy, ".partial-journal").exists());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

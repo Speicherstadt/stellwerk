@@ -36,11 +36,31 @@ pub(super) async fn copy_from(pool: &SqlitePool, to: &Path) -> Result<()> {
         .ok_or_else(|| failed(io::Error::other("the path is not valid Unicode")))?;
     // Vorher angelegt, damit die Kopie nie mit weiteren Rechten daliegt; leer darf das Ziel sein.
     let file = create_private(to).map_err(failed)?;
-    sqlx::query("VACUUM INTO ?")
-        .bind(name)
-        .execute(pool)
-        .await?;
-    file.sync_all().map_err(failed)
+    let vacuumed = sqlx::query("VACUUM INTO ?").bind(name).execute(pool).await;
+    let written = match vacuumed {
+        Ok(_) => file.sync_all().map_err(failed),
+        Err(err) => Err(err.into()),
+    };
+    if written.is_err() {
+        // Halb wäre die Kopie wertlos und nähme auf einem vollen Laufwerk den letzten Platz.
+        drop(file);
+        let _ = discard(to);
+    }
+    written
+}
+
+/// Löscht eine angefangene Kopie samt dem Journal, das SQLite neben ihr hinterlässt: Neben einer
+/// späteren Kopie desselben Namens würde es in sie zurückgespielt.
+pub(super) fn discard(copy: &Path) -> io::Result<()> {
+    let mut journal = copy.as_os_str().to_owned();
+    journal.push("-journal");
+    for path in [copy, Path::new(&journal)] {
+        match std::fs::remove_file(path) {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Legt eine neue Datei an, die nur ihr Besitzer lesen kann; eine vorhandene bleibt, wie sie ist.

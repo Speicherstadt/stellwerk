@@ -35,6 +35,17 @@ pub enum StoreError {
     #[error("could not write the copy {0}: {1}")]
     Copy(PathBuf, #[source] std::io::Error),
     #[error(
+        "could not copy the database to {copy} before updating it: {reason}. The database is \
+         unchanged. The copy needs up to {megabytes} MB in the data directory: free that much and \
+         start again, or start the previous version: \
+         https://speicherstadt.org/stellwerk/troubleshooting.html#no-copy-before-update"
+    )]
+    NoCopy {
+        copy: PathBuf,
+        megabytes: u64,
+        reason: Box<StoreError>,
+    },
+    #[error(
         "the database was last used by a newer Stellwerk (schema {found}, this version knows \
          {known}). Start the newer version again, or go back to a copy from before the \
          update{}: https://speicherstadt.org/stellwerk/installation.html#going-back",
