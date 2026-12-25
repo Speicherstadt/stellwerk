@@ -24,6 +24,8 @@ for (const key of ["Enter", "Space", "ArrowDown"]) {
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitemradio", { name: "Beides" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    // The focus moves a moment after the key; Enter picks what has it.
+    await expect(menu.getByRole("menuitemradio", { name: "Senden" })).toBeFocused();
     await page.keyboard.press("Enter");
 
     await expect(menu).toBeHidden();
