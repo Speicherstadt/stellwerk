@@ -33,6 +33,11 @@ pub fn uninstall(data_dir: &Path) -> anyhow::Result<()> {
     platform::uninstall(data_dir)
 }
 
+/// `CREATE_NO_WINDOW` (Process Creation Flags, winbase.h): Ein Konsolenprogramm, das der Agent
+/// ohne Fenster startet, öffnete sonst eins.
+#[cfg(windows)]
+pub const NO_WINDOW: u32 = 0x0800_0000;
+
 #[cfg(target_os = "linux")]
 use linux as platform;
 #[cfg(target_os = "macos")]
@@ -82,7 +87,10 @@ pub fn request_stop(data_dir: &Path, timeout: Duration) -> anyhow::Result<()> {
 /// Runs a command and fails with its output when it fails.
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 fn command(program: &str, args: &[&str]) -> anyhow::Result<String> {
-    let output = std::process::Command::new(program)
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+    let output = command
         .args(args)
         .output()
         .map_err(|err| anyhow::anyhow!("running {program}: {err}"))?;

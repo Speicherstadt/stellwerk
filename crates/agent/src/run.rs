@@ -17,6 +17,7 @@ use crate::config::{self, AgentConfig};
 use crate::session::{self, Agent, End, Ended, Report};
 use crate::status::Feed;
 use crate::status_file;
+use crate::trial::Trial;
 use crate::updates::Updates;
 
 /// Where the agent's Syncthing accepts sync connections.
@@ -53,6 +54,15 @@ const ANSWER_TIME: Duration = Duration::from_secs(5);
 
 /// Runs until `shutdown` completes, then stops Syncthing.
 pub async fn run(options: Options, shutdown: impl Future<Output = ()>) -> anyhow::Result<()> {
+    run_on_trial(options, None, shutdown).await
+}
+
+/// [`run`] für eine Version, die sich nach einem Update vielleicht noch bewähren muss.
+pub async fn run_on_trial(
+    options: Options,
+    trial: Option<Trial>,
+    shutdown: impl Future<Output = ()>,
+) -> anyhow::Result<()> {
     let data_dir = &options.data_dir;
     let mut config = config::load(data_dir)?;
     tokio::pin!(shutdown);
@@ -91,6 +101,9 @@ pub async fn run(options: Options, shutdown: impl Future<Output = ()>) -> anyhow
         feed.subscribe(),
         status.clone(),
     ));
+    if let Some(trial) = trial {
+        tasks.spawn(trial.watch(feed.subscribe()));
+    }
     #[cfg(target_os = "linux")]
     if options.tray {
         spawn_tray(&mut tasks, &config, &report, &feed, &status);

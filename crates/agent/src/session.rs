@@ -204,8 +204,9 @@ async fn follow(
                     ServerMessage::Update { id, version } => match agent.updates.begin() {
                         Some(running) => {
                             let answer = answer_tx.clone();
+                            let data_dir = agent.data_dir.to_path_buf();
                             tokio::spawn(async move {
-                                let result = replace_agent(running, &version).await;
+                                let result = replace_agent(running, &version, &data_dir).await;
                                 let _ = answer.send(AgentMessage::Updated { id, result });
                             });
                         }
@@ -276,9 +277,9 @@ fn hello(config: &AgentConfig, report: &Report, nonce: &str) -> anyhow::Result<H
 
 /// Tauscht den Agenten gegen `version`. Vor der Antwort steht fest, dass er ersetzt ist: Ist die
 /// Sitzung inzwischen weg, endet der Agent trotzdem.
-async fn replace_agent(running: Running, version: &str) -> Result<(), String> {
+async fn replace_agent(running: Running, version: &str, data_dir: &Path) -> Result<(), String> {
     tracing::info!(%version, "updating the agent");
-    match update::to(version).await {
+    match update::to(version, data_dir).await {
         Ok(()) => {
             running.replaced();
             Ok(())

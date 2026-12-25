@@ -19,6 +19,7 @@ pub mod status_file;
 pub mod text;
 #[cfg(target_os = "linux")]
 pub mod tray;
+pub mod trial;
 pub mod update;
 pub mod updates;
 mod wire;
@@ -38,15 +39,20 @@ pub fn default_data_dir() -> anyhow::Result<std::path::PathBuf> {
 
 /// Runs until Ctrl-C, SIGTERM or the stop file of `service uninstall`.
 pub async fn run_until_stopped(options: Options) -> anyhow::Result<()> {
-    update::clean_up();
-    let stop = service::stop_requested(options.data_dir.clone(), std::time::SystemTime::now());
-    run(options, async {
+    let data_dir = options.data_dir.clone();
+    let stop = service::stop_requested(data_dir.clone(), std::time::SystemTime::now());
+    let trial = trial::begin(&data_dir, trial::Me::current()?)?;
+    let shutdown = async {
         tokio::select! {
             () = stellwerk_engine::process::shutdown_signal() => {}
             () = stop => {}
         }
-    })
-    .await
+    };
+    run::run_on_trial(options, trial.clone(), shutdown).await?;
+    if let Some(trial) = trial {
+        trial.stopped();
+    }
+    Ok(())
 }
 
 /// Stores what pairing needs: the Zentrale's URL, the device's key (kept if it has one), the
