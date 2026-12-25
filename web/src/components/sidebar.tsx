@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { api } from "../backend";
 import type { LinkState } from "../backend/live";
 import { overviewQuery, sessionQuery } from "../backend/queries";
+import { forgetDrafts } from "../lib/draft-store";
 import { cn } from "../lib/utils";
 import { m } from "../paraglide/messages.js";
 import { Switches } from "./app-switches";
@@ -132,6 +133,7 @@ function StatusBox({ link }: { link: LinkState }) {
     try {
       await api.logout();
     } finally {
+      forgetDrafts(sessionStorage);
       queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
       await navigate({ to: "/login" });
     }

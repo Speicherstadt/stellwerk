@@ -70,8 +70,9 @@ scrolls in itself, so the device names stay on top.
 - **Click a cell** and pick the mode from the menu: Both, Send, Receive or Off.
 - **Changes are a draft.** They collect at the bottom of the matrix, which says what each one does
   (“Photos is new on laptop and needs 412 GB there.”). **Apply** sends them all out as one new
-  revision; **Discard** forgets them. They stay while you look at other pages; reloading the page
-  forgets them too.
+  revision; **Discard** forgets them. The browser tab keeps them while you look at other pages, reload
+  or have to log in again; **Log out** and closing the tab forget them. A change that someone else
+  made meanwhile leaves the draft.
 - **Search**: from eight folders on, a field above the matrix finds folders by name, and **Only what
   is not in sync** leaves out the rest.
 - **The Server column cannot be switched.** The hub holds every folder; its cells show **Stores**.

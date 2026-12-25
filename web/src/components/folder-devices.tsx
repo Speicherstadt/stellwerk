@@ -4,7 +4,15 @@ import { Database } from "lucide-react";
 import type { Device, Folder, Live, Overview, ShareChange } from "../api/types";
 import { api } from "../backend";
 import { overviewQuery, refresh } from "../backend/queries";
-import { onlyEdits, withoutSent } from "../lib/drafts";
+import {
+  editedFields,
+  type FolderEdits,
+  mapEdits,
+  type Row,
+  type RowEdit,
+  storedRow,
+} from "../lib/draft-store";
+import { withoutSent } from "../lib/drafts";
 import { errorMessage } from "../lib/errors";
 import { deviceStatus, nowSeconds } from "../lib/format";
 import {
@@ -15,16 +23,15 @@ import {
   syncProgress,
   unknownText,
 } from "../lib/live";
-import { type CellMode, matrixDevices, storedMode } from "../lib/matrix";
+import { type CellMode, matrixDevices } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
 import { failure, hubMissing } from "../lib/progress";
-import { shareOf } from "../lib/share-index";
 import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
 import { StatusDot } from "./device-icon";
-import { type FolderEdits, type RowEdit, useDrafts } from "./drafts";
+import { useDrafts } from "./drafts";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -37,25 +44,6 @@ const options = (): { value: CellMode; label: string }[] => [
   { value: "receiveOnly", label: m.mode_legend_receive() },
   { value: "off", label: m.mode_off() },
 ];
-
-type Row = { mode: CellMode; path: string };
-
-const storedRow = (overview: Overview, folderId: string, deviceId: string): Row => ({
-  mode: storedMode(overview, folderId, deviceId),
-  path: shareOf(overview, folderId, deviceId)?.path ?? "",
-});
-
-/** Every device's edit after `change`; devices without one left are dropped. */
-const mapEdits = (edits: FolderEdits, change: (edit: RowEdit, deviceId: string) => RowEdit) =>
-  Object.fromEntries(
-    Object.entries(edits)
-      .map(([deviceId, edit]) => [deviceId, change(edit, deviceId)] as const)
-      .filter(([, edit]) => Object.keys(edit).length > 0),
-  );
-
-/** The fields of a row that change something ([`onlyEdits`]). */
-const editedFields = (edit: RowEdit, stored: Row, sending?: RowEdit): RowEdit =>
-  onlyEdits<string | undefined>(edit, (field) => stored[field as keyof Row], sending);
 
 /**
  * Device, mode, path, status: the same columns for the header and every row once the card is
