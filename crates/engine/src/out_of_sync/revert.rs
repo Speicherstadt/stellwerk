@@ -1,7 +1,8 @@
 //! Eigene Änderungen aufgeben, nachdem jede davon gesichert ist.
 
-use std::collections::HashSet;
-use std::path::Path;
+use std::collections::{BTreeSet, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use stellwerk_protocol::out_of_sync::Reverted;
 
@@ -34,6 +35,29 @@ async fn all_local_changes(client: &Client, folder: &str) -> Result<Vec<FileInfo
         }
     }
     Ok(all)
+}
+
+/// Die Ordner, die gerade zurückgesetzt werden, in diesem Prozess: Der Agent beginnt jede Anfrage
+/// für sich, auch über eine neue Verbindung.
+static RUNNING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// Solange es das gibt, setzt niemand sonst den Ordner zurück.
+struct OnlyOne(PathBuf);
+
+impl OnlyOne {
+    fn begin(root: &Path) -> Option<Self> {
+        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        running
+            .insert(root.to_path_buf())
+            .then(|| Self(root.to_path_buf()))
+    }
+}
+
+impl Drop for OnlyOne {
+    fn drop(&mut self) {
+        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        running.remove(&self.0);
+    }
 }
 
 /// Was ein Durchgang gesichert hat und was nicht so auf der Platte liegt, wie Syncthing es meldet.
@@ -73,7 +97,7 @@ fn put_aside(root: &Path, changed: &[FileInfo], now: i64, offset: &Offset) -> Re
 /// Zurückgesetzt wird erst, wenn eine neue Liste nichts mehr nennt, was nicht gesichert ist: Was
 /// Syncthing währenddessen einliest, bekommt noch eine Kopie. Fehlt eine gemeldete Datei auf der
 /// Platte, liest Syncthing sie neu ein; bleibt sie gemeldet, ist das ein Fehler, und nichts wird
-/// zurückgesetzt.
+/// zurückgesetzt. Ein zweiter Aufruf für denselben Ordner scheitert, solange der erste läuft.
 pub async fn revert(
     client: &Client,
     folder: &str,
@@ -85,6 +109,8 @@ pub async fn revert(
         let message = format!("nothing reverted, no folder at {}", root.display());
         return Err(Error::Archive(message));
     }
+    let _only_one = OnlyOne::begin(root)
+        .ok_or_else(|| Error::Archive("the folder is already being reverted".into()))?;
     let mut saved: HashSet<FileInfo> = HashSet::new();
     let mut backups = Vec::new();
     let mut open = Vec::new();

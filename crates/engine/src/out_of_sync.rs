@@ -236,6 +236,20 @@ pub async fn collect(
     hub: &[String],
     limit: u32,
 ) -> Result<FolderFiles> {
+    // The time in a copy's name is only parsed here, not reported, so UTC is good enough.
+    let find = |root: &Path| files::scan_conflicts(root, &files::utc);
+    collect_with(client, folder, root, hub, limit, find).await
+}
+
+/// [`collect`] mit der Suche nach Konfliktkopien als Funktion.
+async fn collect_with(
+    client: &Client,
+    folder: &str,
+    root: &Path,
+    hub: &[String],
+    limit: u32,
+    find: impl Fn(&Path) -> Vec<files::Conflict> + Send + 'static,
+) -> Result<FolderFiles> {
     let need = client.need(folder, limit).await?;
     let changed = client.local_changed(folder, limit).await?;
     let errors = client.folder_errors(folder, limit).await?;
@@ -263,9 +277,8 @@ pub async fn collect(
             skipped = true;
         }
     }
-    // The time in a copy's name is only parsed here, not reported, so UTC is good enough.
     let root = root.to_path_buf();
-    let conflicts = tokio::task::spawn_blocking(move || files::scan_conflicts(&root, &files::utc))
+    let conflicts = tokio::task::spawn_blocking(move || find(&root))
         .await
         .unwrap_or_else(|err| {
             tracing::warn!(%err, folder, "could not search for conflict copies");

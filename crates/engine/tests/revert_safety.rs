@@ -236,3 +236,98 @@ async fn directories_need_no_copy_and_links_are_kept_as_links() {
     assert_eq!(kept, Path::new("nowhere"));
     assert!(reverted.load(Ordering::SeqCst));
 }
+
+/// Zwei Fenster, derselbe Klick (oder ein zweiter nach der Zeitüberschreitung): Der Agent
+/// startet je Anfrage eine Aufgabe, beide sichern dieselben Dateien.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_reverts_at_once_lose_no_content() {
+    for round in 0..40 {
+        let dir = tempfile::tempdir().unwrap();
+        let names: Vec<String> = (0..300).map(|i| format!("Saved/{i}.sav")).collect();
+        for name in &names {
+            write(dir.path(), name, "nur hier");
+        }
+        let list: Vec<Value> = names.iter().map(|n| item(n, "FILE", false)).collect();
+        let client = fake_syncthing(move |_| list.clone(), Arc::default()).await;
+        let (a, b) = tokio::join!(
+            revert(&client, FOLDER, dir.path(), 0, utc),
+            revert(&client, FOLDER, dir.path(), 0, utc)
+        );
+        let backups = [a, b].into_iter().flatten().flat_map(|r| r.backups);
+        let lost: Vec<String> = names
+            .into_iter()
+            .chain(backups)
+            .filter(|name| {
+                let text = std::fs::read_to_string(dir.path().join(name));
+                text.ok().as_deref() != Some("nur hier")
+            })
+            .collect();
+        assert!(lost.is_empty(), "round {round}: content lost: {lost:?}");
+    }
+}
+
+/// Dieselbe Datei wird während des Sicherns noch einmal gespeichert und eingelesen: Die neue
+/// Fassung braucht eine eigene Kopie, der Name allein genügt nicht.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_saved_again_while_copying_gets_a_second_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "a.sav", "first");
+    let reverted = Arc::new(AtomicBool::new(false));
+    let root = dir.path().to_path_buf();
+    let list = move |asked: usize| {
+        if asked == 1 {
+            // Wie die meisten Programme speichern: neue Datei, dann umbenennen.
+            write(&root, "a.tmp", "second");
+            std::fs::rename(root.join("a.tmp"), root.join("a.sav")).unwrap();
+        }
+        let mut file = item("a.sav", "FILE", false);
+        file["modified"] = json!(format!("2026-12-21T10:30:0{}Z", asked.min(1)));
+        vec![file]
+    };
+    let client = fake_syncthing(list, reverted.clone()).await;
+    let result = revert(&client, FOLDER, dir.path(), 0, utc).await.unwrap();
+    let kept: Vec<String> = result
+        .backups
+        .iter()
+        .map(|path| std::fs::read_to_string(dir.path().join(path)).unwrap())
+        .collect();
+    assert_eq!(kept, ["first", "second"]);
+    assert!(reverted.load(Ordering::SeqCst));
+}
+
+/// Ein Verzeichnis ist inzwischen ein Link nach draußen: Von dort wird nichts gesichert.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_copied_through_a_linked_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    write(outside.path(), "a.sav", "outside");
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("Saved")).unwrap();
+    let reverted = Arc::new(AtomicBool::new(false));
+    let list = |_| vec![item("Saved/a.sav", "FILE", false)];
+    let client = fake_syncthing(list, reverted.clone()).await;
+    let result = revert(&client, FOLDER, dir.path(), 0, utc).await;
+    assert!(result.is_err(), "{result:?}");
+    assert!(!dir.path().join(".stversions").exists());
+    assert!(!reverted.load(Ordering::SeqCst));
+}
+
+/// Zwei Klicks zugleich: Der zweite bekommt gesagt, dass schon zurückgesetzt wird.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_folder_is_reverted_once_at_a_time() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "a.sav", "a");
+    let list = |_| {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        vec![item("a.sav", "FILE", false)]
+    };
+    let client = fake_syncthing(list, Arc::default()).await;
+    let again = || revert(&client, FOLDER, dir.path(), 0, utc);
+    let (a, b) = tokio::join!(again(), again());
+    assert_eq!(
+        [&a, &b].iter().filter(|r| r.is_ok()).count(),
+        1,
+        "{a:?} {b:?}"
+    );
+    again().await.unwrap();
+}

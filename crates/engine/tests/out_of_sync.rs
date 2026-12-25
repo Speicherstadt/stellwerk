@@ -341,3 +341,22 @@ async fn revert_keeps_a_copy_in_a_folder_below_the_home_directory() {
     pair.a.stop().await.unwrap();
     pair.b.stop().await.unwrap();
 }
+
+/// Gelöscht, aber von Syncthing noch nicht bemerkt: Erst das Einlesen nimmt die Datei von der
+/// Liste, sonst scheiterte das Zurücksetzen an ihr.
+#[tokio::test(flavor = "multi_thread")]
+async fn revert_reads_in_a_file_deleted_just_now() {
+    let pair = deck_with_its_own_newer_save().await;
+    let gone = pair.b_data.join("gone.sav");
+    std::fs::write(&gone, "nur hier").unwrap();
+    pair.b.client().scan(FOLDER).await.unwrap();
+    std::fs::remove_file(&gone).unwrap();
+
+    let reverted = revert(pair.b.client(), FOLDER, &pair.b_data, 0, utc).await;
+    let reverted = reverted.unwrap();
+    assert_eq!(reverted.backups.len(), 1, "{reverted:?}");
+    wait_for_file(&pair.b_data.join(SAVE), "from the PC\n").await;
+
+    pair.a.stop().await.unwrap();
+    pair.b.stop().await.unwrap();
+}
