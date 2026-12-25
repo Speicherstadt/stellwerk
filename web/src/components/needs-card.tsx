@@ -98,8 +98,33 @@ function DeviceProblem({ need }: { need: Extract<Need, { kind: "device" }> }) {
   );
 }
 
+function Conflicts({ need }: { need: Extract<Need, { kind: "conflict" }> }) {
+  return (
+    <Row
+      icon={<TriangleAlert className="size-4" aria-hidden="true" />}
+      text={byCount(
+        need.files.length,
+        () => m.needs_conflict({ folder: need.folder.label, file: need.files[0] ?? "" }),
+        () =>
+          m.needs_conflicts({
+            folder: need.folder.label,
+            count: formatCount(need.files.length),
+          }),
+      )}
+      action={
+        <Link
+          to="/folders/$folderId"
+          params={{ folderId: need.folder.id }}
+          search={{ tab: "conflicts" }}
+        >
+          {m.needs_conflict_action()}
+        </Link>
+      }
+    />
+  );
+}
+
 function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
-  const warn = <TriangleAlert className="size-4" aria-hidden="true" />;
   switch (need.kind) {
     case "space":
       return (
@@ -110,29 +135,7 @@ function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
         />
       );
     case "conflict":
-      return (
-        <Row
-          icon={warn}
-          text={byCount(
-            need.files.length,
-            () => m.needs_conflict({ folder: need.folder.label, file: need.files[0] ?? "" }),
-            () =>
-              m.needs_conflicts({
-                folder: need.folder.label,
-                count: formatCount(need.files.length),
-              }),
-          )}
-          action={
-            <Link
-              to="/folders/$folderId"
-              params={{ folderId: need.folder.id }}
-              search={{ tab: "conflicts" }}
-            >
-              {m.needs_conflict_action()}
-            </Link>
-          }
-        />
-      );
+      return <Conflicts need={need} />;
     case "waiting":
       return (
         <Row
