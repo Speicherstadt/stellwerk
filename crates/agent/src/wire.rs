@@ -72,3 +72,35 @@ pub async fn receive(stream: &mut Stream) -> anyhow::Result<Option<ServerMessage
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::net::TcpListener;
+
+    /// Auch Windows nimmt nichts mehr an, sobald sein Puffer voll ist: Dann gilt die Frist des Sendens.
+    #[tokio::test]
+    async fn sending_to_a_zentrale_that_takes_nothing_has_a_limit() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let _unread = tokio_tungstenite::accept_async(stream).await.unwrap();
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        });
+        let (socket, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+        let (sink, _stream) = socket.split();
+        let mut outgoing = Outgoing::new(sink, Duration::from_millis(400));
+        let sending = async {
+            loop {
+                let frame = Message::text("f".repeat(16 << 20));
+                if let Err(err) = outgoing.frame(frame).await {
+                    return err;
+                }
+            }
+        };
+        let ended = tokio::time::timeout(Duration::from_secs(20), sending).await;
+        let err = ended.expect("sending gave up").to_string();
+        assert!(err.contains("took nothing"), "{err}");
+    }
+}

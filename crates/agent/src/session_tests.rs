@@ -146,32 +146,6 @@ async fn a_zentrale_that_takes_nothing_counts_as_lost() {
     assert!(how.is_err());
 }
 
-/// Auch Windows nimmt nichts mehr an, sobald sein Puffer voll ist: Dann gilt die Frist des Sendens.
-#[tokio::test]
-async fn sending_to_a_zentrale_that_takes_nothing_has_a_limit() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("ws://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let _unread = tokio_tungstenite::accept_async(stream).await.unwrap();
-        tokio::time::sleep(Duration::from_secs(60)).await;
-    });
-    let (socket, _) = tokio_tungstenite::connect_async(url).await.unwrap();
-    let (sink, _stream) = futures_util::StreamExt::split(socket);
-    let mut outgoing = Outgoing::new(sink, QUICK.silence);
-    let sending = async {
-        loop {
-            let frame = Message::text("f".repeat(16 << 20));
-            if let Err(err) = outgoing.frame(frame).await {
-                return err;
-            }
-        }
-    };
-    let ended = tokio::time::timeout(Duration::from_secs(20), sending).await;
-    let err = ended.expect("sending gave up").to_string();
-    assert!(err.contains("took nothing"), "{err}");
-}
-
 /// Takes the connection and never answers the WebSocket handshake, like a proxy whose Zentrale
 /// hangs.
 #[tokio::test]
