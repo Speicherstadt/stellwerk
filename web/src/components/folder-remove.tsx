@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { Folder } from "../api/types";
 import { api } from "../backend";
 import { refresh } from "../backend/queries";
-import { errorMessage } from "../lib/errors";
 import { m } from "../paraglide/messages.js";
+import { useNotice } from "./notice";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
+import { ErrorNote } from "./ui/feedback";
 
 /**
  * Removing a folder everywhere. The copy on the server stays unless the admin ticks the box:
@@ -18,11 +19,18 @@ export function FolderRemove({ folder }: { folder: Folder }) {
   const [deleteHubCopy, setDeleteHubCopy] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
+  const notify = useNotice();
   const remove = useMutation({
-    mutationFn: () => api.deleteFolder(folder.id, deleteHubCopy),
-    onSuccess: async () => {
+    mutationFn: (withCopy: boolean) => api.deleteFolder(folder.id, withCopy),
+    onSuccess: async ({ hubCopyDeleted }, withCopy) => {
+      if (withCopy && !hubCopyDeleted) {
+        notify(m.settings_remove_copy_left({ folder: folder.label }));
+      }
       await refresh(queryClient);
-      await navigate({ to: "/folders" });
+      // Deleting the copy takes a while: whoever has left this page meanwhile stays where they are.
+      const here = router.state.location.pathname === `/folders/${encodeURIComponent(folder.id)}`;
+      if (here) await navigate({ to: "/folders" });
     },
   });
 
@@ -54,7 +62,7 @@ export function FolderRemove({ folder }: { folder: Folder }) {
               </span>
             </span>
           </label>
-          {remove.error && <p className="text-sm text-danger">{errorMessage(remove.error)}</p>}
+          <ErrorNote error={remove.error} />
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button variant="outline">{m.cancel()}</Button>
@@ -62,7 +70,7 @@ export function FolderRemove({ folder }: { folder: Folder }) {
             <Button
               variant="destructive"
               disabled={remove.isPending}
-              onClick={() => remove.mutate()}
+              onClick={() => remove.mutate(deleteHubCopy)}
             >
               {m.settings_remove_confirm_button()}
             </Button>
