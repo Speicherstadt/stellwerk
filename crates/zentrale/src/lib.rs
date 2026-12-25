@@ -16,6 +16,7 @@ pub mod files;
 pub mod headers;
 pub mod healthcheck;
 pub mod hub;
+mod hub_troubles;
 pub mod leftovers;
 pub mod live;
 pub mod local_time;
