@@ -15,6 +15,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use tokio::process::{Child, Command};
 
+use crate::atomic::{is_written, write_atomically};
 use crate::client::Client;
 use crate::error::{Error, Result, io_at};
 
@@ -136,9 +137,9 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
     let home = &options.home;
     std::fs::create_dir_all(home).map_err(io_at(home))?;
     let config = home.join("config.xml");
-    if !config.exists() {
+    if !is_written(&config) {
         let xml = seed_config(&options.listen_address, options.discovery);
-        std::fs::write(&config, xml).map_err(io_at(&config))?;
+        write_atomically(&config, xml.as_bytes(), false)?;
     }
 
     let gui = format!("http://127.0.0.1:{}", free_port()?);

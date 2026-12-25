@@ -103,3 +103,16 @@ async fn a_syncthing_that_exits_fails_at_once() {
     };
     assert!(reason.contains("exited with"), "{reason}");
 }
+
+/// Der Rest eines Stromausfalls beim allerersten Start: Syncthing käme damit nie hoch.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_empty_config_is_written_again() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.xml");
+    std::fs::write(&config, "").unwrap();
+    let options = SpawnOptions::isolated("false".into(), home.path().into()).unwrap();
+    start(&options).await.unwrap_err();
+    let written = std::fs::read_to_string(&config).unwrap();
+    assert!(written.contains(&options.listen_address), "{written}");
+}
