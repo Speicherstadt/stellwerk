@@ -23,11 +23,10 @@ import {
   syncProgress,
   unknownText,
 } from "../lib/live";
-import { type CellMode, matrixDevices } from "../lib/matrix";
+import { type CellMode, matrixDevices, waitingFor } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
 import { failure, hubMissing } from "../lib/progress";
-import { deviceById } from "../lib/share-index";
 import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
@@ -119,7 +118,7 @@ export function FolderDevices({
     },
     onSettled: () => setSending(undefined),
   });
-  const offline = changes.filter((c) => !deviceById(devices, c.deviceId)?.online).length;
+  const offline = waitingFor(overview, changes);
   /** The error or the success was about the draft as it was. Not while saving, to see how it ends. */
   const forgetLast = () => save.isPending || save.reset();
   const set = (deviceId: string, patch: RowEdit) => {

@@ -120,12 +120,16 @@ export function newShares(
     .map(({ folderId, deviceId }) => ({ folderId, deviceId }));
 }
 
+/** [`waitingFor`] with a draft. */
+export const offlineChanges = (overview: Overview, draft: Draft): number =>
+  waitingFor(overview, draftChanges(overview, draft));
+
 /**
- * How many draft changes touch devices that are offline now. A phone without an agent waits
- * for nothing: the hub takes the change at once and offers it when the phone comes.
+ * How many changes touch devices that are offline now. A phone without an agent waits for
+ * nothing: the hub takes the change at once and offers it when the phone comes.
  */
-export function offlineChanges(overview: Overview, draft: Draft): number {
-  return draftChanges(overview, draft).filter((change) => {
+export function waitingFor(overview: Overview, changes: readonly ShareChange[]): number {
+  return changes.filter((change) => {
     const device = deviceById(overview.devices, change.deviceId);
     return device?.managed !== false && !device?.online;
   }).length;
