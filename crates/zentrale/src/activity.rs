@@ -69,6 +69,11 @@ pub(crate) fn entry(
     let Some(error) = errors.iter().find(|error| error_text(error) == reported) else {
         return (None, reported.to_string());
     };
+    said(error, folders)
+}
+
+/// Ein Fehler zum Anzeigen: die ID seines Ordners, wenn es ihn gibt, und der Text.
+pub(crate) fn said(error: &ApplyError, folders: &[Folder]) -> (Option<String>, String) {
     let text = shortened(readable(&error.message)).into_owned();
     let Some(id) = &error.folder else {
         return (None, text);
@@ -86,6 +91,7 @@ pub async fn record_applied(app: &App, device_id: &str, applied: Applied) {
     if let Err(err) = store.set_applied(device_id, applied.revision, at).await {
         tracing::warn!(%err, "could not record applied revision");
     }
+    app.set_apply_errors(device_id, &applied.errors);
     let update = |reported: &BTreeSet<String>| error_texts(&applied.errors, reported);
     let new = match store.update_apply_errors(device_id, update).await {
         Ok(new) => new,

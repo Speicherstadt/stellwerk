@@ -84,6 +84,20 @@ function FolderProblem({ need }: { need: Extract<Need, { kind: "error" | "unwatc
   );
 }
 
+function DeviceProblem({ need }: { need: Extract<Need, { kind: "device" }> }) {
+  return (
+    <Row
+      icon={<TriangleAlert className="size-4" aria-hidden="true" />}
+      text={m.needs_device({ device: need.device.name, message: withHint(need.message) })}
+      action={
+        <Link to="/devices/$deviceId" params={{ deviceId: need.device.id }}>
+          {m.needs_device_action()}
+        </Link>
+      }
+    />
+  );
+}
+
 function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
   const warn = <TriangleAlert className="size-4" aria-hidden="true" />;
   switch (need.kind) {
@@ -130,6 +144,8 @@ function NeedRow({ need, zentrale }: { need: Need; zentrale: string }) {
           action={<Link to="/devices">{m.needs_waiting_action()}</Link>}
         />
       );
+    case "device":
+      return <DeviceProblem need={need} />;
     case "error":
     case "unwatched":
       return <FolderProblem need={need} />;
