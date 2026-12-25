@@ -110,11 +110,9 @@ async fn a_folder_that_has_not_started_is_told_for_the_server_but_not_twice_for_
     app.set_online(&device, now(), jobs);
     hub_says(&app, &folders, Some(NOT_STARTED));
 
-    let watching = tokio::spawn(stopped::watch(app.clone(), EVERY));
-    some_checks().await;
+    some_checks(&app, &mut Told::default()).await;
     assert_eq!(logged(&app, "error").await.len(), 0);
     assert_eq!(logged(&app, "hub_error").await.len(), 1);
-    watching.abort();
 }
 
 async fn add_nas(app: &App) -> String {
