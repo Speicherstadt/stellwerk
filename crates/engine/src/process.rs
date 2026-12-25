@@ -99,7 +99,11 @@ impl Instance {
             self.client
                 .send_to(Method::PATCH, url, |request| request.json(&wanted))
                 .await?;
-            tracing::info!(address, before = ?options.listen_addresses, "sync address changed");
+            tracing::warn!(
+                address,
+                before = ?options.listen_addresses,
+                "Syncthing listened on another address until now; it is replaced"
+            );
         }
         self.listen_address = address.to_string();
         Ok(())
