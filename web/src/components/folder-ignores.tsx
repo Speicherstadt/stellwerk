@@ -40,17 +40,23 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
       );
     },
   });
+  // What this page sent itself is no one else's change, even before the answer is here. Right after
+  // it, `stored` is for a moment what it was before.
+  const sent = save.variables;
+  const ownSaved = sent && sameLines(linesOf(sent.text), stored);
+  const outdated = sent && sameLines(sent.base, stored);
+  const base = edit && !ownSaved ? edit.base : stored;
   // Typed and taken back is no edit, but while saving it is: what is stored is about to change.
-  const own = edit && (save.isPending || !sameLines(linesOf(edit.text), edit.base));
+  const own = edit && (save.isPending || !sameLines(linesOf(edit.text), base));
   // Without one, the text stays as typed (an empty line more) until the patterns change.
-  const active = edit && (own || sameLines(edit.base, stored)) ? edit : undefined;
+  const active = edit && (own || sameLines(base, stored)) ? edit : undefined;
   const text = active?.text ?? stored.join("\n");
   const lines = linesOf(text);
   const changed = !sameLines(lines, stored);
-  const conflict = active !== undefined && changed && !sameLines(active.base, stored);
+  const conflict = active !== undefined && changed && !outdated && !sameLines(base, stored);
   const change = (next: string) => {
     if (!save.isPending) save.reset();
-    setEdit({ text: next, base: active?.base ?? stored });
+    setEdit({ text: next, base: active ? base : stored });
   };
 
   return (
@@ -75,7 +81,7 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
       </Field>
       {conflict && (
         <Conflict
-          base={active.base}
+          base={base}
           stored={stored}
           onTake={() => setEdit(undefined)}
           onKeep={() => setEdit({ ...active, base: stored })}
@@ -93,7 +99,7 @@ export function FolderIgnores({ folder }: { folder: Folder }) {
         <Button
           variant="outline"
           disabled={!changed || conflict || save.isPending}
-          onClick={() => save.mutate({ text, base: active?.base ?? stored })}
+          onClick={() => save.mutate({ text, base: active ? base : stored })}
         >
           {m.settings_ignore_save()}
         </Button>
