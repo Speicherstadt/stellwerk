@@ -3,172 +3,14 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
 use std::time::Duration;
 
-use common::{Agent, options, pair_agent, start_agent, wait_for, wait_for_file};
-use stellwerk_protocol::FolderMode;
-use stellwerk_zentrale::server::{Options, Running, start};
-use stellwerk_zentrale::store::{ShareChange, now};
-use tempfile::TempDir;
+use common::setup::{Setup, backup, copy_all};
+use common::{options, wait_for, wait_for_file};
 
 /// So lange darf der Hub nach dem Wiederherstellen Falsches verteilen, bevor der Test hinsieht.
 const SETTLE: Duration = Duration::from_secs(12);
-
-/// Eine Zentrale mit den Geräten `a` und `b`, die beide `docs` abgleichen. Gestoppt, wenn ein Test
-/// ihre Dateien ändert: Offene Sitzungen enden erst mit dem Prozess, hier also mit dem Agenten.
-struct Setup {
-    tmp: TempDir,
-    options: Options,
-    addr: std::net::SocketAddr,
-    /// Syncthings Ordner-ID, zugleich der Name des Verzeichnisses auf dem Hub.
-    folder: String,
-    running: Option<(Running, [Agent; 2])>,
-}
-
-impl Setup {
-    async fn new() -> Self {
-        let tmp = tempfile::tempdir().unwrap();
-        let options = options(tmp.path()).await;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let zentrale = start(&options, listener).await.unwrap();
-        let agents = [
-            pair_agent(&zentrale, tmp.path().join("a")).await,
-            pair_agent(&zentrale, tmp.path().join("b")).await,
-        ];
-        let mut setup = Self {
-            addr: zentrale.addr,
-            tmp,
-            options,
-            folder: String::new(),
-            running: Some((zentrale, agents)),
-        };
-        setup.folder = setup.share("docs").await;
-        setup
-    }
-
-    fn zentrale(&self) -> &Running {
-        &self.running.as_ref().unwrap().0
-    }
-
-    /// Ein Ordner auf beiden Geräten, unter `<gerät>-<name>`.
-    async fn share(&self, name: &str) -> String {
-        let app = &self.zentrale().app;
-        let devices = wait_for("both devices", || async {
-            let devices = app.store().config().await.ok()?.devices;
-            (devices.len() == 2).then_some(devices)
-        })
-        .await;
-        let folder = app.store().create_folder(name, now()).await.unwrap();
-        let shares: Vec<_> = devices
-            .iter()
-            .map(|device| ShareChange {
-                folder_id: folder.id.clone(),
-                device_id: device.id.clone(),
-                mode: Some(FolderMode::SendReceive),
-                path: Some(self.dir(&device.name, name).to_string_lossy().into_owned()),
-            })
-            .collect();
-        app.store().apply_shares(&shares).await.unwrap();
-        app.changed().await.unwrap();
-        for device in ["a", "b"] {
-            let marker = self.dir(device, name).join(".stfolder");
-            wait_for("the folder on the device", || async {
-                marker.exists().then_some(())
-            })
-            .await;
-        }
-        folder.syncthing_folder_id
-    }
-
-    fn dir(&self, device: &str, folder: &str) -> PathBuf {
-        self.tmp.path().join(format!("{device}-{folder}"))
-    }
-
-    fn file(&self, device: &str, name: &str) -> PathBuf {
-        self.dir(device, "docs").join(name)
-    }
-
-    fn data(&self) -> &Path {
-        &self.options.data_dir
-    }
-
-    fn on_hub(&self, name: &str) -> PathBuf {
-        self.data().join("folders").join(&self.folder).join(name)
-    }
-
-    /// Schreibt eine Datei auf `a` und wartet, bis sie über den Hub auf `b` ist.
-    async fn write(&self, name: &str, contents: &str) {
-        std::fs::write(self.file("a", name), contents).unwrap();
-        wait_for_file(&self.on_hub(name), contents).await;
-        wait_for_file(&self.file("b", name), contents).await;
-    }
-
-    async fn stop(&mut self) {
-        let (zentrale, [a, b]) = self.running.take().unwrap();
-        a.stop().await;
-        b.stop().await;
-        zentrale.stop().await.unwrap();
-    }
-
-    async fn try_start(&self) -> anyhow::Result<Running> {
-        let listener = tokio::net::TcpListener::bind(self.addr).await.unwrap();
-        start(&self.options, listener).await
-    }
-
-    async fn start(&mut self) {
-        let zentrale = self.try_start().await.unwrap();
-        let agents = [
-            start_agent(self.tmp.path().join("a")).await,
-            start_agent(self.tmp.path().join("b")).await,
-        ];
-        self.running = Some((zentrale, agents));
-    }
-
-    /// Das Datenverzeichnis ist verloren; was darin war, liegt danach im zurückgegebenen.
-    fn lose_data(&self) -> PathBuf {
-        let lost = self.tmp.path().join("lost");
-        std::fs::rename(self.data(), &lost).unwrap();
-        lost
-    }
-
-    fn assert_on_devices(&self, files: &[(&str, &str)]) {
-        for (name, contents) in files {
-            for device in ["a", "b"] {
-                let found = std::fs::read_to_string(self.file(device, name)).ok();
-                assert_eq!(found.as_deref(), Some(*contents), "{name} on {device}");
-            }
-        }
-    }
-}
-
-/// Wie `cp -a` und `tar` mit den Zeiten der Dateien: Haben Hub und Gerät verschiedene Stände, wird
-/// der jüngere der gültige und der andere eine Konfliktkopie.
-fn copy_all(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap().map(Result::unwrap) {
-        let to = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy_all(&entry.path(), &to);
-        } else {
-            std::fs::copy(entry.path(), &to).unwrap();
-            let modified = entry.metadata().unwrap().modified().unwrap();
-            let copy = std::fs::File::options().write(true).open(&to).unwrap();
-            copy.set_modified(modified).unwrap();
-        }
-    }
-}
-
-fn backup(data: &Path, target: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_stellwerk"))
-        .arg("--data-dir")
-        .arg(data)
-        .arg("backup")
-        .arg(target)
-        .output()
-        .unwrap()
-}
 
 fn assert_private(dir: &Path) {
     #[cfg(unix)]
@@ -187,8 +29,9 @@ fn assert_private(dir: &Path) {
     assert_eq!(hub, 2, "only the identity of the hub");
 }
 
-/// Die Sicherung entsteht im laufenden Betrieb und ist älter als die Dateien auf den Geräten; vom
-/// Hub fehlen die Ordner oder sind noch älter.
+/// Die Sicherung entsteht im laufenden Betrieb und ist älter als die Dateien auf den Geräten. Der
+/// Hub hat danach keine Ordner, oder jemand legt ältere daneben: Änderungen von Geräten überstehen
+/// auch das, solche vom Server nicht (deshalb rät die Doku davon ab).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_backup_from_the_command_brings_the_server_back_without_losing_files() {
     let mut setup = Setup::new().await;
@@ -340,4 +183,97 @@ async fn after_a_stop_the_database_is_one_complete_file() {
     setup.stop().await;
     assert!(!setup.data().join("stellwerk.db-wal").exists());
     drop(app);
+}
+
+/// Der Weg der Doku für alte Versionen: Aus einer älteren Sicherung der Ordner kommt nur
+/// `.stversions` zurück. Mit den alten Dateien daneben hielte der Hub sie für neu und überschriebe,
+/// was zuletzt auf dem Server geändert wurde.
+#[tokio::test(flavor = "multi_thread")]
+async fn old_versions_come_back_without_the_old_files() {
+    let mut setup = Setup::new().await;
+    setup.write("plan.txt", "v1").await;
+    setup.write("plan.txt", "v2, longer").await;
+    setup.write_on_hub("server.txt", "sunday").await;
+    let old_folders = setup.tmp.path().join("folders-sunday");
+    copy_all(&setup.data().join("folders"), &old_folders);
+    let old_versions = old_folders.join(&setup.folder).join(".stversions");
+    let archived = std::fs::read_dir(&old_versions).unwrap().count();
+    assert!(archived > 0);
+
+    setup.write_on_hub("server.txt", "monday, longer").await;
+    let target = setup.tmp.path().join("backup");
+    assert!(backup(setup.data(), &target).status.success());
+    setup.stop().await;
+    std::fs::remove_dir_all(setup.data()).unwrap();
+    copy_all(&target, setup.data());
+    copy_all(&old_versions, &setup.on_hub(".stversions"));
+
+    setup.start().await;
+    wait_for_file(&setup.on_hub("server.txt"), "monday, longer").await;
+    setup.write("later.txt", "still syncing").await;
+    tokio::time::sleep(SETTLE).await;
+    setup.assert_on_devices(&[("server.txt", "monday, longer"), ("plan.txt", "v2, longer")]);
+    let hub = setup.zentrale().app.hub_client();
+    let versions = hub.versions(&setup.folder).await.unwrap();
+    assert!(versions.contains_key("plan.txt"), "{versions:?}");
+    setup.stop().await;
+}
+
+/// Das ganze Datenverzeichnis, bei gestopptem Server gesichert: Index und Ordner passen zusammen,
+/// und was die Geräte seitdem bekommen, geändert oder gelöscht haben, gilt.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_of_the_whole_directory_from_a_stopped_server_is_safe() {
+    let mut setup = Setup::new().await;
+    setup.write("plan.txt", "sunday").await;
+    setup.write("gone.txt", "sunday").await;
+    setup.write_on_hub("server.txt", "sunday").await;
+    setup.stop().await;
+    let copy = setup.tmp.path().join("sunday");
+    copy_all(setup.data(), &copy);
+
+    setup.start().await;
+    setup.write("plan.txt", "monday, longer").await;
+    setup.write_on_hub("server.txt", "monday, longer").await;
+    std::fs::remove_file(setup.file("a", "gone.txt")).unwrap();
+    let gone = setup.file("b", "gone.txt");
+    wait_for("the deletion", || async { (!gone.exists()).then_some(()) }).await;
+    setup.stop().await;
+    std::fs::remove_dir_all(setup.data()).unwrap();
+    copy_all(&copy, setup.data());
+
+    setup.start().await;
+    for name in ["plan.txt", "server.txt"] {
+        wait_for_file(&setup.on_hub(name), "monday, longer").await;
+    }
+    setup.write("later.txt", "still syncing").await;
+    tokio::time::sleep(SETTLE).await;
+    setup.assert_on_devices(&[
+        ("plan.txt", "monday, longer"),
+        ("server.txt", "monday, longer"),
+    ]);
+    for device in ["a", "b"] {
+        assert!(!setup.file(device, "gone.txt").exists(), "on {device}");
+    }
+    setup.stop().await;
+}
+
+/// Nur die Markierung fehlt, oder das Verzeichnis eines Ordners, in dem noch nie eine Datei war:
+/// Beides ist kein verlorener Bestand.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_marker_or_empty_folder_does_not_stop_the_server() {
+    let mut setup = Setup::new().await;
+    wait_for("the folder on the hub", || async {
+        setup.on_hub(".stfolder").exists().then_some(())
+    })
+    .await;
+    setup.stop().await;
+    std::fs::remove_dir_all(setup.on_hub("")).unwrap();
+    setup.start().await;
+    setup.write("plan.txt", "v1").await;
+    setup.stop().await;
+
+    std::fs::remove_dir_all(setup.on_hub(".stfolder")).unwrap();
+    let started = setup.try_start().await.expect("it starts");
+    started.stop().await.unwrap();
+    assert!(setup.on_hub("plan.txt").exists());
 }

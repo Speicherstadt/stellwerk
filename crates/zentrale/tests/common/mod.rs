@@ -5,6 +5,7 @@
 
 pub mod browser;
 pub mod receiver;
+pub mod setup;
 
 use std::future::Future;
 use std::path::{Path, PathBuf};

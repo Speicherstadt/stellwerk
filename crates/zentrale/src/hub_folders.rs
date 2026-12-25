@@ -31,6 +31,18 @@ enum Found {
     Nothing,
 }
 
+impl Found {
+    fn problem(self) -> Option<&'static str> {
+        match self {
+            Self::Ready => None,
+            Self::NoMarker => Some(
+                "the marker .stfolder of this folder is missing on the hub, but files are there",
+            ),
+            Self::Nothing => Some("the hub's copy of this folder is missing"),
+        }
+    }
+}
+
 /// Lehnt den Start ab, wenn von keinem bekannten Ordner etwas da ist; fehlen nur einzelne, laufen
 /// die übrigen weiter, und das Log nennt die angehaltenen. Ordner mit einem Pfad außerhalb von
 /// `folders_dir` (nach einem Umzug) legt der Reconciler mit leerem Index neu an.
@@ -51,12 +63,14 @@ pub async fn check(client: &Client, folders_dir: &Path) -> anyhow::Result<()> {
         "none of the hub's folders is in {}, but its index knows their files. {ADVICE}",
         folders_dir.display()
     );
-    for (label, _, path) in known.iter().filter(|(_, found, _)| *found != Found::Ready) {
-        tracing::error!(
-            folder = label,
-            path = %path.display(),
-            "the hub's copy of this folder is missing, syncing it is stopped. {ADVICE}"
-        );
+    for (label, found, path) in &known {
+        if let Some(problem) = found.problem() {
+            tracing::error!(
+                folder = label,
+                path = %path.display(),
+                "{problem}, syncing it is stopped. {ADVICE}"
+            );
+        }
     }
     Ok(())
 }
@@ -92,6 +106,8 @@ mod tests {
         assert_eq!(found(&folder), Found::Nothing);
         std::fs::write(folder.join("plan.txt"), "x").unwrap();
         assert_eq!(found(&folder), Found::NoMarker);
+        let problem = Found::NoMarker.problem().unwrap();
+        assert!(problem.contains(MARKER), "{problem}");
         std::fs::create_dir(folder.join(MARKER)).unwrap();
         assert_eq!(found(&folder), Found::Ready);
     }
