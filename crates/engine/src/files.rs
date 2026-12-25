@@ -13,8 +13,8 @@ mod tag;
 mod versions;
 pub use tag::{Offset, format_tag, parse_tag, tag_filename, utc, version_file};
 pub use versions::{
-    archive, archiving_replaces, keep_copy, keep_discarded, kept_original, prepare_restore,
-    stored_version,
+    HALF_DONE, archive, archiving_replaces, keep_copy, keep_discarded, kept_original,
+    prepare_restore, stored_version,
 };
 
 const CONFLICT_MARK: &str = ".sync-conflict-";

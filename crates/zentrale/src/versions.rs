@@ -66,11 +66,15 @@ pub async fn list(app: &App, folder_id: &str) -> Result<Vec<FileVersions>> {
 }
 
 /// Ordnet bewahrte Fassungen (`files::keep_discarded`) ihrer Datei zu. Solange dieselbe Fassung
-/// auch als gewöhnliche Version da ist, zählt nur die.
+/// auch als gewöhnliche Version da ist, zählt nur die. Eine unfertige Kopie, die Syncthing mit
+/// auflistet, ist keine Version.
 fn with_kept(listing: BTreeMap<String, Vec<FileVersion>>) -> BTreeMap<String, Vec<FileVersion>> {
     let mut files: BTreeMap<String, Vec<FileVersion>> = BTreeMap::new();
     let mut kept: Vec<(String, FileVersion)> = Vec::new();
     for (path, versions) in listing {
+        if path == files::HALF_DONE {
+            continue;
+        }
         for version in versions {
             match files::kept_original(&path, &version.version_time) {
                 Some(original) => kept.push((original, version)),

@@ -293,3 +293,35 @@ async fn one_version_that_cannot_be_prepared_does_not_stop_the_others() {
     assert_eq!(read(&root.join(".env")).as_deref(), Some("newer"));
     zentrale.stop().await.unwrap();
 }
+
+/// Der Server wurde beendet, während er eine bewahrte Fassung kopierte. Der Rest ist keine
+/// Version: Er gehört nicht in die Liste, sonst hält er „alles wiederherstellen“ auf.
+#[tokio::test]
+async fn what_a_crash_left_of_a_copy_is_not_listed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let zentrale = start_zentrale(tmp.path()).await;
+    let app = zentrale.app.clone();
+    let folder = app.store().create_folder("Notizen", now()).await.unwrap();
+    app.changed().await.unwrap();
+    let root = hub_root(&app, &folder.id).await.unwrap();
+    let versions = root.join(".stversions");
+    std::fs::create_dir_all(versions.join(".stellwerk-kept")).unwrap();
+    std::fs::write(versions.join(".stellwerk-kept/restore.tmp"), "hal").unwrap();
+    std::fs::write(versions.join(format!("plan~{TAG}.md")), "old").unwrap();
+    wait_for("the version", || {
+        version_with(&app, &folder.id, "plan.md", "old")
+    })
+    .await;
+    let files = list(&app, &folder.id).await.unwrap();
+    let all: Vec<VersionRef> = files
+        .iter()
+        .map(|f| VersionRef {
+            path: f.path.clone(),
+            version_time: f.versions[0].version_time.clone(),
+        })
+        .collect();
+    let restored = restore(&app, &folder.id, &all).await;
+    zentrale.stop().await.unwrap();
+    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["plan.md"], "restore all: {restored:?}");
+}

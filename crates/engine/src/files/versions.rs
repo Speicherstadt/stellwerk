@@ -13,7 +13,7 @@ use crate::error::{Error, Result, io_at};
 /// ([`keep_discarded`]).
 const KEPT_DIR: &str = ".stellwerk-kept";
 /// Hier entsteht eine Kopie, bevor sie als Ganzes an ihren Platz kommt ([`prepare_restore`]).
-const HALF_DONE: &str = ".stellwerk-kept/restore.tmp";
+pub const HALF_DONE: &str = ".stellwerk-kept/restore.tmp";
 
 /// Moves a file into `.stversions` under Syncthing's name for a version made now. When a
 /// version with that second exists (two resolves in one second), the next free second is
