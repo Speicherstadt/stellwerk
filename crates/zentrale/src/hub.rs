@@ -93,11 +93,9 @@ async fn reconcile(app: &App, client: &Client, troubles: &mut Troubles) -> bool 
                 })
                 .collect();
             troubles.hub(app, &errors, &config.folders).await;
-            if !errors.is_empty() {
-                return false;
-            }
+            // Also after errors: a folder the hub keeps refusing has nothing to do with it.
             turn_away(app, client, &config).await;
-            true
+            errors.is_empty()
         }
         Err(err) => {
             tracing::error!(%err, "could not reconcile the hub");
