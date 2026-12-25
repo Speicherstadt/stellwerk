@@ -236,6 +236,38 @@ fn one_folder(path: &Path) -> DesiredState {
     }
 }
 
+/// Syncthing nimmt ein falsches Muster mit 200 an, hält damit aber den ganzen Ordner an.
+#[tokio::test]
+async fn a_pattern_syncthing_cannot_read_stays_an_error_until_it_is_corrected() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut state = one_folder(&tmp.path().join("data"));
+    let instance = start(&options(tmp.path().join("home")).await)
+        .await
+        .unwrap();
+    let client = instance.client();
+    let mut errors = |patterns: &[&str]| {
+        state.folders[0].ignore_patterns = patterns.iter().map(ToString::to_string).collect();
+        let state = state.clone();
+        async move {
+            let outcome = reconcile(client, &state).await.unwrap();
+            let errors = outcome.failures.iter().map(|f| f.error.to_string());
+            (outcome.calls.len(), errors.collect::<Vec<_>>())
+        }
+    };
+    let (_, first) = errors(&["*.tmp", "[abc"]).await;
+    let (_, again) = errors(&["*.tmp", "[abc"]).await;
+    let (calls, corrected) = errors(&[]).await;
+    let done = errors(&[]).await;
+    instance.stop().await.unwrap();
+    assert!(
+        matches!(&first[..], [error] if error.contains("[abc")),
+        "{first:?}"
+    );
+    assert_eq!(first, again, "a retry must not take it for applied");
+    assert_eq!((calls, corrected), (1, vec![]));
+    assert_eq!(done, (0, vec![]));
+}
+
 /// Syncthing schreibt `.stignore` über eine Zwischendatei mit zufälligem Namen
 /// (lib/osutil/tempfile.go) und nennt sie im Fehler. Agent und Zentrale erkennen am Text, ob ein
 /// Fehler neu ist.

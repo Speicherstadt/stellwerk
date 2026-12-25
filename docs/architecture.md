@@ -649,6 +649,9 @@ stop before it removes `status.json`.
    with `POST /rest/db/ignores?folder={id}` where they differ from `GET` (blank lines and
    surrounding whitespace don't count, since Syncthing trims them too). A new folder always gets
    its patterns written, even none, so a `.stignore` lying in its directory doesn't stay in effect.
+   Syncthing also accepts patterns it cannot read, with `200` and an `error` in the answer, and then
+   stops the folder. The engine reports that as an error and writes the patterns again with every
+   attempt, so the error stays until they are corrected.
 
 A folder with a new path is removed and added again, so Syncthing starts with a fresh index instead
 of treating the files at the old path as deleted. The reconciler changes only configuration;

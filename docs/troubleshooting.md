@@ -99,6 +99,9 @@ Syncthing on that device could not sync some files. The text says why; the most 
   Don't create the directory or `.stfolder` by hand: Syncthing would then take the missing files for
   deleted and delete them everywhere. On the server, see
   [The hub's folders are missing](#hub-folders-missing).
+- *cannot read the ignore patterns*: one of the folder's ignore patterns is not valid, for example
+  a `[` without a `]`. The message names it. The folder does not sync on any device until you correct
+  it in the folder's settings.
 - files that another program has open or locked (common on Windows); they are retried.
 
 **A device stays below 100 % or shows “own” / a folder is set to “Receive only” but has local changes.**
