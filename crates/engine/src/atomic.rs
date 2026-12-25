@@ -3,6 +3,7 @@
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::{Result, io_at};
 
@@ -20,7 +21,9 @@ pub(crate) fn is_written(path: &Path) -> bool {
 /// refuses to replace a binary another test is running ("Access is denied"); the file there
 /// passed the same checksum, so it is kept and the copy dropped.
 pub(crate) fn write_atomically(path: &Path, contents: &[u8], executable: bool) -> Result<()> {
-    let tmp = path.with_extension(format!("part-{}", std::process::id()));
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("part-{}-{write}", std::process::id()));
     write_through(&tmp, contents).map_err(io_at(&tmp))?;
     if executable {
         make_executable(&tmp)?;
@@ -62,6 +65,24 @@ mod tests {
         write_atomically(&file, b"<configuration/>", false).unwrap();
         assert!(is_written(&file));
         assert!(!is_written(dir.path()), "a directory");
+    }
+
+    /// Nicht nur Prozesse, auch die Tests eines `cargo test` laden gleichzeitig.
+    #[test]
+    fn parallel_writers_do_not_share_a_part_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("syncthing");
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..20 {
+                        write_atomically(&file, &[7; 100_000], false).unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(std::fs::read(&file).unwrap().len(), 100_000);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[cfg(unix)]

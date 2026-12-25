@@ -259,7 +259,8 @@ fn why_it_exited(status: ExitStatus, home: &Path, log: &str) -> String {
     format!("{hint}exited with {status}\n{log}")
 }
 
-/// Completes on Ctrl-C, and on SIGTERM where there is one (Docker, systemd), so that
+/// Completes on Ctrl-C, when the console window closes (Windows) and on SIGTERM where there is one
+/// (Docker, systemd), so that
 /// Syncthing is shut down cleanly instead of being killed.
 pub async fn shutdown_signal() {
     #[cfg(unix)]
@@ -279,6 +280,16 @@ pub async fn shutdown_signal() {
     }
     #[cfg(not(unix))]
     {
+        // Syncthing hat keine Konsole (`NO_WINDOW`): Schließt jemand das Fenster des Agenten, erfährt
+        // es das nur von ihm.
+        #[cfg(windows)]
+        if let Ok(mut closed) = tokio::signal::windows::ctrl_close() {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = closed.recv() => {}
+            }
+            return;
+        }
         let _ = tokio::signal::ctrl_c().await;
     }
 }

@@ -22,13 +22,14 @@ export function FolderRemove({ folder }: { folder: Folder }) {
   const navigate = useNavigate();
   const router = useRouter();
   const notify = useNotice();
-  const shown = useRef(false);
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
+  /** Whether the dialog, which shows the error, is open: not once it is closed or the page left. */
+  const open = useRef(false);
+  useEffect(
+    () => () => {
+      open.current = false;
+    },
+    [],
+  );
   /** Deleting the copy takes a while: whoever has left this page meanwhile stays where they are. */
   const leave = async () => {
     const here = router.state.location.pathname === `/folders/${encodeURIComponent(folder.id)}`;
@@ -39,13 +40,14 @@ export function FolderRemove({ folder }: { folder: Folder }) {
    * this page and its message with it.
    */
   const explain = async (error: Error, withCopy: boolean) => {
+    const seen = open.current;
     const known = await queryClient
       .fetchQuery({ ...overviewQuery, staleTime: 0 })
       .catch(() => queryClient.getQueryData(overviewQuery.queryKey));
     if (known && !known.folders.some((f) => f.id === folder.id)) {
       if (withCopy) notify(m.settings_remove_copy_unclear({ folder: folder.label }));
       await leave();
-    } else if (!shown.current) {
+    } else if (!seen) {
       notify(m.settings_remove_failed({ folder: folder.label, error: errorMessage(error) }));
     }
   };
@@ -58,7 +60,7 @@ export function FolderRemove({ folder }: { folder: Folder }) {
       await refresh(queryClient);
       await leave();
     },
-    // Not waited for, so that the error shows at once while the page is there.
+    // Not waited for, so that the error shows at once while the dialog is open.
     onError: (error, withCopy) => {
       void explain(error, withCopy);
     },
@@ -70,7 +72,12 @@ export function FolderRemove({ folder }: { folder: Folder }) {
         <span className="font-medium">{m.settings_remove()}</span>
         <span className="text-[13px] text-muted-foreground">{m.settings_remove_hint()}</span>
       </div>
-      <Dialog onOpenChange={(open) => open || setDeleteHubCopy(false)}>
+      <Dialog
+        onOpenChange={(now) => {
+          open.current = now;
+          if (!now) setDeleteHubCopy(false);
+        }}
+      >
         <DialogTrigger asChild>
           <Button variant="destructive">{m.remove()}</Button>
         </DialogTrigger>
