@@ -152,18 +152,10 @@ pub async fn scan(app: &App) -> Result<()> {
         .iter()
         .map(|f| (f.id.clone(), root(app, f)))
         .collect();
-    let searched = tokio::task::spawn_blocking(move || {
-        roots
-            .into_iter()
-            .map(|(folder, root)| Searched {
-                folder,
-                conflicts: files::scan_conflicts(&root, &local_time::offset),
-                there: root.join(FOLDER_MARKER).exists(),
-            })
-            .collect::<Vec<_>>()
-    })
-    .await
-    .map_err(|err| FilesError::Failed(err.to_string()))?;
+    let mut searched = Vec::with_capacity(roots.len());
+    for (folder, root) in roots {
+        searched.push(search(app, folder, root).await);
+    }
 
     for (folder, conflict) in remember(app.store(), &searched).await? {
         report(app, &config, folder, conflict).await;
@@ -171,6 +163,26 @@ pub async fn scan(app: &App) -> Result<()> {
     let found = searched.into_iter().map(|s| (s.folder, s.conflicts));
     app.set_conflicts(found.collect());
     Ok(())
+}
+
+/// Sucht in einem Ordner. Scheitert das, bleibt es bei dem, was die letzte Suche dort fand, und
+/// die übrigen Ordner kommen trotzdem dran.
+async fn search(app: &App, folder: String, root: PathBuf) -> Searched {
+    let found = tokio::task::spawn_blocking(move || {
+        let conflicts = files::scan_conflicts(&root, &local_time::offset);
+        (conflicts, root.join(FOLDER_MARKER).exists())
+    })
+    .await;
+    let (conflicts, there) = found.unwrap_or_else(|err| {
+        tracing::warn!(%err, folder, "could not search the folder for conflicts");
+        let before = app.conflicts().remove(&folder);
+        (before.unwrap_or_default(), false)
+    });
+    Searched {
+        folder,
+        there,
+        conflicts,
+    }
 }
 
 /// Merkt sich die gefundenen Kopien als gemeldet, vergisst die verschwundenen und gibt die neuen
@@ -289,8 +301,20 @@ pub async fn content(app: &App, folder_id: &str, copy: &str) -> Result<ConflictC
 
 /// Resolves on the hub and takes the conflict off the list. The hub then rescans what changed, so
 /// Syncthing sends it out at once; nobody waits for that, and it is no failure of the resolving:
-/// without it, Syncthing finds the change by its watcher or its next full scan.
+/// without it, Syncthing finds the change by its watcher or its next full scan. Only one change per
+/// folder at a time ([`crate::folder_locks`]).
 pub async fn resolve(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Result<()> {
+    let work = {
+        let (app, folder_id, copy) = (app.clone(), folder_id.to_string(), copy.to_string());
+        async move { resolve_alone(&app, &folder_id, &copy, keep).await }
+    };
+    app.folder_locks()
+        .run(folder_id, work)
+        .await
+        .map_err(|err| FilesError::Failed(err.to_string()))?
+}
+
+async fn resolve_alone(app: &App, folder_id: &str, copy: &str, keep: Keep) -> Result<()> {
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
     let label = files::conflict_original(copy, &local_time::offset)

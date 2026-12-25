@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use stellwerk_engine::client::FileVersion;
-use stellwerk_engine::files::{self, VERSIONS_DIR, safe_relative, version_file};
+use stellwerk_engine::files::{self, VERSIONS_DIR, safe_relative};
 use stellwerk_protocol::Versioning;
 
 use crate::app::App;
 use crate::files::{FileContent, FilesError, Result, folder, read, root};
+use crate::local_time;
 use crate::store::now;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -54,9 +55,33 @@ pub async fn list(app: &App, folder_id: &str) -> Result<Vec<FileVersions>> {
         .versions(&folder.syncthing_folder_id)
         .await?;
     let root = root(app, folder);
-    tokio::task::spawn_blocking(move || with_deleted(&root, listing))
+    tokio::task::spawn_blocking(move || with_deleted(&root, with_kept(listing)))
         .await
         .map_err(|err| FilesError::Failed(err.to_string()))
+}
+
+/// Ordnet bewahrte Fassungen (`files::keep_discarded`) ihrer Datei zu. Solange dieselbe Fassung
+/// auch als gewöhnliche Version da ist, zählt nur die.
+fn with_kept(listing: BTreeMap<String, Vec<FileVersion>>) -> BTreeMap<String, Vec<FileVersion>> {
+    let mut files: BTreeMap<String, Vec<FileVersion>> = BTreeMap::new();
+    let mut kept: Vec<(String, FileVersion)> = Vec::new();
+    for (path, versions) in listing {
+        for version in versions {
+            match files::kept_original(&path, &version.version_time) {
+                Some(original) => kept.push((original, version)),
+                None => files.entry(path.clone()).or_default().push(version),
+            }
+        }
+    }
+    kept.sort_by(|(_, a), (_, b)| b.version_time.cmp(&a.version_time));
+    for (original, version) in kept {
+        let versions = files.entry(original).or_default();
+        let known = |v: &FileVersion| (&v.mod_time, v.size) == (&version.mod_time, version.size);
+        if !versions.iter().any(known) {
+            versions.push(version);
+        }
+    }
+    files
 }
 
 fn with_deleted(root: &Path, listing: BTreeMap<String, Vec<FileVersion>>) -> Vec<FileVersions> {
@@ -76,19 +101,29 @@ fn with_deleted(root: &Path, listing: BTreeMap<String, Vec<FileVersion>>) -> Vec
 }
 
 /// Legt Versionen auf dem Hub zurück, in einem Aufruf; Syncthing hebt jede aktuelle Datei vorher
-/// als Version auf und schickt die alten Fassungen dann an alle Geräte.
+/// als Version auf und schickt die alten Fassungen dann an alle Geräte. Nur eine Änderung je
+/// Ordner zugleich ([`crate::folder_locks`]).
 pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Result<()> {
+    let work = {
+        let (app, folder_id, chosen) = (app.clone(), folder_id.to_string(), chosen.to_vec());
+        async move { restore_alone(&app, &folder_id, chosen).await }
+    };
+    app.folder_locks()
+        .run(folder_id, work)
+        .await
+        .map_err(|err| FilesError::Failed(err.to_string()))?
+}
+
+async fn restore_alone(app: &App, folder_id: &str, chosen: Vec<VersionRef>) -> Result<()> {
     if chosen.is_empty() {
         return Err(FilesError::Invalid("no version chosen".into()));
     }
     let config = app.store().config().await?;
     let folder = folder(&config, folder_id)?;
     let root = root(app, folder);
-    // Syncthing folgt beim Zurücklegen einem Link auf dem Weg; ein Gerät könnte ein Verzeichnis
-    // durch einen Link nach draußen ersetzt haben.
-    for version in chosen {
-        check_restorable(&root, version)?;
-    }
+    let chosen = tokio::task::spawn_blocking(move || prepare(&root, chosen))
+        .await
+        .map_err(|err| FilesError::Failed(err.to_string()))??;
     let request: BTreeMap<String, String> = chosen
         .iter()
         .map(|v| (v.path.clone(), v.version_time.clone()))
@@ -99,7 +134,7 @@ pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Resul
         .await?;
     let restored = request.len() - errors.len();
     if restored > 0 {
-        let (kind, text) = match chosen {
+        let (kind, text) = match chosen.as_slice() {
             [one] if errors.is_empty() => ("restored", one.path.clone()),
             _ => ("restored_many", restored.to_string()),
         };
@@ -119,6 +154,19 @@ pub async fn restore(app: &App, folder_id: &str, chosen: &[VersionRef]) -> Resul
     }
 }
 
+/// Prüft erst jede Version und bereitet dann alle vor: Sie liegt, wo Syncthing sie sucht, und die
+/// aktuelle Datei, die sie verdrängt, übersteht das Ausdünnen.
+fn prepare(root: &Path, chosen: Vec<VersionRef>) -> Result<Vec<VersionRef>> {
+    for version in &chosen {
+        check_restorable(root, version)?;
+    }
+    for version in &chosen {
+        files::prepare_restore(root, &version.path, &version.version_time)?;
+        files::keep_discarded(root, &version.path, now(), &local_time::offset)?;
+    }
+    Ok(chosen)
+}
+
 /// Ob sich eine Version zurücklegen lässt, bevor Syncthing etwas tut. Syncthing folgt beim
 /// Zurücklegen einem Link auf dem Weg, und ein Gerät könnte ein Verzeichnis durch einen Link nach
 /// draußen ersetzt haben. Und es hebt die aktuelle Datei als Version auf, bevor es die gewählte
@@ -130,10 +178,7 @@ fn check_restorable(root: &Path, version: &VersionRef) -> Result<()> {
             version.path
         )));
     }
-    let stored = version_file(&version.path, &version.version_time)
-        .and_then(|name| safe_relative(&name).ok())
-        .and_then(|name| files::file_within(&root.join(VERSIONS_DIR), &name));
-    match stored {
+    match files::stored_version(root, &version.path, &version.version_time) {
         Some(_) => Ok(()),
         None => Err(FilesError::Invalid(format!(
             "version not found: {} from {}",
@@ -145,7 +190,8 @@ fn check_restorable(root: &Path, version: &VersionRef) -> Result<()> {
 /// Die Version und die aktuelle Datei, als Text, wenn sie klein und UTF-8 sind.
 pub async fn content(app: &App, folder_id: &str, chosen: &VersionRef) -> Result<VersionContent> {
     let (root, name) = located(app, folder_id, chosen).await?;
-    let version = read(&root.join(VERSIONS_DIR), &name)?.ok_or(FilesError::NotFound("version"))?;
+    let version = read(&root.join(VERSIONS_DIR), &name.to_string_lossy())?
+        .ok_or(FilesError::NotFound("version"))?;
     let current = read(&root, &chosen.path)?;
     Ok(VersionContent { version, current })
 }
@@ -153,7 +199,7 @@ pub async fn content(app: &App, folder_id: &str, chosen: &VersionRef) -> Result<
 /// Die Datei einer Version zum Herunterladen: wo sie liegt und wie sie heißt.
 pub async fn file(app: &App, folder_id: &str, version: &VersionRef) -> Result<(PathBuf, String)> {
     let (root, name) = located(app, folder_id, version).await?;
-    let (full, _) = files::file_within(&root.join(VERSIONS_DIR), &safe_relative(&name)?)
+    let (full, _) = files::file_within(&root.join(VERSIONS_DIR), &name)
         .ok_or(FilesError::NotFound("version"))?;
     let file_name = Path::new(&version.path)
         .file_name()
@@ -161,12 +207,53 @@ pub async fn file(app: &App, folder_id: &str, version: &VersionRef) -> Result<(P
     Ok((full, file_name))
 }
 
-/// Der Ordner auf dem Hub und der Name der Version in `.stversions`, beides geprüft.
-async fn located(app: &App, folder_id: &str, version: &VersionRef) -> Result<(PathBuf, String)> {
+/// Der Ordner auf dem Hub und wo die Version in `.stversions` liegt, beides geprüft.
+async fn located(app: &App, folder_id: &str, version: &VersionRef) -> Result<(PathBuf, PathBuf)> {
     safe_relative(&version.path)?;
-    let name = version_file(&version.path, &version.version_time).ok_or_else(|| {
-        FilesError::Invalid(format!("not a version time: {}", version.version_time))
-    })?;
+    if files::version_file(&version.path, &version.version_time).is_none() {
+        let message = format!("not a version time: {}", version.version_time);
+        return Err(FilesError::Invalid(message));
+    }
     let config = app.store().config().await?;
-    Ok((root(app, folder(&config, folder_id)?), name))
+    let root = root(app, folder(&config, folder_id)?);
+    let name = files::stored_version(&root, &version.path, &version.version_time)
+        .ok_or(FilesError::NotFound("version"))?;
+    Ok((root, name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn version(version_time: &str, size: u64) -> FileVersion {
+        FileVersion {
+            version_time: version_time.into(),
+            mod_time: "2026-12-20T10:00:00Z".into(),
+            size,
+        }
+    }
+
+    #[test]
+    fn a_kept_version_is_listed_with_its_file_and_only_once() {
+        let kept = "a.stellwerk-kept-20261221-103000.txt";
+        let at = "2026-12-21T10:30:00Z";
+        // Syncthing legte dieselbe Fassung eine Sekunde später selbst ab.
+        let own = version("2026-12-21T10:30:01Z", 5);
+        let both = BTreeMap::from([
+            ("a.txt".to_string(), vec![own.clone()]),
+            (kept.to_string(), vec![version(at, 5)]),
+        ]);
+        assert_eq!(with_kept(both)["a.txt"], [own]);
+
+        let thinned = BTreeMap::from([
+            (
+                "a.txt".to_string(),
+                vec![version("2026-12-21T09:00:00Z", 3)],
+            ),
+            (kept.to_string(), vec![version(at, 5)]),
+        ]);
+        let files = with_kept(thinned);
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["a.txt"]);
+        assert_eq!(files["a.txt"].len(), 2);
+    }
 }
