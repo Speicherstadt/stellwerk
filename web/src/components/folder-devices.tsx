@@ -4,21 +4,38 @@ import { Database } from "lucide-react";
 import type { Device, Folder, Live, Overview, ShareChange } from "../api/types";
 import { api } from "../backend";
 import { overviewQuery, refresh } from "../backend/queries";
-import { onlyEdits, withoutSent } from "../lib/drafts";
-import { errorMessage } from "../lib/errors";
+import {
+  editedFields,
+  type FolderEdits,
+  mapEdits,
+  type Row,
+  type RowEdit,
+  storedRow,
+} from "../lib/draft-store";
+import { appliedText } from "../lib/draft-summary";
+import { withoutSent } from "../lib/drafts";
 import { deviceStatus, nowSeconds } from "../lib/format";
-import { folderSize, shareStatus, syncProgress } from "../lib/live";
-import { type CellMode, matrixDevices, storedMode } from "../lib/matrix";
+import {
+  failureText,
+  folderSize,
+  hubMissingText,
+  shareStatus,
+  syncProgress,
+  unknownText,
+} from "../lib/live";
+import { type CellMode, matrixDevices, waitingFor } from "../lib/matrix";
 import { defaultPath } from "../lib/paths";
 import { appFolderType } from "../lib/phones";
+import { failure, hubMissing } from "../lib/progress";
 import { cn } from "../lib/utils";
 import { hasReason } from "../lib/why";
 import { m } from "../paraglide/messages.js";
 import { StatusDot } from "./device-icon";
-import { type FolderEdits, type RowEdit, useDrafts } from "./drafts";
+import { useDrafts } from "./drafts";
 import { PathField } from "./path-field";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { DoneNote, ErrorNote } from "./ui/feedback";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 
@@ -28,25 +45,6 @@ const options = (): { value: CellMode; label: string }[] => [
   { value: "receiveOnly", label: m.mode_legend_receive() },
   { value: "off", label: m.mode_off() },
 ];
-
-type Row = { mode: CellMode; path: string };
-
-const storedRow = (overview: Overview, folderId: string, deviceId: string): Row => ({
-  mode: storedMode(overview, folderId, deviceId),
-  path: overview.shares.find((s) => s.folderId === folderId && s.deviceId === deviceId)?.path ?? "",
-});
-
-/** Every device's edit after `change`; devices without one left are dropped. */
-const mapEdits = (edits: FolderEdits, change: (edit: RowEdit, deviceId: string) => RowEdit) =>
-  Object.fromEntries(
-    Object.entries(edits)
-      .map(([deviceId, edit]) => [deviceId, change(edit, deviceId)] as const)
-      .filter(([, edit]) => Object.keys(edit).length > 0),
-  );
-
-/** The fields of a row that change something ([`onlyEdits`]). */
-const editedFields = (edit: RowEdit, stored: Row, sending?: RowEdit): RowEdit =>
-  onlyEdits<string | undefined>(edit, (field) => stored[field as keyof Row], sending);
 
 /**
  * Device, mode, path, status: the same columns for the header and every row once the card is
@@ -103,7 +101,7 @@ export function FolderDevices({
     ];
   });
   const save = useMutation({
-    mutationFn: (sent: { changes: ShareChange[]; edits: FolderEdits }) =>
+    mutationFn: (sent: { changes: ShareChange[]; edits: FolderEdits; done: string }) =>
       api.applyShares(sent.changes),
     onMutate: (sent) => setSending(sent.edits),
     onSuccess: async (_revision, sent) => {
@@ -120,7 +118,11 @@ export function FolderDevices({
     },
     onSettled: () => setSending(undefined),
   });
-  const set = (deviceId: string, patch: RowEdit) =>
+  const offline = waitingFor(overview, changes);
+  /** The error or the success was about the draft as it was. Not while saving, to see how it ends. */
+  const forgetLast = () => save.isPending || save.reset();
+  const set = (deviceId: string, patch: RowEdit) => {
+    forgetLast();
     changeEdits((now) => ({
       ...now,
       [deviceId]: editedFields(
@@ -129,6 +131,7 @@ export function FolderDevices({
         sending?.[deviceId],
       ),
     }));
+  };
 
   return (
     <Card aria-label={m.folder_devices_label()} className="@container overflow-hidden">
@@ -164,16 +167,29 @@ export function FolderDevices({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-subtle px-5 py-3 text-xs text-muted-foreground">
         <span>{m.folder_new_path_hint()}</span>
         <div className="flex items-center gap-3">
-          {save.error && <span className="text-danger">{errorMessage(save.error)}</span>}
+          <ErrorNote error={save.error} className="text-xs" />
+          <DoneNote
+            text={save.isSuccess && changes.length === 0 ? save.variables.done : undefined}
+            className="text-xs"
+          />
           {changes.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => changeEdits(() => ({}))}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                forgetLast();
+                changeEdits(() => ({}));
+              }}
+            >
               {m.matrix_discard()}
             </Button>
           )}
           <Button
             size="sm"
             disabled={changes.length === 0 || sending !== undefined}
-            onClick={() => save.mutate({ changes, edits })}
+            onClick={() =>
+              save.mutate({ changes, edits, done: appliedText(changes.length, offline) })
+            }
           >
             {m.save()}
           </Button>
@@ -187,6 +203,16 @@ export function FolderDevices({
 function explainable(live: Live | undefined, folderId: string, device: Device): boolean {
   const done = syncProgress(live, folderId, device.id);
   return done !== undefined && hasReason(done.percent, done.localChanges);
+}
+
+/** The hub's own copy: complete, or what is wrong with it. */
+function hubStatus(live: Live | undefined, folderId: string): string {
+  const hub = live?.hub.folders[folderId];
+  if (!hub) return unknownText(live);
+  const failed = failure(hub);
+  if (failed) return m.share_error({ error: failureText(failed) });
+  const missing = hubMissing(hub);
+  return missing > 0 ? hubMissingText(missing) : m.folder_hub_copy();
 }
 
 function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
@@ -215,7 +241,7 @@ function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
         value={`folders/${folder.syncthingFolderId}`}
       />
       <span className="text-[13px] text-muted-foreground">
-        {m.folder_hub_copy()}
+        {hubStatus(live, folder.id)}
         {size ? ` · ${size}` : ""}
       </span>
     </div>
