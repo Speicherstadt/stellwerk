@@ -14,6 +14,10 @@ use crate::webhook::{self, Event};
 /// Zeile.
 pub const MAX_ERRORS_PER_DEVICE: usize = 20;
 
+/// So viele Dinge derselben Art stehen einzeln im Verlauf und gehen einzeln an den Webhook, wenn sie
+/// auf einmal kommen; mehr sind ein Eintrag mit ihrer Zahl.
+pub const MAX_ONE_BY_ONE: usize = 5;
+
 /// Ein Fehler, wie er in `devices.apply_errors` als gemeldet steht. Bleibt er gleich, gilt er als
 /// derselbe; deshalb steht hier die Syncthing-ID des Ordners und nicht sein Name.
 fn error_text(error: &ApplyError) -> String {

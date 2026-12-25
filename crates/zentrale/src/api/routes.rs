@@ -49,7 +49,7 @@ pub struct Overview {
 pub async fn overview(State(app): State<App>, _: Reader) -> ApiResult<Json<Overview>> {
     let config = app.store().config().await?;
     let hub = app.hub();
-    let space = disk::space(std::path::Path::new(&hub.folders_dir));
+    let space = disk::space(&hub.folders_dir).await;
     Ok(Json(Overview {
         version: env!("CARGO_PKG_VERSION"),
         revision: config.revision,
