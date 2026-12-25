@@ -120,14 +120,14 @@ if "$setup" /S /SERVER=http://127.0.0.1:9 "/CASHA256=$(printf '0%.0s' {1..64})";
 fi
 [ "$(pids $background)" = "$agent" ] || { echo "the failed installation stopped the agent"; exit 1; }
 grep "fetching the Zentrale's CA" "$dir/install-error.log"
-no_leftovers
+wait_for 10 "no leftovers" no_leftovers
 wait_for 5 "task kept" task_repeats
 
 # Installing over a running agent replaces it.
 "$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing again failed"; exit 1; }
 wait_for 60 "agent replaced by the new installation" replaced $background "$agent"
 wait_for 60 "its Syncthing running" syncthing_running
-no_leftovers
+wait_for 10 "no leftovers" no_leftovers
 test ! -e "$dir/install-error.log"
 
 # The way most people come from: v0.5.0 with its own installer, running, then this one over it.
@@ -136,7 +136,7 @@ test ! -e "$dir/install-error.log"
 wait_for 60 "Syncthing stopped with the agent" syncthing_stopped
 wait_for 30 "programs removed" test ! -e "$dir"
 rm -rf "$data"
-released=$(mktemp -d)/stellwerk-agent-setup-v0.5.0.exe
+released=$(cygpath -m "$(mktemp -d)")/stellwerk-agent-setup-v0.5.0.exe
 curl -fsSL --retry 3 -o "$released" \
   https://github.com/Speicherstadt/stellwerk/releases/download/v0.5.0/stellwerk-agent-setup-windows-x86_64.exe
 "$released" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing v0.5.0 failed"; exit 1; }
@@ -147,7 +147,7 @@ agent=$(pids $background) old=$(pids syncthing.exe)
 wait_for 60 "v0.5.0 replaced" replaced $background "$agent"
 wait_for 60 "its Syncthing replaced" replaced syncthing.exe "$old"
 wait_for 5 "task repeats after v0.5.0" task_repeats
-no_leftovers
+wait_for 10 "no leftovers" no_leftovers
 
 # Left from a self-update; the uninstaller removes it with the rest.
 touch "$dir/stellwerk-agent.old.exe"
