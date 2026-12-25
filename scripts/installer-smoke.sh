@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs the agent with the Windows installer silently and checks that the task at logon runs and
 # started Syncthing; that both come back after a crash; that an agent gives the task of an older
-# version its own definition; that a pairing that fails leaves the installed agent alone; and that
-# uninstalling stops and removes everything. For CI runners only: it ends every syncthing.exe. Usage: scripts/installer-smoke.sh <setup.exe>
+# version its own definition; that a pairing that fails leaves the installed agent alone; that
+# installing again replaces it; and that uninstalling stops and removes everything. For CI runners
+# only: it ends every syncthing.exe. Usage: scripts/installer-smoke.sh <setup.exe>
 set -euo pipefail
 # Git Bash would rewrite /S, /SERVER=http://… and the like as paths.
 export MSYS_NO_PATHCONV=1
@@ -17,8 +18,30 @@ wait_for() { # <seconds> <description> <command…>
     if "$@" >/dev/null 2>&1; then echo "ok: $what"; return 0; fi
     sleep 1
   done
-  echo "timed out: $what"; tail -40 "$data/agent.log" || true; return 1
+  echo "timed out: $what"; return 1
 }
+
+# This run is the only look at the agent on Windows: whatever fails, show all there is to know.
+report() {
+  local status=$?
+  [ "$status" = 0 ] && return
+  set +e
+  exec 2>&1
+  echo "::group::What the runner looks like (exit $status, line $line)"
+  echo "--- programs"; ls -la "$dir"
+  echo "--- install-error.log"; cat "$dir/install-error.log"
+  echo "--- task"; schtasks /Query /TN 'Stellwerk\Agent' /V /FO LIST; schtasks /Query /TN 'Stellwerk\Agent' /XML
+  echo "--- processes"
+  powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'stellwerk|syncthing' } | Format-List ProcessId, ParentProcessId, CreationDate, ExecutablePath, CommandLine"
+  echo "--- data directory"; ls -la "$data"; cat "$data/update.json"
+  echo "--- agent.log"; tail -200 "$data/agent.log"
+  echo "--- Syncthing"; tail -40 "$data/syncthing/stellwerk-syncthing.log"
+  echo "::endgroup::"
+  exit "$status"
+}
+line=unknown
+trap 'line=$LINENO' ERR
+trap report EXIT
 task_running() { schtasks /Query /TN 'Stellwerk\Agent' /FO LIST | grep -qi running; }
 task_gone() { ! schtasks /Query /TN 'Stellwerk\Agent' >/dev/null 2>&1; }
 # The process IDs of a program, sorted, on one line; empty when none runs.
@@ -38,7 +61,7 @@ task_repeats() { powershell -NoProfile -Command "$task_xml" | grep '<TimeTrigger
 
 # A Zentrale that is not there: the agent keeps retrying, which is all this needs.
 "$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || {
-  echo "installer failed"; cat "$dir/install-error.log" || true; exit 1
+  echo "installer failed"; exit 1
 }
 test -f "$dir/stellwerk-agent.exe" && test -f "$dir/stellwerk-agent-background.exe"
 grep -q ABCD-EFGH-JKLM "$data/agent.json"
@@ -82,7 +105,13 @@ if "$setup" /S /SERVER=http://127.0.0.1:9 /CASHA256=00; then
   echo "the installer succeeded without a server"; exit 1
 fi
 [ "$(pids $background)" = "$agent" ] || { echo "the failed installation stopped the agent"; exit 1; }
+if ls "$dir" | grep '\.new\.exe'; then echo "the failed installation left programs behind"; exit 1; fi
 wait_for 5 "task kept" task_repeats
+
+# Installing over a running agent replaces it.
+"$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing again failed"; exit 1; }
+wait_for 60 "agent replaced by the new installation" replaced $background "$agent"
+wait_for 60 "its Syncthing running" syncthing_running
 
 # Left from a self-update; the uninstaller removes it with the rest.
 touch "$dir/stellwerk-agent.old.exe"
