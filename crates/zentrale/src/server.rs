@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use crate::app::App;
 use crate::model::Hub;
 use crate::store::Store;
-use crate::{agents, api, ca, disk, files, headers, hub, mcp, presence, web, webhook};
+use crate::{agents, api, ca, data_dir, disk, files, headers, hub, mcp, presence, web, webhook};
 
 /// How long [`Running::stop`] waits for open HTTP requests.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -68,8 +68,7 @@ pub fn router(app: App) -> Router {
 /// Opens the database, starts the hub Syncthing and serves HTTP on `listener`.
 pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<Running> {
     let data_dir = &options.data_dir;
-    std::fs::create_dir_all(data_dir)
-        .with_context(|| format!("creating {}", data_dir.display()))?;
+    data_dir::create(data_dir).with_context(|| format!("creating {}", data_dir.display()))?;
     let store = Store::open(&data_dir.join("stellwerk.db")).await?;
 
     let binary = match &options.syncthing_binary {
@@ -85,7 +84,7 @@ pub async fn start(options: &Options, listener: TcpListener) -> anyhow::Result<R
     .await?;
     // Syncthing legt es erst mit dem ersten Ordner an; der freie Platz soll vorher schon stehen.
     let folders_dir = data_dir.join("folders");
-    std::fs::create_dir_all(&folders_dir)
+    data_dir::create(&folders_dir)
         .with_context(|| format!("creating {}", folders_dir.display()))?;
     let hub_info = Hub {
         syncthing_id: hub.client().my_id().await?,

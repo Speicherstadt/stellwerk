@@ -147,6 +147,7 @@ Environment=STELLWERK_LISTEN=127.0.0.1:8080
 Environment=STELLWERK_HUB_ADDRESS=tcp://sync.example.org:22001
 Environment=STELLWERK_PUBLIC_URL=https://sync.example.org
 ExecStart=/usr/local/bin/stellwerk
+UMask=0077
 Restart=on-failure
 
 [Install]

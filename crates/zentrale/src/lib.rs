@@ -9,6 +9,7 @@ pub mod audit;
 pub mod auth;
 pub mod browse;
 pub mod ca;
+pub mod data_dir;
 pub mod desired;
 pub mod discovery;
 pub mod disk;
