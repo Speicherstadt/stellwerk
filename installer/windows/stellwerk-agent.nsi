@@ -136,94 +136,106 @@ Function PairPageLeave
   ${EndIf}
 FunctionEnd
 
-; Shows TEXT, keeps it in install-error.log and aborts the installation. The new programs that are
-; not in place yet go again.
+; The installer's own names next to the programs: *.setup-new.exe before a program is in place,
+; *.setup-old.exe for the one it replaces. The agent's self-update uses *.new.exe and *.old.exe, and
+; every agent that starts removes those.
+
+; Shows TEXT, keeps it in install-error.log and aborts the installation.
 !macro Fail TEXT
   FileOpen $2 "$INSTDIR\install-error.log" w
   FileWrite $2 "${TEXT}"
   FileClose $2
-  Delete "$INSTDIR\stellwerk-agent.new.exe"
-  Delete "$INSTDIR\stellwerk-agent-background.new.exe"
+  Delete "$INSTDIR\stellwerk-agent.setup-new.exe"
+  Delete "$INSTDIR\stellwerk-agent-background.setup-new.exe"
   MessageBox MB_ICONSTOP "$(Failed)$\r$\n${TEXT}" /SD IDOK
   SetErrorLevel 2
   Abort
 !macroend
 
-; Runs the agent EXE with arguments; on failure aborts the installation with its output.
-!macro Agent EXE ARGS
-  nsExec::ExecToStack '"${EXE}" ${ARGS}'
+; Runs EXE with ARGS: exit code in $0, output in $1.
+!macro Run EXE ARGS
+  nsExec::ExecToStack '"$INSTDIR\${EXE}" ${ARGS}'
   Pop $0
   Pop $1
   DetailPrint $1
-  ${If} $0 != 0
-    !insertmacro Fail "$1"
+!macroend
+
+; Frees the name NAME.setup-old.exe: from here on, a file there is one this run moved aside. One
+; that stays belongs to an agent that a previous installation could not stop.
+!macro FreeOld NAME
+  Delete "$INSTDIR\${NAME}.setup-old.exe"
+  ${If} ${FileExists} "$INSTDIR\${NAME}.setup-old.exe"
+    !insertmacro Fail "$INSTDIR\${NAME}.setup-old.exe is still in use. Restart Windows, then install again."
   ${EndIf}
 !macroend
 
-; Moves the installed program NAME aside, which Windows allows even while it runs, and the new one
-; into its place. Sets the error flag when that fails; RestoreOld then puts everything back.
+; Puts the new NAME.exe in place and the installed one aside, which works even while that runs. A
+; step that fails sets the error flag and overwrites nothing.
 !macro Replace NAME
-  Delete "$INSTDIR\${NAME}.old.exe"
-  ClearErrors
   ${If} ${FileExists} "$INSTDIR\${NAME}.exe"
-    Rename "$INSTDIR\${NAME}.exe" "$INSTDIR\${NAME}.old.exe"
+    Rename "$INSTDIR\${NAME}.exe" "$INSTDIR\${NAME}.setup-old.exe"
   ${EndIf}
-  ${IfNot} ${Errors}
-    Rename "$INSTDIR\${NAME}.new.exe" "$INSTDIR\${NAME}.exe"
-  ${EndIf}
+  Rename "$INSTDIR\${NAME}.setup-new.exe" "$INSTDIR\${NAME}.exe"
 !macroend
 
-; A program moved aside takes its name again, over a new one that may be there already.
-!macro RestoreOld NAME
-  ${If} ${FileExists} "$INSTDIR\${NAME}.old.exe"
+; Puts back what Replace moved aside, and only that.
+!macro Restore NAME
+  ${If} ${FileExists} "$INSTDIR\${NAME}.setup-old.exe"
     Delete "$INSTDIR\${NAME}.exe"
-    Rename "$INSTDIR\${NAME}.old.exe" "$INSTDIR\${NAME}.exe"
+    Rename "$INSTDIR\${NAME}.setup-old.exe" "$INSTDIR\${NAME}.exe"
   ${EndIf}
 !macroend
-
-Function RestoreOldAgent
-  !insertmacro RestoreOld "stellwerk-agent"
-  !insertmacro RestoreOld "stellwerk-agent-background"
-  ${If} ${FileExists} "$INSTDIR\stellwerk-agent.exe"
-    nsExec::ExecToLog '"$INSTDIR\stellwerk-agent.exe" service install'
-    Pop $0
-  ${EndIf}
-  !insertmacro Fail "Could not replace the programs in $INSTDIR."
-FunctionEnd
 
 Section "Agent"
   SetOutPath "$INSTDIR"
-  ; Everything that can fail comes first, next to an agent that is already installed: writing both
-  ; new programs and pairing. Until then that one keeps running, unchanged.
+  ; First everything that leaves an installed agent as it is and running: writing the new programs
+  ; and pairing.
+  !insertmacro FreeOld "stellwerk-agent"
+  !insertmacro FreeOld "stellwerk-agent-background"
   ClearErrors
-  File "/oname=stellwerk-agent.new.exe" "${BIN}\stellwerk-agent.exe"
-  File "/oname=stellwerk-agent-background.new.exe" "${BIN}\stellwerk-agent-background.exe"
+  File "/oname=stellwerk-agent.setup-new.exe" "${BIN}\stellwerk-agent.exe"
+  File "/oname=stellwerk-agent-background.setup-new.exe" "${BIN}\stellwerk-agent-background.exe"
   File "${LICENSE}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   ${If} ${Errors}
     !insertmacro Fail "Could not write to $INSTDIR."
   ${EndIf}
   ${If} $Code == ""
-    !insertmacro Agent "$INSTDIR\stellwerk-agent.new.exe" 'join --server "$Server"$CaArg'
+    !insertmacro Run "stellwerk-agent.setup-new.exe" 'join --server "$Server"$CaArg'
   ${Else}
-    !insertmacro Agent "$INSTDIR\stellwerk-agent.new.exe" 'join --server "$Server"$CaArg "$Code"'
+    !insertmacro Run "stellwerk-agent.setup-new.exe" 'join --server "$Server"$CaArg "$Code"'
+  ${EndIf}
+  ${If} $0 != 0
+    !insertmacro Fail "$1"
   ${EndIf}
 
+  ; Then stop the installed agent, replace both programs and start the new one, or put everything
+  ; back and start the old one again.
+  StrCpy $3 ""
   ${If} ${FileExists} "$INSTDIR\stellwerk-agent.exe"
-    nsExec::ExecToLog '"$INSTDIR\stellwerk-agent.exe" service uninstall'
-    Pop $0
+    StrCpy $3 "installed"
+    !insertmacro Run "stellwerk-agent.exe" "service uninstall"
   ${EndIf}
+  ClearErrors
   !insertmacro Replace "stellwerk-agent"
-  ${If} ${Errors}
-    Call RestoreOldAgent
-  ${EndIf}
   !insertmacro Replace "stellwerk-agent-background"
   ${If} ${Errors}
-    Call RestoreOldAgent
+    StrCpy $0 1
+    StrCpy $1 "Could not replace the programs in $INSTDIR."
+  ${Else}
+    !insertmacro Run "stellwerk-agent.exe" "service install"
   ${EndIf}
-  !insertmacro Agent "$INSTDIR\stellwerk-agent.exe" 'service install'
-  Delete "$INSTDIR\stellwerk-agent.old.exe"
-  Delete "$INSTDIR\stellwerk-agent-background.old.exe"
+  ${If} $0 != 0
+    StrCpy $4 $1
+    !insertmacro Restore "stellwerk-agent"
+    !insertmacro Restore "stellwerk-agent-background"
+    ${If} $3 != ""
+      !insertmacro Run "stellwerk-agent.exe" "service install"
+    ${EndIf}
+    !insertmacro Fail "$4"
+  ${EndIf}
+  Delete "$INSTDIR\stellwerk-agent.setup-old.exe"
+  Delete "$INSTDIR\stellwerk-agent-background.setup-old.exe"
   Delete "$INSTDIR\install-error.log"
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Stellwerk Agent"
@@ -244,9 +256,11 @@ Section "Uninstall"
   Pop $0
   Delete "$INSTDIR\stellwerk-agent.exe"
   Delete "$INSTDIR\stellwerk-agent-background.exe"
-  ; Left from updates the agent made itself.
+  ; Left from updates the agent made itself, and from an installation that was cut short.
   Delete "$INSTDIR\stellwerk-agent*.old.exe"
   Delete "$INSTDIR\stellwerk-agent*.new.exe"
+  Delete "$INSTDIR\stellwerk-agent*.setup-old.exe"
+  Delete "$INSTDIR\stellwerk-agent*.setup-new.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\install-error.log"
   Delete "$INSTDIR\uninstall.exe"
