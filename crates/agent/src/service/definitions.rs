@@ -127,20 +127,59 @@ pub fn task_xml(exe: &Path, data_dir: &Path, user: &str) -> String {
     )
 }
 
-/// Ob die eingerichtete Aufgabe, wie `schtasks /Query /XML` sie ausgibt, von einem älteren Agenten
-/// für dieses Datenverzeichnis stammt. Eine, die jemand deaktiviert hat, bleibt, wie sie ist.
-/// Verglichen wird nur ASCII: In welcher Kodierung `schtasks` schreibt, hängt vom System ab.
-pub fn task_is_outdated(xml: &str, data_dir: &Path) -> bool {
-    let ascii = |text: &str| -> String {
-        text.chars()
-            .filter(|c| c.is_ascii() && *c != '\0')
-            .collect()
+/// Ob die eingerichtete Aufgabe, wie `schtasks /Query /XML` sie ausgibt, noch den Auslöser nicht
+/// hat, der sich wiederholt. Eine, die jemand deaktiviert hat, bleibt, wie sie ist.
+pub fn task_is_outdated(xml: &str) -> bool {
+    let xml = xml.replace('\0', "");
+    !xml.contains("<TimeTrigger>") && !xml.contains("<Enabled>false</Enabled>")
+}
+
+/// Ob die Aufgabe einen Agenten für dieses Datenverzeichnis startet. In welcher Kodierung
+/// `schtasks` schreibt, hängt vom System ab, und was die Codepage nicht kennt, wird zu `?`; in
+/// Codepage 932 ist `\` auch das zweite Byte mancher Zeichen. Verglichen werden deshalb die Stücke
+/// aus ASCII, und dazwischen darf nur stehen, was aus den übrigen Zeichen geworden sein kann.
+pub fn task_is_for(xml: &str, data_dir: &Path) -> bool {
+    let xml = xml.replace('\0', "").replace("&quot;", "\"");
+    let Some(found) = xml
+        .split_once("--data-dir \"")
+        .and_then(|(_, rest)| rest.split_once("\"</Arguments>"))
+        .map(|(found, _)| found)
+    else {
+        return false;
     };
-    let xml = ascii(xml);
-    let data_dir = ascii(&xml_escape(&data_dir.display().to_string()));
-    xml.contains(&data_dir)
-        && !xml.contains("<TimeTrigger>")
-        && !xml.contains("<Enabled>false</Enabled>")
+    let wanted = xml_escape(&data_dir.display().to_string());
+    let (Some(start), Some(end)) = (
+        wanted.find(|c: char| !c.is_ascii()),
+        wanted.rfind(|c: char| !c.is_ascii()),
+    ) else {
+        return found == wanted;
+    };
+    let (head, rest) = wanted.split_at(start);
+    let (middle, tail) = rest.split_at(end - start);
+    let tail = tail.trim_start_matches(|c: char| !c.is_ascii());
+    let Some(between) = found
+        .strip_prefix(head)
+        .and_then(|rest| rest.strip_suffix(tail))
+    else {
+        return false;
+    };
+    // Höchstens vier Bytes je Zeichen; `middle` ist ohne das letzte.
+    let fits = (1..=4 * (middle.chars().count() + 1)).contains(&between.chars().count());
+    fits && in_order(between, middle)
+}
+
+/// Ein Zeichen allein kann in einem fremden aufgegangen sein, ein längeres Stück nicht.
+const PIECE: usize = 3;
+
+/// Ob die längeren Stücke aus ASCII von `wanted` in dieser Reihenfolge in `text` stehen.
+fn in_order(text: &str, wanted: &str) -> bool {
+    wanted
+        .split(|c: char| !c.is_ascii())
+        .filter(|piece| piece.len() >= PIECE)
+        .try_fold(text, |rest, piece| {
+            rest.split_once(piece).map(|(_, after)| after)
+        })
+        .is_some()
 }
 
 fn xml_escape(text: &str) -> String {
@@ -203,25 +242,70 @@ mod tests {
     fn only_the_task_of_an_older_agent_is_replaced() {
         let data = Path::new(DATA);
         let current = task_xml(Path::new(r"C:\agent.exe"), data, "PC\\Jörg");
-        assert!(!task_is_outdated(&current, data));
-        assert!(task_is_outdated(&old_task(), data));
-        assert!(!task_is_outdated(&old_task(), Path::new(r"D:\other")));
+        assert!(task_is_for(&current, data) && !task_is_outdated(&current));
+        assert!(task_is_for(&old_task(), data) && task_is_outdated(&old_task()));
+        assert!(!task_is_for(&old_task(), Path::new(r"D:\other")));
         let disabled = old_task().replace("<Settings>", "<Settings><Enabled>false</Enabled>");
-        assert!(!task_is_outdated(&disabled, data));
+        assert!(!task_is_outdated(&disabled));
+    }
+
+    /// Die alte Aufgabe für `data`, von `encode` so geschrieben, wie `schtasks` es täte.
+    fn recognized(data: &str, wanted: &str, encode: impl Fn(char) -> Vec<u8>) -> bool {
+        let bytes: Vec<u8> = old_task()
+            .replace(&xml_escape(DATA), &xml_escape(data))
+            .chars()
+            .flat_map(encode)
+            .collect();
+        let read = String::from_utf8_lossy(&bytes);
+        task_is_outdated(&read) && task_is_for(&read, Path::new(wanted))
+    }
+
+    fn utf16(c: char) -> Vec<u8> {
+        let units = c.encode_utf16(&mut [0; 2]).to_vec();
+        units.into_iter().flat_map(u16::to_le_bytes).collect()
+    }
+
+    /// Latin-1; was es nicht kennt, wird zu `?`.
+    fn latin1(c: char) -> Vec<u8> {
+        vec![u8::try_from(c).unwrap_or(b'?')]
+    }
+
+    /// Codepage 932, so weit die Tests sie brauchen: U+8868 ist 0x95 0x5C, und 0x5C ist `\`.
+    fn shift_jis(c: char) -> Vec<u8> {
+        match c {
+            '\u{8868}' => vec![0x95, 0x5C],
+            c => latin1(c),
+        }
     }
 
     /// Umgeleitet schreibt `schtasks` je nach System in der Codepage der Konsole oder in UTF-16.
     #[test]
     fn the_task_is_recognized_in_any_encoding() {
-        let old = old_task();
-        let utf16: Vec<u8> = old.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        let codepage: Vec<u8> = old
-            .chars()
-            .map(|c| u8::try_from(c).unwrap_or(b'?'))
-            .collect();
-        for bytes in [utf16, codepage] {
-            let read = String::from_utf8_lossy(&bytes);
-            assert!(task_is_outdated(&read, Path::new(DATA)));
+        let of = |name: &str| format!("C:\\Users\\{name}\\AppData\\Local\\stellwerk-agent");
+        for name in [
+            "Jörg & Bob",
+            "Łukasz",
+            "\u{8868}",
+            "Zoë \u{8868} Łukasz",
+            "Ann",
+        ] {
+            for encode in [utf16, latin1, shift_jis] {
+                assert!(recognized(&of(name), &of(name), encode), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn another_data_directory_is_not_mistaken_for_this_one() {
+        let of = |name: &str| format!("C:\\Users\\{name}\\AppData\\Local\\stellwerk-agent");
+        for (task, mine) in [
+            (of("Łukasz"), of("Łucja")),
+            (of("Łukasz"), of("Ann")),
+            (of("Ann"), of("Łukasz")),
+            (of("Ł\\with\\more\\directories"), of("Ł")),
+            (format!("{}2", of("Łukasz")), of("Łukasz")),
+        ] {
+            assert!(!recognized(&task, &mine, latin1), "{task} for {mine}");
         }
     }
 
