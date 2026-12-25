@@ -68,8 +68,13 @@ pub fn launchd_plist(service: &Service) -> String {
 }
 
 /// A Task Scheduler task (schema 1.2) that starts the windowless agent at the user's logon,
-/// as that user, without stored password or elevation, and restarts it when it fails.
-/// `exe` is the background binary, `user` is `DOMAIN\name`.
+/// as that user, without stored password or elevation. `exe` is the background binary, `user` is
+/// `DOMAIN\name`.
+///
+/// Was den Agenten nach einem Update oder einem Absturz wieder startet, ist der Auslöser, der sich
+/// jede Minute wiederholt; `IgnoreNew` lässt ihn nichts tun, solange der Agent läuft. Auf
+/// `RestartOnFailure` allein ist kein Verlass: Die Aufgabenplanung soll einen Lauf, der mit einem
+/// Fehlercode endet, als abgeschlossen werten.
 pub fn task_xml(exe: &Path, data_dir: &Path, user: &str) -> String {
     let exe = xml_escape(&exe.display().to_string());
     let data_dir = xml_escape(&data_dir.display().to_string());
@@ -85,6 +90,14 @@ pub fn task_xml(exe: &Path, data_dir: &Path, user: &str) -> String {
       <Enabled>true</Enabled>
       <UserId>{user}</UserId>
     </LogonTrigger>
+    <TimeTrigger>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+      <StartBoundary>2020-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
   </Triggers>
   <Principals>
     <Principal id="Author">
@@ -112,6 +125,22 @@ pub fn task_xml(exe: &Path, data_dir: &Path, user: &str) -> String {
 </Task>
 "#
     )
+}
+
+/// Ob die eingerichtete Aufgabe, wie `schtasks /Query /XML` sie ausgibt, von einem älteren Agenten
+/// für dieses Datenverzeichnis stammt. Eine, die jemand deaktiviert hat, bleibt, wie sie ist.
+/// Verglichen wird nur ASCII: In welcher Kodierung `schtasks` schreibt, hängt vom System ab.
+pub fn task_is_outdated(xml: &str, data_dir: &Path) -> bool {
+    let ascii = |text: &str| -> String {
+        text.chars()
+            .filter(|c| c.is_ascii() && *c != '\0')
+            .collect()
+    };
+    let xml = ascii(xml);
+    let data_dir = ascii(&xml_escape(&data_dir.display().to_string()));
+    xml.contains(&data_dir)
+        && !xml.contains("<TimeTrigger>")
+        && !xml.contains("<Enabled>false</Enabled>")
 }
 
 fn xml_escape(text: &str) -> String {
@@ -149,6 +178,51 @@ mod tests {
         ));
         let log = service().data_dir.join("agent.log");
         assert!(plist.contains(&format!("<string>{}</string>", log.display())));
+    }
+
+    const DATA: &str = r"C:\Users\Jörg & Bob\AppData\Local\stellwerk-agent";
+
+    /// Die Aufgabe, wie Agenten bis v0.5.0 sie einrichteten.
+    fn old_task() -> String {
+        let xml = task_xml(Path::new(r"C:\agent.exe"), Path::new(DATA), "PC\\Jörg");
+        let start = xml.find("    <TimeTrigger>").unwrap();
+        let end = xml.find("  </Triggers>").unwrap();
+        format!("{}{}", &xml[..start], &xml[end..])
+    }
+
+    #[test]
+    fn the_task_tries_every_minute_and_starts_no_second_agent() {
+        let xml = task_xml(Path::new(r"C:\agent.exe"), Path::new(DATA), "PC\\Ann");
+        let trigger = &xml[xml.find("<TimeTrigger>").unwrap()..xml.find("</TimeTrigger>").unwrap()];
+        assert!(trigger.contains("<Interval>PT1M</Interval>"));
+        assert!(!trigger.contains("<Duration>"), "it would stop repeating");
+        assert!(xml.contains("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>"));
+    }
+
+    #[test]
+    fn only_the_task_of_an_older_agent_is_replaced() {
+        let data = Path::new(DATA);
+        let current = task_xml(Path::new(r"C:\agent.exe"), data, "PC\\Jörg");
+        assert!(!task_is_outdated(&current, data));
+        assert!(task_is_outdated(&old_task(), data));
+        assert!(!task_is_outdated(&old_task(), Path::new(r"D:\other")));
+        let disabled = old_task().replace("<Settings>", "<Settings><Enabled>false</Enabled>");
+        assert!(!task_is_outdated(&disabled, data));
+    }
+
+    /// Umgeleitet schreibt `schtasks` je nach System in der Codepage der Konsole oder in UTF-16.
+    #[test]
+    fn the_task_is_recognized_in_any_encoding() {
+        let old = old_task();
+        let utf16: Vec<u8> = old.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let codepage: Vec<u8> = old
+            .chars()
+            .map(|c| u8::try_from(c).unwrap_or(b'?'))
+            .collect();
+        for bytes in [utf16, codepage] {
+            let read = String::from_utf8_lossy(&bytes);
+            assert!(task_is_outdated(&read, Path::new(DATA)));
+        }
     }
 
     #[test]

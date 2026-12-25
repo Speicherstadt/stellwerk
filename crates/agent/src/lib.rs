@@ -9,6 +9,7 @@ pub mod discover;
 pub mod health;
 pub mod identity;
 pub mod local_ignores;
+pub mod lock;
 pub mod run;
 pub mod runtime;
 pub mod search;
@@ -40,8 +41,12 @@ pub fn default_data_dir() -> anyhow::Result<std::path::PathBuf> {
 /// Runs until Ctrl-C, SIGTERM or the stop file of `service uninstall`.
 pub async fn run_until_stopped(options: Options) -> anyhow::Result<()> {
     let data_dir = options.data_dir.clone();
+    let lock = lock::acquire(&data_dir)?;
     let stop = service::stop_requested(data_dir.clone(), std::time::SystemTime::now());
     let trial = trial::begin(&data_dir, trial::Me::current()?)?;
+    if lock.is_some() {
+        service::prepare(&data_dir).await;
+    }
     let shutdown = async {
         tokio::select! {
             () = stellwerk_engine::process::shutdown_signal() => {}

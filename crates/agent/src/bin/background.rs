@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use clap::Parser;
+use stellwerk_agent::lock::AlreadyRunning;
 use stellwerk_agent::{Network, Options, default_data_dir, run_until_stopped, runtime};
 
 /// Stellwerk agent in the background; started by `stellwerk-agent service install`.
@@ -44,6 +45,10 @@ fn main() -> anyhow::Result<()> {
     };
     let result = runtime::block_on(run_until_stopped(options))?;
     if let Err(err) = &result {
+        // Die Aufgabe versucht es jede Minute; das gehört weder ins Log noch ist es ein Fehler.
+        if err.is::<AlreadyRunning>() {
+            return Ok(());
+        }
         // Mit allen Ursachen: Dieses Log ist die einzige Spur.
         tracing::error!("the agent stopped: {err:#}");
     }

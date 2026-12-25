@@ -33,6 +33,20 @@ pub fn uninstall(data_dir: &Path) -> anyhow::Result<()> {
     platform::uninstall(data_dir)
 }
 
+/// Beim Start eines Agenten, bevor er sein Syncthing startet: Unter Windows bekommt er die
+/// Aufgabe dieser Version, denn ein Selbst-Update tauscht nur die Programme, und ein Syncthing,
+/// das ein hart beendeter Agent zurückließ, endet. Anderswo beendet der Dienst beide zusammen.
+#[cfg_attr(
+    not(windows),
+    expect(clippy::unused_async, reason = "nur unter Windows zu tun")
+)]
+pub async fn prepare(data_dir: &Path) {
+    #[cfg(windows)]
+    windows::prepare(data_dir).await;
+    #[cfg(not(windows))]
+    let _ = data_dir;
+}
+
 /// `CREATE_NO_WINDOW` (Process Creation Flags, winbase.h): Ein Konsolenprogramm, das der Agent
 /// ohne Fenster startet, öffnete sonst eins.
 #[cfg(windows)]
