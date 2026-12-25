@@ -32,8 +32,14 @@ pub async fn syncthing_binary() -> PathBuf {
 }
 
 pub async fn start_zentrale(dir: &Path) -> Running {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    start(&options(dir).await, listener).await.unwrap()
+}
+
+/// Optionen für eine Zentrale in `dir/zentrale`, bei jedem Aufruf mit einem anderen Hub-Port.
+pub async fn options(dir: &Path) -> Options {
     let hub = format!("tcp://127.0.0.1:{}", free_port().unwrap());
-    let options = Options {
+    Options {
         data_dir: dir.join("zentrale"),
         syncthing_binary: Some(syncthing_binary().await),
         hub_listen: hub.clone(),
@@ -43,9 +49,7 @@ pub async fn start_zentrale(dir: &Path) -> Running {
         lan_pairing: true,
         ca_cert: None,
         webhook: None,
-    };
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    start(&options, listener).await.unwrap()
+    }
 }
 
 /// Eine Zentrale ohne HTTP-Server und ohne eigenes Hub-Syncthing, mit Datenbank und Ordnern in
