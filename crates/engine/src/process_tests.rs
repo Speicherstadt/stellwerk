@@ -17,18 +17,6 @@ fn free_ports_are_never_the_standard_ones() {
 }
 
 #[test]
-fn the_previous_log_is_kept_once() {
-    let home = tempfile::tempdir().unwrap();
-    let write = |text: &str| std::fs::write(rotate_log(home.path()).unwrap(), text).unwrap();
-    write("first run");
-    write("crashed run");
-    write("this run");
-    let read = |name: &str| std::fs::read_to_string(home.path().join(name)).unwrap();
-    assert_eq!(read(LOG_FILE), "this run");
-    assert_eq!(read(&format!("{LOG_FILE}.1")), "crashed run");
-}
-
-#[test]
 fn api_keys_are_random() {
     assert_ne!(random_key(), random_key());
     assert_eq!(random_key().len(), 32);

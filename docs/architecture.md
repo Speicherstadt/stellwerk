@@ -520,7 +520,12 @@ every minute. Server and agent can be stopped meanwhile and take their Syncthing
 engine starts it with `STMONITORED`, without the monitor process that would otherwise run Syncthing
 as its child and leave it behind when killed. The page Syncthing serves when a migration takes
 longer than 5 seconds (`migratingAPI` in cmd/syncthing/main.go) answers every path with `200`, so
-only a JSON answer to the ping counts as the API.
+only a JSON answer to the ping counts as the API. The engine asks its own Syncthing directly, even
+where `HTTP_PROXY` is set.
+
+Syncthing writes its log into a pipe, and the engine copies it to `stellwerk-syncthing.log`
+(`process/output_log.rs`), which starts over at 10 MB: Syncthing logs a line for every file it
+syncs, and its own log rotation belongs to the monitor process. On Windows it runs without a console window.
 
 The agent applies the desired state next to the connection (`crates/agent/src/applying.rs`), so a
 slow Syncthing doesn't hold up the heartbeat. A state that arrives meanwhile waits for the running
@@ -585,7 +590,10 @@ even after a crash). On Windows an agent that was ended hard may leave its Synct
 would keep every later one out of its home; holding the lock, the next agent ends a Syncthing whose
 program and `--home` are both in its own data directory. If it cannot read either, or the agent that
 started that Syncthing is still running (those up to v0.5.0 don't take the lock), it leaves it alone.
-On Linux and macOS the service manager ends both.
+On Linux and macOS the service manager ends both. Where there is none, as with an agent in the
+foreground that was killed, nobody reads the pipe of the Syncthing left behind any more, so it ends
+with its next log line (SIGPIPE). Until then a new start fails and names the home that is still in
+use; the engine never ends a Syncthing it did not start.
 
 **Self-update** (`update.rs`, `update_windows.rs`, `updates.rs`, `trial.rs`): one time limit covers
 the whole update, below the server's own. Two requests run one after the other, and the second

@@ -62,6 +62,11 @@ log then says `Syncthing is still starting` every minute. Let it finish: if you 
 it is working on starts over. Until then the web UI doesn't answer, or `stellwerk-agent status` says
 that the agent is not running.
 
+**“another Syncthing still runs with …”**
+The agent or the server was killed and left its Syncthing running. The message names the directory.
+Look for the process that has it after `--home` (`ps ax | grep -- --home`), end that one with `kill`,
+and start again. A Syncthing with another `--home` is not Stellwerk's; leave it alone.
+
 **“notices changes only at the next scan”**{ #unwatched }
 Syncthing cannot watch the folder and finds changes only when it scans it, once an hour. The message
 says why:

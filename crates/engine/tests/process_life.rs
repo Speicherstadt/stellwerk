@@ -115,6 +115,127 @@ async fn a_dropped_instance_leaves_no_syncthing_behind() {
     again.stop().await.unwrap();
 }
 
+/// Beendet wird das andere nicht: Es könnte jemandem gehören. Die Meldung muss dann reichen.
+#[tokio::test]
+async fn a_home_still_in_use_is_named_as_the_reason() {
+    let tmp = tempfile::tempdir().unwrap();
+    let options = options(tmp.path().join("home")).await;
+    let running = start(&options).await.unwrap();
+    let refused = start(&options).await.unwrap_err().to_string();
+    let answers = running.client().ping().await;
+    running.stop().await.unwrap();
+    assert!(
+        refused.contains("another Syncthing still runs with"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains(&*options.home.to_string_lossy()),
+        "{refused}"
+    );
+    answers.expect("the running one is left alone");
+}
+
+/// Nach `exited` endet der Agent: Was dann nicht im Log steht, fehlt für immer. Und wer danach noch
+/// einmal fragt oder `stop` ruft, bekommt eine Antwort.
+#[tokio::test]
+async fn the_log_is_complete_once_syncthing_has_exited() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut instance = start(&options(tmp.path().join("home")).await)
+        .await
+        .unwrap();
+    instance.client().shutdown().await.unwrap();
+    instance.exited().await.unwrap();
+    let log = std::fs::read_to_string(instance.home().join("stellwerk-syncthing.log")).unwrap();
+    instance.exited().await.unwrap();
+    instance.stop().await.unwrap();
+    // Die letzte Zeile (cmd/syncthing/main.go, lib/syncthing/syncthing.go).
+    assert!(
+        log.trim_end().lines().last().unwrap().contains("Exiting"),
+        "{log}"
+    );
+}
+
+/// Wird der Agent hart beendet, liest niemand mehr das Log: Go beendet ein Programm, dessen
+/// Ausgabe ins Leere geht (os/signal, SIGPIPE). So bleibt unter Unix keins für immer übrig.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_syncthing_whose_owner_was_killed_ends_with_its_next_log_line() {
+    const HOME: &str = "STELLWERK_TEST_HOME";
+    if let Some(home) = std::env::var_os(HOME) {
+        let instance = start(&options(home.into()).await).await.unwrap();
+        std::fs::write(instance.home().join("started"), "").unwrap();
+        return std::future::pending().await;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let mut owner = tokio::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "a_syncthing_whose_owner_was_killed_ends_with_its_next_log_line",
+        ])
+        .env(HOME, &home)
+        .stdout(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let started = tokio::time::timeout(Duration::from_secs(60), async {
+        while !home.join("started").exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    });
+    started.await.expect("Syncthing is up");
+    let client = client_of_child(owner.id().unwrap());
+    owner.kill().await.unwrap();
+    client.ping().await.expect("it outlives its owner");
+    // Ein neuer Ordner steht im Log.
+    let state = one_folder(&tmp.path().join("data"));
+    let _ = reconcile(&client, &state).await;
+    let gone = falls_silent(&client).await;
+    if !gone {
+        client.shutdown().await.unwrap();
+    }
+    assert!(gone, "it still answers without its owner");
+}
+
+/// Der Zugang zum Syncthing, das `owner` gestartet hat, aus dessen Umgebung.
+#[cfg(target_os = "linux")]
+fn client_of_child(owner: u32) -> Client {
+    let children = std::process::Command::new("ps")
+        .args(["-o", "pid=", "--ppid", &owner.to_string()])
+        .output()
+        .unwrap();
+    let child = String::from_utf8(children.stdout).unwrap();
+    let environ = std::fs::read(format!("/proc/{}/environ", child.trim())).unwrap();
+    let environ = String::from_utf8_lossy(&environ);
+    let value = |name: &str| {
+        let found = environ
+            .split('\0')
+            .find_map(|entry| entry.strip_prefix(name));
+        found.unwrap().to_string()
+    };
+    Client::new(
+        value("STGUIADDRESS=").parse().unwrap(),
+        value("STGUIAPIKEY="),
+    )
+}
+
+/// Ein Ordner `docs` in `path`, mit niemandem geteilt.
+fn one_folder(path: &Path) -> DesiredState {
+    DesiredState {
+        revision: 1,
+        peers: vec![],
+        folders: vec![Folder {
+            id: "docs".into(),
+            label: "Docs".into(),
+            path: path.to_string_lossy().into_owned(),
+            mode: FolderMode::SendReceive,
+            shared_with: vec![],
+            versioning: Versioning::None,
+            ignore_patterns: vec![],
+        }],
+    }
+}
+
 /// Syncthing schreibt `.stignore` über eine Zwischendatei mit zufälligem Namen
 /// (lib/osutil/tempfile.go) und nennt sie im Fehler. Agent und Zentrale erkennen am Text, ob ein
 /// Fehler neu ist.
@@ -126,19 +247,7 @@ async fn the_same_error_reads_the_same_every_time() {
     let instance = start(&options(tmp.path().join("home")).await)
         .await
         .unwrap();
-    let state = DesiredState {
-        revision: 1,
-        peers: vec![],
-        folders: vec![Folder {
-            id: "docs".into(),
-            label: "Docs".into(),
-            path: data.to_string_lossy().into_owned(),
-            mode: FolderMode::SendReceive,
-            shared_with: vec![],
-            versioning: Versioning::None,
-            ignore_patterns: vec![],
-        }],
-    };
+    let state = one_folder(&data);
     let outcome = reconcile(instance.client(), &state).await.unwrap();
     assert!(outcome.failures.is_empty(), "{outcome:?}");
     // A directory in the way of `.stignore`: the rename at the end fails, for root too.
