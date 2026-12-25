@@ -533,14 +533,37 @@ so a replaced binary takes over. The definitions are pure functions with unit te
 |---|---|---|
 | Linux | systemd user unit, `Restart=on-failure` | `systemctl --user enable`, `restart` |
 | macOS | launchd agent with `RunAtLoad`, `KeepAlive` | `launchctl bootout`, `bootstrap gui/<uid>` |
-| Windows | Task Scheduler task at logon, restart on failure, starts `stellwerk-agent-background.exe` | stop file (below), `schtasks /Create /XML`, `/Run` |
+| Windows | Task Scheduler task at logon and every minute, starts `stellwerk-agent-background.exe` unless it runs | stop file (below), `schtasks /Create /XML`, `/Run` |
 
 systemd and launchd stop the agent with `SIGTERM`, on which it shuts down its Syncthing cleanly. A
 Windows task cannot be ended with a signal, so `service uninstall`, and `service install` when an
 agent is running, write a file `stop` into the data directory, which the running agent checks for
 every second, and wait until the agent has exited before they remove or replace the task. A stop
 file older than the agent's start is ignored, so a leftover from an interrupted uninstall cannot
-stop a new agent.
+stop a new agent. They disable the task first, so that it doesn't start the agent again meanwhile.
+
+What starts a Windows agent again after an update or a crash is the task's trigger that repeats
+every minute; with `IgnoreNew` it does nothing while the agent runs. The task's `RestartOnFailure`
+is not relied on: reports say that Task Scheduler counts a run that ends with an error code as
+completed. A self-update replaces only the programs, so at every start the background agent compares
+the task with its own definition and replaces that of an older agent (`service/windows.rs`,
+`refresh_task`), unless someone disabled the task.
+
+A data directory belongs to one agent at a time (`lock.rs`, a file lock that the system releases
+even after a crash). On Windows an agent that was ended hard may leave its Syncthing running, which
+would keep every later one out of its home; holding the lock, the next agent ends a Syncthing that
+runs from its own `syncthing-bin/`. On Linux and macOS the service manager ends both.
+
+**Self-update** (`update.rs`, `update_windows.rs`, `updates.rs`, `trial.rs`): one time limit covers
+the whole update, below the server's own. Once the new program is in place the agent exits, whether
+or not the connection that asked for it still exists. The previous program stays next to the new one,
+and `update.json` in the data directory records the versions and counts the starts. A new version that
+ends on its own five times in a row, without running for five minutes or for a minute after the
+server's welcome, puts the previous one back. An agent that runs but cannot reach the server, or that
+is stopped, has not failed. There is no way back when the two versions pin different Syncthing
+versions: the older Syncthing refuses the newer one's configuration and doesn't know its database.
+After going back, the agent updates again only when someone asks for it in the UI, so there is no
+loop.
 
 **Status, tray icon and `status`** (`crates/agent/src/status.rs`, `health.rs`, `text.rs`,
 `status_file.rs`, `tray/`): `status.rs` holds what the agent knows beyond Syncthing's snapshot (the

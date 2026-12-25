@@ -123,7 +123,7 @@ agent.
 is given, and starts it. Run it again after moving the binary, or to restart the agent.
 
 On Windows there is a second program, `stellwerk-agent-background.exe`: the same agent without a
-console window, which the task starts at login. It runs `run` and writes its log to `agent.log`.
+console window, which the task starts at login and whenever it doesn't run. It runs `run` and writes its log to `agent.log`.
 
 ### Agent data directory { #agent-data-directory }
 
@@ -142,6 +142,8 @@ By default:
 | `syncthing-bin/` | the downloaded and verified Syncthing release |
 | `agent.log` | the log on macOS and Windows (on Linux it goes to the journal) |
 | `status.json` | the running agent's status for `stellwerk-agent status`; rewritten on every change and once a minute, removed when the agent stops |
+| `agent.lock` | locked while an agent runs, so that no second one starts with this directory |
+| `update.json` | after an update, until the new version has proved itself: the versions and the number of starts |
 | `stop` | written by `service uninstall` to ask a running agent to stop; removed by the agent |
 | `ignore.d/*.list` | exclusions that other programs on this device write (below) |
 
