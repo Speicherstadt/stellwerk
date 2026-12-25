@@ -76,10 +76,10 @@ fn copy_private(from: &Path, to: PathBuf) -> io::Result<()> {
 /// Nur für den Besitzer: `key.pem` ist der private Schlüssel des Hubs, und in der Datenbank stehen
 /// Hashes von Passwort und Tokens.
 fn create_private_dir(path: &Path) -> io::Result<()> {
-    let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path)
+    return std::os::unix::fs::DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700).create(path);
+    #[cfg(not(unix))]
+    fs::create_dir(path)
 }
 
 #[cfg(test)]
