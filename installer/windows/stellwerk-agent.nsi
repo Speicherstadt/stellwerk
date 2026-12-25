@@ -136,10 +136,10 @@ Function PairPageLeave
   ${EndIf}
 FunctionEnd
 
-; Runs the agent with arguments; on failure shows its output, keeps it in install-error.log
+; Runs the agent EXE with arguments; on failure shows its output, keeps it in install-error.log
 ; and aborts the installation.
-!macro Agent ARGS
-  nsExec::ExecToStack '"$INSTDIR\stellwerk-agent.exe" ${ARGS}'
+!macro Agent EXE ARGS
+  nsExec::ExecToStack '"${EXE}" ${ARGS}'
   Pop $0
   Pop $1
   DetailPrint $1
@@ -155,7 +155,17 @@ FunctionEnd
 
 Section "Agent"
   SetOutPath "$INSTDIR"
-  ; A running older agent holds its files: stop it first.
+  ; Pair first, with the new agent from a temporary directory: when that fails, an agent that is
+  ; already installed stays as it is and keeps running.
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\stellwerk-agent.exe" "${BIN}\stellwerk-agent.exe"
+  ${If} $Code == ""
+    !insertmacro Agent "$PLUGINSDIR\stellwerk-agent.exe" 'join --server "$Server"$CaArg'
+  ${Else}
+    !insertmacro Agent "$PLUGINSDIR\stellwerk-agent.exe" 'join --server "$Server"$CaArg "$Code"'
+  ${EndIf}
+
+  ; A running older agent holds its files: stop it before replacing them.
   ${If} ${FileExists} "$INSTDIR\stellwerk-agent.exe"
     nsExec::ExecToLog '"$INSTDIR\stellwerk-agent.exe" service uninstall'
     Pop $0
@@ -164,13 +174,7 @@ Section "Agent"
   File "${BIN}\stellwerk-agent-background.exe"
   File "${LICENSE}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-
-  ${If} $Code == ""
-    !insertmacro Agent 'join --server "$Server"$CaArg'
-  ${Else}
-    !insertmacro Agent 'join --server "$Server"$CaArg "$Code"'
-  ${EndIf}
-  !insertmacro Agent 'service install'
+  !insertmacro Agent "$INSTDIR\stellwerk-agent.exe" 'service install'
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Stellwerk Agent"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
@@ -190,6 +194,9 @@ Section "Uninstall"
   Pop $0
   Delete "$INSTDIR\stellwerk-agent.exe"
   Delete "$INSTDIR\stellwerk-agent-background.exe"
+  ; Left from updates the agent made itself.
+  Delete "$INSTDIR\stellwerk-agent*.old.exe"
+  Delete "$INSTDIR\stellwerk-agent*.new.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\install-error.log"
   Delete "$INSTDIR\uninstall.exe"
