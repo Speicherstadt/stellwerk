@@ -444,7 +444,8 @@ the migration. What you changed in Stellwerk since then is lost; the synced file
 1. Stop the server.
 2. Empty `hub/` except for `cert.pem` and `key.pem`, also if the older version starts without that
    message. It may ship an older Syncthing, which would run on the newer one's index without noticing
-   that it doesn't fit. The hub rebuilds the rest. With Docker Compose:
+   that it doesn't fit. The hub rebuilds the rest. First make sure that **every** drive for the hub's
+   folders is mounted. With Docker Compose:
 
     ```bash
     docker compose stop stellwerk
@@ -477,7 +478,7 @@ Everything the server knows is in its data directory (`/data` in the container):
 |---|---|---|
 | `stellwerk.db` | devices, folders, shares, sessions, activity (SQLite) | **yes**, with `stellwerk backup` |
 | `hub/cert.pem`, `hub/key.pem` | the hub Syncthing's identity | **yes**, with `stellwerk backup` |
-| the rest of `hub/` | the hub's configuration and index | **no, never**: both are rebuilt, and an index that doesn't match the folders makes the hub delete files on the devices |
+| the rest of `hub/` | the hub's configuration and index | **no, never**: both are rebuilt, and an old index can make the hub delete files on the devices or withhold changes |
 | `folders/` | the hub's copy of every folder, with `.stversions` | only the old versions in `.stversions`, if you need them; the devices have the current files |
 | `syncthing-bin/` | the downloaded Syncthing | no |
 
@@ -518,24 +519,11 @@ docker run --rm -v stellwerk_stellwerk:/data:ro -v "$PWD":/backup debian:stable-
   sh -c 'cd /data && tar czf /backup/stellwerk-versions.tgz folders/*/.stversions'
 ```
 
-**Everything at once.** If the server may be down for as long as it takes, you can instead copy the whole
-data directory while it is **stopped**. Database, index and folders are then from the same moment. Put
-back all of it, never parts of it:
-
-```bash
-docker compose stop stellwerk
-docker run --rm -v stellwerk_stellwerk:/data:ro -v "$PWD":/backup debian:stable-slim \
-  tar --format=posix -czf /backup/stellwerk-all.tgz -C /data .
-docker compose start stellwerk
-```
-
-`--format=posix` matters: it keeps the files' times exactly. `tar` without it, or Alpine's `tar`, rounds
-them to seconds. The hub would then take every file for changed, and its old files could replace newer
-ones on the devices. Snapshots of the file system work too.
-
-Backups made as this page described up to v0.5.0 contain all of `hub/`. When you restore one, take only
-`stellwerk.db` (with `stellwerk.db-wal`, if it is there), `hub/cert.pem` and `hub/key.pem` from it, and
-from a separate copy of `folders/` only the `.stversions` directories.
+**If you have a copy of the whole data directory**, made while the server was stopped, or a backup made as
+this page described up to v0.5.0, take only the parts from it that the commands above back up:
+`stellwerk.db` (with `stellwerk.db-wal`, if it is there), `hub/cert.pem` and `hub/key.pem`, and the
+`.stversions` directories in `folders/`. Never put back the old index (the rest of `hub/`) or the old
+files, not even together: devices that are switched off at that moment could miss later changes for good.
 
 ### Restore { #restore }
 
@@ -545,31 +533,26 @@ owned by the user the server runs as (UID 65532 in the container). With Docker C
 ```bash
 docker compose create stellwerk     # creates the empty volume
 docker run --rm -v stellwerk_stellwerk:/data -v "$PWD/stellwerk-2027-01-31-0400":/backup:ro alpine \
-  sh -c 'cp -a /backup/. /data/ && chown -R 65532:65532 /data'
+  sh -c 'test -z "$(ls -A /data)" && cp -a /backup/. /data/ && chown -R 65532:65532 /data'
 docker compose up -d
 ```
 
+If the second command does nothing and fails, the volume isn't empty: it still holds an earlier server.
+
 The hub then fetches the files from the devices. Devices paired after the backup have to be paired
-again. If you have more than the backup, unpack it before the last command:
+again. If you backed up the old versions too, unpack them before the last command; they appear in the
+folders' **Versions** tab again:
 
-- **Old versions**, in addition to the backup. They appear in the folders' **Versions** tab again.
+```bash
+docker run --rm -v stellwerk_stellwerk:/data -v "$PWD":/backup:ro debian:stable-slim \
+  sh -c 'tar xzf /backup/stellwerk-versions.tgz -C /data && chown -R 65532:65532 /data'
+```
 
-    ```bash
-    docker run --rm -v stellwerk_stellwerk:/data -v "$PWD":/backup:ro debian:stable-slim \
-      sh -c 'tar xzf /backup/stellwerk-versions.tgz -C /data && chown -R 65532:65532 /data'
-    ```
+!!! danger "Never put back the old files of `folders/`"
 
-- **Everything at once** (`stellwerk-all.tgz`), with the same command, but into the empty volume and
-  without the backup. What the devices changed or deleted since then stays as it is.
-  The data directory must have the same path as before (in the container it always is `/data`): at another
-  path the hub starts with a new index, and the warning below applies.
-
-!!! danger "Never put old files next to a new index"
-
-    If you restore `folders/` with its current files but without the index from the same moment, the hub
-    takes the old files for new ones. They can then **replace newer files on the devices**, without a
-    conflict copy. Do it only for a folder whose files no device has any more, and check that first, also
-    on the devices that are switched off.
+    The hub takes old files for new ones. They can then **replace newer files on the devices**, without a
+    conflict copy. The one exception is a folder whose files no device has any more; check that first,
+    also on the devices that are switched off.
 
 If the hub's identity is missing, the hub gets a new device ID. The server passes it to every agent
 with the next desired state, so those devices follow without pairing again. Android phones have no
