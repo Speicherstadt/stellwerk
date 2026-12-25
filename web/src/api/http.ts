@@ -16,6 +16,7 @@ import {
   liveSchema,
   overviewSchema,
   protonPrefixesSchema,
+  removedSchema,
   revertedSchema,
   revisionSchema,
   type Session,
@@ -148,8 +149,12 @@ export function httpApi(): Api {
       await request("PATCH", `/api/folders/${encodeURIComponent(id)}`, patch);
     },
     deleteFolder: async (id, deleteHubCopy) => {
-      const query = deleteHubCopy ? "?hubCopy=delete" : "";
-      await request("DELETE", `/api/folders/${encodeURIComponent(id)}${query}`);
+      const url = `/api/folders/${encodeURIComponent(id)}`;
+      if (deleteHubCopy) {
+        return removedSchema.parse(await request("DELETE", `${url}?hubCopy=delete`));
+      }
+      await request("DELETE", url);
+      return { hubCopyDeleted: false };
     },
     leftovers: () => request("GET", "/api/leftovers").then(parsed(leftoversSchema)),
     deleteLeftover: async (name) => {
