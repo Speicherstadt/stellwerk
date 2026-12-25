@@ -71,7 +71,11 @@ fn stopped(config: &Config, live: &Live, online: &BTreeSet<String>) -> Stopped {
                 shares.any(|s| s.device_id == device.id && s.folder_id == folder)
             };
             let reported = &live.devices.get(&device.id)?.folders;
-            Some((Some(device.id.clone()), stopped_of(config, reported, &held)))
+            let mut folders = stopped_of(config, reported, &held);
+            // Warum ein neuer Ordner noch wartet, ging schon als Fehler beim Anwenden an den Webhook;
+            // vom Server selbst steht der nur im Verlauf.
+            folders.retain(|_, why| why != NOT_STARTED);
+            Some((Some(device.id.clone()), folders))
         });
     [(None, stopped_of(config, &live.hub.folders, &|_| true))]
         .into_iter()
@@ -88,8 +92,6 @@ fn stopped_of(
     reported
         .iter()
         .filter(|status| status.error.is_some() || status.state == SyncState::Error)
-        // Warum er wartet, steht schon als Fehler beim Anwenden im Verlauf.
-        .filter(|status| status.error.as_deref() != Some(NOT_STARTED))
         .filter_map(|status| {
             let mut folders = config.folders.iter();
             let folder = folders.find(|f| f.syncthing_folder_id == status.folder)?;

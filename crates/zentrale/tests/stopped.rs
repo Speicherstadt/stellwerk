@@ -73,23 +73,35 @@ async fn a_folder_stopped_on_the_server_is_told_once_until_it_runs_again() {
     watching.abort();
 }
 
-/// Warum ein neuer Ordner noch wartet, steht schon als Fehler beim Anwenden im Verlauf.
+/// Warum ein neuer Ordner auf einem Gerät noch wartet, ging schon als Fehler beim Anwenden an den
+/// Webhook, beim Syncthing des Servers nicht.
 #[tokio::test]
-async fn a_folder_that_has_not_started_is_not_told_a_second_time() {
+async fn a_folder_that_has_not_started_is_told_for_the_server_but_not_twice_for_a_device() {
     let tmp = tempfile::tempdir().unwrap();
     let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
+    let device = add_nas(&app).await;
     let folders = [app.store().create_folder("Fotos", now()).await.unwrap()];
-    let watching = tokio::spawn(stopped::watch(app.clone(), EVERY));
+    app.store()
+        .apply_shares(&[share(&folders[0], &device)])
+        .await
+        .unwrap();
+    let report = Status {
+        folders: vec![status(&folders[0], Some(NOT_STARTED))],
+        ..Status::default()
+    };
+    app.set_device_status(&device, report, now());
+    let (jobs, _requests) = tokio::sync::mpsc::channel(1);
+    app.set_online(&device, now(), jobs);
     hub_says(&app, &folders, Some(NOT_STARTED));
+
+    let watching = tokio::spawn(stopped::watch(app.clone(), EVERY));
     some_checks().await;
-    assert_eq!(logged(&app, "hub_error").await.len(), 0);
+    assert_eq!(logged(&app, "error").await.len(), 0);
+    assert_eq!(logged(&app, "hub_error").await.len(), 1);
     watching.abort();
 }
 
-#[tokio::test]
-async fn a_drive_missing_on_a_device_is_one_notice_also_after_it_was_offline() {
-    let tmp = tempfile::tempdir().unwrap();
-    let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
+async fn add_nas(app: &App) -> String {
     let device = NewDevice {
         name: "nas".into(),
         kind: DeviceKind::Server,
@@ -99,7 +111,23 @@ async fn a_drive_missing_on_a_device_is_one_notice_also_after_it_was_offline() {
         agent_version: "0.5.0".into(),
         syncthing_version: "v2.2.0".into(),
     };
-    let device = app.store().add_device(device, now()).await.unwrap().id;
+    app.store().add_device(device, now()).await.unwrap().id
+}
+
+fn share(folder: &Folder, device: &str) -> ShareChange {
+    ShareChange {
+        folder_id: folder.id.clone(),
+        device_id: device.into(),
+        mode: Some(FolderMode::SendReceive),
+        path: None,
+    }
+}
+
+#[tokio::test]
+async fn a_drive_missing_on_a_device_is_one_notice_also_after_it_was_offline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = app_without_syncthing(tmp.path(), "http://127.0.0.1:9").await;
+    let device = add_nas(&app).await;
     let mut folders = Vec::new();
     for n in 0..8 {
         let label = format!("Ordner {n}");
@@ -108,12 +136,7 @@ async fn a_drive_missing_on_a_device_is_one_notice_also_after_it_was_offline() {
     // Den letzten Ordner soll das Gerät nicht mehr haben.
     let shares: Vec<ShareChange> = folders[..7]
         .iter()
-        .map(|folder| ShareChange {
-            folder_id: folder.id.clone(),
-            device_id: device.clone(),
-            mode: Some(FolderMode::SendReceive),
-            path: None,
-        })
+        .map(|folder| share(folder, &device))
         .collect();
     app.store().apply_shares(&shares).await.unwrap();
     let missing = Some("folder path missing");
