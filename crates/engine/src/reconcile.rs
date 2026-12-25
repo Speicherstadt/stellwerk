@@ -188,7 +188,7 @@ fn plan_folders<'a>(actual: &Actual, desired: &'a DesiredState) -> FolderCalls<'
 }
 
 /// `folder`, solange er auf seine Ausschlüsse wartet: pausiert und noch mit niemandem geteilt. So
-/// sieht kein anderes Gerät einen pausierten Ordner, und eine Version bis v0.5.0, die `paused` nicht
+/// sieht kein anderes Gerät einen pausierten Ordner, und eine Version bis v0.5.1, die `paused` nicht
 /// kennt, findet andere Geräte als gewünscht und startet ihn mit ihrem `PUT`.
 fn waiting(my_id: &str, folder: &FolderConfig) -> FolderConfig {
     FolderConfig {

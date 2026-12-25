@@ -672,7 +672,7 @@ stop before it removes `status.json`.
    with patterns that cannot be set it waits until they are corrected. The reconciler never pauses a
    folder that runs at its path, and a refused step doesn't keep its other changes from it. A folder that
    somebody paused in Syncthing by hand is started again: Stellwerk has no pausing. Agents up to
-   v0.5.0 don't know `paused`, but they see the missing devices and start a waiting folder as well.
+   v0.5.1 don't know `paused`, but they see the missing devices and start a waiting folder as well.
    Before a folder is added, a `.stignore` with other patterns in its directory is copied to
    `replaced-ignores/` in Syncthing's home (`apply/keep_ignores.rs`). It is read from the disk, for
    at most 30 seconds: if the copy fails, the folder is not added, and the next attempt tries again. A

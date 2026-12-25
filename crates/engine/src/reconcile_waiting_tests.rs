@@ -4,7 +4,7 @@ use super::*;
 
 /// Wo auch immer der letzte Abgleich endete: Der nächste startet den Ordner, erst nach seinen
 /// Mustern und ohne ihn noch einmal anzulegen. Und solange er wartet, unterscheidet er sich auch
-/// ohne `paused` vom Soll, sonst ließe ihn eine Version bis v0.5.0 stehen.
+/// ohne `paused` vom Soll, sonst ließe ihn eine Version bis v0.5.1 stehen.
 #[test]
 fn a_folder_left_waiting_is_started_by_the_next_plan() {
     let state = desired(

@@ -193,7 +193,7 @@ pub struct Applied {
     /// What could not be applied; empty when everything went through.
     #[serde(default)]
     pub errors: Vec<ApplyError>,
-    /// Ordner, in denen vorher andere Ausschlussmuster galten. Agenten bis v0.5.0 melden das nicht.
+    /// Ordner, in denen vorher andere Ausschlussmuster galten. Agenten bis v0.5.1 melden das nicht.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replaced_ignores: Vec<ReplacedIgnores>,
 }
