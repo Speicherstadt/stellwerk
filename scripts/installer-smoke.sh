@@ -2,8 +2,9 @@
 # Installs the agent with the Windows installer silently and checks that the task at logon runs and
 # started Syncthing; that both come back after a crash; that an agent gives the task of an older
 # version its own definition; that a pairing that fails leaves the installed agent alone; that
-# installing again replaces it; and that uninstalling stops and removes everything. For CI runners
-# only: it ends every syncthing.exe. Usage: scripts/installer-smoke.sh <setup.exe>
+# installing again replaces it, also one from v0.5.0 with its own installer; and that uninstalling
+# stops and removes everything. For CI runners only: it ends every syncthing.exe.
+# Usage: scripts/installer-smoke.sh <setup.exe>
 set -euo pipefail
 # Git Bash would rewrite /S, /SERVER=http://… and the like as paths.
 export MSYS_NO_PATHCONV=1
@@ -54,6 +55,11 @@ replaced() { # <program> <old id>
   local now; now=$(pids "$1")
   [ -n "$now" ] && [ "$now" != "$2" ] && [ "${now/ /}" = "$now" ]
 }
+# Nothing of an installation next to the programs, neither new ones nor those it replaced.
+no_leftovers() {
+  local left; left=$(find "$dir" -name '*.new.exe' -o -name '*.old.exe' -o -name '*.setup-*.exe')
+  [ -z "$left" ] || { echo "left behind: $left"; return 1; }
+}
 agent_stopped() { [ -z "$(pids $background)" ]; }
 # Without double quotes: they would have to survive two sets of quoting rules.
 task_xml="Export-ScheduledTask -TaskPath '\\Stellwerk\\' -TaskName Agent"
@@ -63,7 +69,8 @@ task_repeats() { powershell -NoProfile -Command "$task_xml" | grep '<TimeTrigger
 "$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || {
   echo "installer failed"; exit 1
 }
-test -f "$dir/stellwerk-agent.exe" && test -f "$dir/stellwerk-agent-background.exe"
+test -f "$dir/stellwerk-agent.exe"
+test -f "$dir/stellwerk-agent-background.exe"
 grep -q ABCD-EFGH-JKLM "$data/agent.json"
 wait_for 30 "task running" task_running
 wait_for 180 "Syncthing started by the agent" syncthing_running
@@ -78,8 +85,15 @@ wait_for 60 "Syncthing started again" replaced syncthing.exe "$old"
 # An agent ended hard may leave its Syncthing behind; the next one ends that and starts its own.
 old=$(pids syncthing.exe) agent=$(pids $background)
 taskkill /F /IM $background
+sleep 2
+left=$(pids syncthing.exe)
 wait_for 150 "agent started again after it was ended" replaced $background "$agent"
 wait_for 60 "its Syncthing replaced the one left behind" replaced syncthing.exe "$old"
+if [ "$left" = "$old" ]; then
+  grep "ended Syncthing $old," "$data/agent.log"
+else
+  echo "note: Syncthing ended with its agent; nothing was left behind"
+fi
 
 # The task as agents up to v0.5.0 set it up. A self-update replaces only the programs, so the new
 # agent renews the task when it starts.
@@ -101,17 +115,39 @@ sleep 75
 echo "ok: one agent, still the same"
 
 # Pairing again fails (no server to fetch the CA from): the installed agent keeps running.
-if "$setup" /S /SERVER=http://127.0.0.1:9 /CASHA256=00; then
+if "$setup" /S /SERVER=http://127.0.0.1:9 "/CASHA256=$(printf '0%.0s' {1..64})"; then
   echo "the installer succeeded without a server"; exit 1
 fi
 [ "$(pids $background)" = "$agent" ] || { echo "the failed installation stopped the agent"; exit 1; }
-if ls "$dir" | grep '\.new\.exe'; then echo "the failed installation left programs behind"; exit 1; fi
+grep "fetching the Zentrale's CA" "$dir/install-error.log"
+no_leftovers
 wait_for 5 "task kept" task_repeats
 
 # Installing over a running agent replaces it.
 "$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing again failed"; exit 1; }
 wait_for 60 "agent replaced by the new installation" replaced $background "$agent"
 wait_for 60 "its Syncthing running" syncthing_running
+no_leftovers
+test ! -e "$dir/install-error.log"
+
+# The way most people come from: v0.5.0 with its own installer, running, then this one over it.
+# With a data directory of its own: a later Syncthing's would be too new for it.
+"$dir/uninstall.exe" /S
+wait_for 60 "Syncthing stopped with the agent" syncthing_stopped
+wait_for 30 "programs removed" test ! -e "$dir"
+rm -rf "$data"
+released=$(mktemp -d)/stellwerk-agent-setup-v0.5.0.exe
+curl -fsSL --retry 3 -o "$released" \
+  https://github.com/Speicherstadt/stellwerk/releases/download/v0.5.0/stellwerk-agent-setup-windows-x86_64.exe
+"$released" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing v0.5.0 failed"; exit 1; }
+wait_for 180 "v0.5.0 running" syncthing_running
+if task_repeats; then echo "the task of v0.5.0 already repeats; the test cannot show anything"; exit 1; fi
+agent=$(pids $background) old=$(pids syncthing.exe)
+"$setup" /S /SERVER=http://127.0.0.1:9 /CODE=ABCD-EFGH-JKLM || { echo "installing over v0.5.0 failed"; exit 1; }
+wait_for 60 "v0.5.0 replaced" replaced $background "$agent"
+wait_for 60 "its Syncthing replaced" replaced syncthing.exe "$old"
+wait_for 5 "task repeats after v0.5.0" task_repeats
+no_leftovers
 
 # Left from a self-update; the uninstaller removes it with the rest.
 touch "$dir/stellwerk-agent.old.exe"
