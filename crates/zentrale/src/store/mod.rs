@@ -6,6 +6,7 @@ mod conflicts;
 mod devices;
 pub(crate) mod events;
 mod folders;
+mod patterns;
 mod tokens;
 
 use std::path::Path;
