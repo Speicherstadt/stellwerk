@@ -322,3 +322,14 @@ fn a_description_says_how_long_this_folder_keeps_versions() {
         );
     }
 }
+
+#[test]
+fn a_description_says_that_every_receiving_device_needs_the_space() {
+    let drafts = [change("Serien", "laptop", Wanted::ReceiveOnly, None)];
+    let planned = plan(&config(), &online(), &drafts).unwrap();
+    let said = describe(&planned, &live_with_size("serien", 1_000), &config()).join("\n");
+    assert!(
+        said.contains("every receiving device needs the same space"),
+        "{said}"
+    );
+}

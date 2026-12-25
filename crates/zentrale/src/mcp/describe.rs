@@ -22,7 +22,8 @@ pub fn describe(planned: &[PlannedChange], live: &LiveView, config: &Config) -> 
         let size = live.hub.folders.get(&folder.id).map(|h| h.global_bytes);
         lines.push(match size {
             Some(bytes) => format!(
-                "{}: about {} now; the server keeps {copy}, and receiving device needs the same space.",
+                "{}: about {} now; the server keeps {copy}, and every receiving device needs the \
+                 same space.",
                 folder.label,
                 human_bytes(bytes)
             ),
