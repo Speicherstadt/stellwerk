@@ -401,9 +401,10 @@ program be overwritten, but renamed: the running files move aside as `stellwerk-
 task starts it again within a minute. The entry under **Settings → Apps** keeps showing the version
 of the installer.
 
-On Windows the task of v0.5.0 and older may not start the agent again after an update. If such a
-device stays offline after this one update, sign out and in again on it, or run the installer; the
-new agent then renews the task itself.
+**Once, when updating from v0.5.0 or older on Windows:** the task of these versions may not start the
+agent again after the update, and until it starts, nothing syncs there. So update one Windows device
+first and wait until it is back before you use **Update all**. If it stays offline, sign out and in
+again on it, or run the installer; the new agent then renews the task itself.
 
 **If the new version doesn't run**, the previous one comes back by itself: until the server has
 accepted the new agent, the old program stays next to it (`stellwerk-agent.previous`, on Windows the
