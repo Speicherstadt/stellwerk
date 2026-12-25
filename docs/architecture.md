@@ -473,7 +473,8 @@ and end to end in `crates/zentrale/tests/why.rs`.
 `stellwerk-agent run` loads `agent.json`, starts its Syncthing (on first start it downloads the
 pinned release), starts the monitor and connects to the server. It pings the server every 30
 seconds and considers the connection lost when nothing at all has come back for 90 seconds, so a
-connection that silently dropped (standby, NAT timeout) gets noticed; connecting has the same limit.
+connection that silently dropped (standby, NAT timeout) gets noticed; connecting and every message it
+sends have the same limit.
 A lost connection is retried after 1 second, doubling up to 30 seconds and starting over once the
 server has welcomed the agent; after `rejected` it waits a minute. Syncthing keeps
 running while the server is unreachable, so syncing with the hub continues with the last applied
@@ -505,7 +506,8 @@ passed the function that resolves links): each listed path in a folder becomes a
 escaped pattern for exactly that path, placed before any line that could keep the file
 (`engine::ignore::anchored_pattern`, tested against the pinned Syncthing in
 `crates/engine/tests/anchored_ignores.rs`). The lists are reread every 10 seconds; a changed list
-is applied to the last desired state right away.
+is applied to the last desired state as soon as two readings are the same. An unreadable list is an
+error, never an empty one: without its exclusions the files would be synced.
 
 **Directories on request** (`crates/agent/src/browse.rs`, `search.rs`): `browse` lists a
 directory's subdirectories for the folder picker; `search` goes breadth-first from a start
@@ -513,7 +515,8 @@ directory and returns the directories whose name contains every word of the sear
 start, in that order (“game of thrones” finds `Game.of.Thrones.S01`), without searching below a
 match. It skips hidden directories, follows no symbolic links and stops after 8 levels, 50 matches
 or 10 seconds, and says so (`truncated`). Both run outside the async runtime and side by side, so
-a search holds up neither the folder picker nor a new desired state; an agent that doesn't know a
+a search holds up neither the folder picker nor a new desired state. A disconnected network drive may
+never answer, so when the agent ends it doesn't wait for them (`runtime.rs`); an agent that doesn't know a
 request leaves it unanswered, and after its timeout the server reports that the device did not
 answer and its agent should be updated.
 
