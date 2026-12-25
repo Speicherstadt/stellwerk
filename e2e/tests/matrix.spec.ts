@@ -16,9 +16,7 @@ test("a draft collects changes until it is applied or discarded", async ({ page 
 
   await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await page.getByRole("button", { name: "Anwenden" }).click();
-  await expect(
-    page.getByText("Gespeichert, wird an die Geräte übertragen."),
-  ).toBeVisible();
+  await expect(page.getByText("Gespeichert, wird an die Geräte übertragen.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Photos auf laptop: Beides/ })).toBeVisible();
   await expect(page.getByText("Revision 13", { exact: true })).toBeVisible();
 });
