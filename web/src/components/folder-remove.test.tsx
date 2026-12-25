@@ -139,6 +139,22 @@ describe("FolderRemove", () => {
       expect(notice.textContent).toMatch(/„Fotos“ ließ sich nicht entfernen/);
     });
 
+    it("says so on the page when the dialog was closed while waiting", async () => {
+      api.overview.mockResolvedValue({ folders: [folder] });
+      const waiting: (() => void)[] = [];
+      api.deleteFolder.mockImplementation(async () => {
+        await new Promise<void>((done) => waiting.push(done));
+        throw new ApiError(500, "boom");
+      });
+      show();
+      await removeWithCopy();
+      await userEvent.keyboard("{Escape}");
+      waiting.shift()?.();
+      expect((await screen.findByRole("alert")).textContent).toMatch(
+        /„Fotos“ ließ sich nicht entfernen/,
+      );
+    });
+
     it("says it once, in the dialog, while that is open", async () => {
       fail([folder]);
       show();
