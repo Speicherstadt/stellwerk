@@ -90,7 +90,8 @@ scrolls in itself, so the device names stay on top.
   the server itself cannot write files), *Own version* (a device that only receives keeps a version
   of its own), *Being set up*, *Server lacks 5 files* (the device that has them is offline, for
   example), *Waiting for 1 device* or the number of open conflicts. *In sync* only stands there when
-  the server and every device are known to have everything; right after the server started, or when
+  the server and every device are known to have everything, deletions included; a device that is
+  offline and lacks nothing does not hold it up. Right after the server started, or when
   its state cannot be loaded, it is *State unknown*.
 - **Under the device name**: online or how long offline, and its operating system.
 - **On a phone held upright** the matrix turns into one block per folder with its devices as a list. Each device
@@ -121,8 +122,8 @@ more devices.
 - **… was changed on two devices at the same time**: a conflict ([Conflicts](#conflicts)).
 - **… is waiting for approval**: a device in the LAN wants to pair without a code
   ([Waiting devices](#waiting-devices)).
-- **Error in … on …**: Syncthing reports files it could not sync on a device, e.g. because a path
-  is not writable. For the usual ones a sentence says what helps.
+- **Error in … on …**: Syncthing reports files it could not sync on a device or on the server, e.g.
+  because a path is not writable. For the usual ones a sentence says what helps.
 - **… notices changes only at the next scan**: Syncthing cannot watch the folder there
   ([What helps](troubleshooting.md#unwatched)).
 - **… has changes of its own and does not pass them on**: a device set to Receive only changed or
@@ -162,7 +163,7 @@ ones; the server comes last. A card says, from top to bottom:
 
 - **its state in one word**: *Error in 1 folder*, *1 own version*, *Invitation open* (a phone has
   not accepted a folder in its app yet), *Update available*, *Offline for 3 days*, *Syncing · 72 %*,
-  *In sync* or *Blocked*;
+  *Being set up*, *State unknown*, *In sync* or *Blocked*;
 - its name and kind, and what it is doing now (“Receiving 18 changes · 72 %”);
 - how many folders it holds, and by name only those with a problem (“PAW Patrol World: own
   version”);
@@ -313,7 +314,7 @@ type the path instead.
   device: Syncthing scans the new place, keeps files that are already there and fetches the rest.
   The files at the old path stay where they are; Stellwerk never moves or deletes them.
 - **Status**: in sync, syncing with progress, being set up, error, unknown, or how much is waiting for
-  a device that is offline. **View files** next to it opens the
+  a device that is offline (*Offline · deletions pending* when only deletions are left). **View files** next to it opens the
   [files that are not in sync](#why-not-100).
 
 Changes to modes and paths are a draft as [in the matrix](#the-matrix): **Save** applies them as one
