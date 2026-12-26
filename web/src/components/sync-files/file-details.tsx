@@ -4,7 +4,7 @@ import type { Author, WhyItem } from "../../api/types";
 import { formatBytes } from "../../lib/live";
 import type { ConflictCopy, SyncFile } from "../../lib/sync-files";
 import { authorName, dateTime, missingText, sizes } from "../../lib/why";
-import { explain, explainCopy } from "../../lib/why-explain";
+import { explain, explainCopy, explainDecided } from "../../lib/why-explain";
 import { m } from "../../paraglide/messages.js";
 import type { TreeContext } from "./context";
 import { FileActions } from "./file-actions";
@@ -87,18 +87,17 @@ export function FileDetails({ file, context }: { file: SyncFile; context: TreeCo
     : file.server
       ? copyVersion(copy)
       : { text: m.files_version_none() };
-  // Nach einem Klick ist hier nichts mehr zu entscheiden, bis das Gerät nachgekommen ist.
-  const decided = item !== undefined && context.settled(item);
-  const said = item
-    ? explain(item, why, device, devices)
-    : explainCopy(copy, file.server !== undefined, device);
+  const said = !item
+    ? explainCopy(copy, file.server !== undefined, device)
+    : context.settled(item)
+      ? explainDecided(device)
+      : explain(item, why, device, devices, context.stopped);
   return (
     <div className="flex max-w-2xl flex-col gap-4 text-[13px] leading-5">
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium [overflow-wrap:anywhere]">{said.problem}</p>
         <p className="[overflow-wrap:anywhere]">
-          <strong className="font-medium">{m.files_what_to_do()}:</strong>{" "}
-          {decided ? m.files_advice_nothing() : said.advice}
+          <strong className="font-medium">{m.files_what_to_do()}:</strong> {said.advice}
         </p>
         {!item && file.server && (
           <Link

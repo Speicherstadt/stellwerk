@@ -19,6 +19,7 @@ const context: TreeContext = {
   device,
   devices: [device],
   ownChanges: 1,
+  stopped: false,
   settled: () => false,
   onDone: () => {},
 };
@@ -68,6 +69,6 @@ describe("the details of a file", () => {
     unmount();
     show(file, { settled: () => true });
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText(/es geht von selbst weiter/)).toBeTruthy();
+    expect(screen.getByText("Entschieden: steamdeck kommt gerade nach.")).toBeTruthy();
   });
 });

@@ -131,9 +131,12 @@ const lastKnownText = (count: number) =>
 
 const OWN_REASONS: WhyItem["reason"][] = ["keptLocal", "localDeleted", "localOnly"];
 
+/** Whether it is a change of the device's own, which the actions are about. */
+export const isOwn = (item: WhyItem) => OWN_REASONS.includes(item.reason);
+
 /** What can be done about a file: only for a device's own change, and what the device can do. */
 export function actionsFor(item: WhyItem, why: Why): Action[] {
-  if (why.mode !== "receiveOnly" || !OWN_REASONS.includes(item.reason)) return [];
+  if (why.mode !== "receiveOnly" || !isOwn(item)) return [];
   return why.canRevert ? ["useDevice", "useServer"] : ["useDevice"];
 }
 
@@ -155,7 +158,7 @@ export const doneText = (action: Action, device: string) =>
 export const ownChanges = (why: Why, live: Live | undefined, folderId: string, deviceId: string) =>
   Math.max(
     live?.devices[deviceId]?.folders[folderId]?.localChanges ?? 0,
-    why.items.filter((i) => OWN_REASONS.includes(i.reason)).length,
+    why.items.filter(isOwn).length,
   );
 
 /** What an action does, asked before it runs: how many files, then two or three sentences. */

@@ -20,7 +20,7 @@ type Said = { device: string };
 /** Fehler, die Syncthing oder das Betriebssystem meldet; der erste passende gilt. */
 const FAILURES: readonly [RegExp, (said: Said) => string, (said: Said) => string][] = [
   [
-    /used by another process|sharing violation|resource busy|text file busy/i,
+    /used by another process|another process has locked|sharing violation|resource busy|text file busy/i,
     m.files_problem_in_use,
     m.files_advice_in_use,
   ],
@@ -36,12 +36,17 @@ const FAILURES: readonly [RegExp, (said: Said) => string, (said: Said) => string
     m.files_problem_no_source,
     m.files_advice_no_source,
   ],
+  [
+    /contains ignored files|directory has been deleted.*is not empty/i,
+    m.files_problem_dir_left,
+    m.files_advice_dir_left,
+  ],
   [/modified but not rescanned/i, m.files_problem_modified, m.files_advice_nothing],
 ];
 
 function failed(item: WhyItem, said: Said): Explanation {
   const message = item.message ?? undefined;
-  if (item.failure === "noPermission") {
+  if (item.failure === "noPermission" || /operation not permitted/i.test(message ?? "")) {
     const problem = item.server?.deleted
       ? m.files_problem_denied_delete(said)
       : m.files_problem_denied(said);
@@ -68,57 +73,90 @@ function own(item: WhyItem, why: Why, device: Device): Explanation {
   }[item.reason as "localDeleted" | "localOnly" | "keptLocal"](said);
   const actions = actionsFor(item, why);
   // Der Ordner steht dort inzwischen auf einem anderen Modus; die Änderung geht von selbst weiter.
-  if (actions.length === 0) return { problem, advice: m.files_advice_nothing() };
-  // Der Knopf dazu fehlt, solange das Gerät offline ist oder sein Agent zu alt.
-  if (!actions.includes("useServer")) return { problem, advice: m.files_advice_own_later(said) };
-  if (item.reason === "localDeleted") return { problem, advice: m.files_advice_deleted(said) };
-  if (item.reason === "localOnly") return { problem, advice: m.files_advice_only_here(said) };
-  const advice =
-    item.newer === "device"
-      ? m.files_advice_newer_device(said)
-      : item.newer === "server"
-        ? m.files_advice_newer_server(said)
-        : m.files_advice_changed(said);
-  return { problem, advice };
+  if (actions.length === 0) return explainDecided(device);
+  const advice = choice(item)(said);
+  return {
+    problem,
+    advice: actions.includes("useServer") ? advice : `${advice} ${m.files_advice_own_later(said)}`,
+  };
 }
 
-/** Das Problem einer Datei und was hilft. */
+/** Wozu die beiden Knöpfe führen: Bei zwei Ständen gilt überall der neuere, wie bei Konflikten. */
+function choice(item: WhyItem) {
+  if (item.reason === "localDeleted") return m.files_advice_deleted;
+  if (item.reason === "localOnly") return m.files_advice_only_here;
+  if (item.newer === "device") return m.files_advice_newer_device;
+  return item.newer === "server" ? m.files_advice_newer_server : m.files_advice_changed;
+}
+
+/** Was dem Gerät fehlt, ohne dass es selbst etwas dazu gesagt hat. */
+function unanswered(why: Why, device: Device): Explanation {
+  const said = { device: device.name };
+  // Eigene Änderungen und Fehler sehen für den Server genauso aus wie „kommt noch“.
+  const problem = m.files_problem_unknown(said);
+  if (!device.managed) return { problem, advice: m.files_advice_ask_phone(said) };
+  return {
+    problem,
+    advice: why.deviceError ? m.files_advice_ask_later(said) : m.files_advice_ask_agent(said),
+  };
+}
+
+/** Was noch kommt, oder warum nicht. */
+function coming(
+  item: WhyItem,
+  why: Why,
+  device: Device,
+  devices: readonly Device[],
+  stopped: boolean,
+) {
+  const said = { device: device.name };
+  // Ein Gerät, das nur sendet, holt nie etwas (lib/model/folder_sendonly.go).
+  if (why.mode === "sendOnly") {
+    return { problem: m.files_problem_send_only(said), advice: m.files_advice_send_only(said) };
+  }
+  if (!device.online) {
+    return { problem: m.files_problem_offline(said), advice: m.files_advice_online(said) };
+  }
+  if (stopped) return { problem: m.files_problem_stopped(said), advice: m.files_advice_stopped() };
+  if (why.source === "server") return unanswered(why, device);
+  const author = authorName(item.server?.changedBy ?? null, devices);
+  const problem = {
+    transferring: () => m.files_problem_transferring(said),
+    waiting: () => m.files_problem_waiting(said),
+    deletePending: () => m.files_problem_delete_pending({ ...said, author }),
+    updating: () => m.files_problem_updating(said),
+  }[item.reason as "transferring" | "waiting" | "deletePending" | "updating"]();
+  return { problem, advice: m.files_advice_nothing() };
+}
+
+/** Das Problem einer Datei und was hilft; `stopped`, wenn der Ordner dort angehalten ist. */
 export function explain(
   item: WhyItem,
   why: Why,
   device: Device,
   devices: readonly Device[],
+  stopped = false,
 ): Explanation {
   const said = { device: device.name };
-  const nothing = device.online ? m.files_advice_nothing() : m.files_advice_online(said);
   switch (item.reason) {
     case "keptLocal":
     case "localDeleted":
     case "localOnly":
       return own(item, why, device);
-    case "transferring":
-      return { problem: m.files_problem_transferring(said), advice: nothing };
-    case "waiting":
-      return {
-        problem: device.online ? m.files_problem_waiting(said) : m.files_problem_offline(said),
-        advice: nothing,
-      };
-    case "deletePending":
-      return {
-        problem: m.files_problem_delete_pending({
-          ...said,
-          author: authorName(item.server?.changedBy ?? null, devices),
-        }),
-        advice: nothing,
-      };
-    case "updating":
-      return { problem: m.files_problem_updating(said), advice: nothing };
     case "ignored":
       return { problem: m.files_problem_ignored(said), advice: m.files_advice_ignored(said) };
     case "failed":
       return failed(item, said);
+    default:
+      return coming(item, why, device, devices, stopped);
   }
 }
+
+/** Nach dem Klick auf einen der Knöpfe, bis das Gerät nachgekommen ist. */
+export const explainDecided = (device: Device): Explanation => ({
+  problem: m.files_problem_decided({ device: device.name }),
+  advice: m.files_advice_nothing(),
+});
 
 /** Eine Konfliktkopie: Liegt sie auch auf dem Server, zeigt die Seite „Konflikte“ beide. */
 export function explainCopy(copy: ConflictCopy, onServer: boolean, device: Device): Explanation {
