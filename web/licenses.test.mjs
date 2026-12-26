@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { build } from "vite";
 import { afterEach, expect, test } from "vitest";
-import { library, packageOf, render, styledBy } from "./licenses.mjs";
+import { library, licenses, packageOf, render, styledBy } from "./licenses.mjs";
 
 const web = import.meta.dirname;
 const folders = [];
@@ -30,6 +31,23 @@ test("the fonts and Tailwind come in through the style sheet", () => {
       "@fontsource-variable/geist-mono",
     ]),
   );
+});
+
+test("the build lists what the code imports", async () => {
+  const entry = join(pack({ name: "app" }, { "main.js": "" }), "main.js");
+  writeFileSync(
+    entry,
+    `import { clsx } from ${JSON.stringify(join(web, "node_modules/clsx"))}; clsx();`,
+  );
+  const { output } = await build({
+    root: web,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [licenses()],
+    build: { write: false, rolldownOptions: { input: entry } },
+  });
+  const list = output.find((file) => file.fileName === "third-party-licenses.txt");
+  expect(list.source).toMatch(/^clsx \S+ \| MIT \| https:/m);
 });
 
 test("a file belongs to the innermost package, our own to none", () => {

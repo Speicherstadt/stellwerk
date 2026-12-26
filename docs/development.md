@@ -146,7 +146,7 @@ the crates; `web/licenses.mjs` does the same for the web UI during `vite build`.
 its list with `stellwerk-agent licenses`, the image has one at
 `/usr/share/doc/stellwerk/THIRD-PARTY-LICENSES.txt`
 ([`NOTICE`](https://github.com/Speicherstadt/stellwerk/blob/main/NOTICE)). A library without a
-license text fails CI. To see an agent's list from a build of your own:
+license text fails CI, except an MIT package of the web UI: it gets the standard text with its author. To see an agent's list from a build of your own:
 
 ```sh
 scripts/third-party-licenses.py stellwerk-agent x86_64-unknown-linux-gnu > /tmp/licenses.txt

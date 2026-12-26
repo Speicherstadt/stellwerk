@@ -43,8 +43,8 @@ jobs:
       # v0.1.1. Both from PyPI as prebuilt binaries: seconds instead of compiling cargo-zigbuild.
       - if: matrix.zig
         run: pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
-      # `stellwerk-agent licenses` and the installer: the libraries of this very program. The
-      # Linux agents also carry the C library, which zig brings.
+      # For `stellwerk-agent licenses`: the libraries of this very program. The Linux agents also
+      # carry the C library and the unwinder; zig brings the license texts of both.
       - name: List the third-party libraries
         shell: bash
         run: |
@@ -52,7 +52,10 @@ jobs:
           options=()
           if [ "${{ matrix.zig }}" = true ]; then
             zig=$($python -c 'import os, ziglang; print(os.path.dirname(ziglang.__file__))')
-            options=(--text "musl | MIT | https://musl.libc.org=$zig/lib/libc/musl/COPYRIGHT")
+            options=(
+              --text "musl | MIT | https://musl.libc.org=$zig/lib/libc/musl/COPYRIGHT"
+              --text "LLVM libunwind | Apache-2.0 WITH LLVM-exception | https://github.com/llvm/llvm-project=$zig/lib/libunwind/LICENSE.TXT"
+            )
           fi
           mkdir -p target
           $python scripts/third-party-licenses.py stellwerk-agent ${{ matrix.target }} \
@@ -86,7 +89,6 @@ jobs:
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           release=$(cygpath -w "$PWD/target/${{ matrix.target }}/release")
           makensis -V3 -DVERSION="$version" -DBIN="$release" -DLICENSE="$(cygpath -w "$PWD/LICENSE")" \
-            -DLIBRARIES="$(cygpath -w "$PWD/target/THIRD-PARTY-LICENSES.txt")" \
             -DOUT="$(cygpath -w "$PWD/dist/stellwerk-agent-setup-${{ matrix.name }}.exe")" \
             installer/windows/stellwerk-agent.nsi
       - if: matrix.ext == '.exe'

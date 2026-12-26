@@ -74,12 +74,13 @@ class RealLists(unittest.TestCase):
 class Texts(unittest.TestCase):
     def test_texts_of_carried_code_count_and_code_does_not(self):
         with tempfile.TemporaryDirectory() as folder:
-            for name in ("LICENSE-MIT", "carried/LICENSE", "LICENSES/ISC.txt", "NOTICE", "license.rs"):
+            for name in ("LICENSE-MIT", "carried/LICENSE", "LICENSES/ISC.txt", "NOTICE", "THIRD_PARTY",
+                         "license.rs"):
                 file = Path(folder, name)
                 file.parent.mkdir(exist_ok=True)
                 file.write_text(name, encoding="utf-8")
             self.assertEqual(licenses.license_texts(Path(folder)),
-                             ["LICENSE-MIT", "NOTICE", "LICENSES/ISC.txt", "carried/LICENSE"])
+                             ["LICENSE-MIT", "NOTICE", "THIRD_PARTY", "LICENSES/ISC.txt", "carried/LICENSE"])
 
     def test_the_same_text_is_printed_once(self):
         text = licenses.render("t", [("a 1 | MIT | x", ["same  text", "own"]), ("b 1 | MIT | y", ["same\ntext"])])

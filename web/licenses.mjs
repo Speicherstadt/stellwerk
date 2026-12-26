@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 /** Their code ends up in the build without a module of their own: helpers they generate. */
 const GENERATORS = ["vite", "rolldown", "@inlang/paraglide-js"];
 
-const LICENSE_FILE = /^((un)?licen[sc]e|copying|copyright|notice)([.-].*)?$/i;
+const LICENSE_FILE = /^((un)?licen[sc]e|copying|copyright|notice|third[-_]party)([.-].*)?$/i;
 
 /** For packages that name MIT but ship no text, the only such case so far. */
 const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:

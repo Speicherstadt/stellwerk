@@ -4,7 +4,7 @@
 Usage: scripts/third-party-licenses.py <package> <target> [--text NAME=FILE]... [--append FILE]
 Prints the list: every crate compiled into <package> for <target>, the Rust standard library, and
 what --text names (a C library linked in). --append adds a finished list, the web UI's
-(web/licenses.ts). Nothing is maintained by hand: the crates come from Cargo.lock, the texts from
+(web/licenses.mjs). Nothing is maintained by hand: the crates come from Cargo.lock, the texts from
 the crates themselves; a crate without one ends the run with an error.
 """
 
@@ -17,7 +17,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-LICENSE_FILE = re.compile(r"((un)?licen[sc]e|copying|copyright|notice)([.-].*)?", re.IGNORECASE)
+LICENSE_FILE = re.compile(r"((un)?licen[sc]e|copying|copyright|notice|third[-_]party)([.-].*)?", re.IGNORECASE)
 CODE = {".rs", ".py", ".go", ".h", ".c", ".sh", ".toml", ".json", ".yml", ".yaml"}
 LINE = "=" * 80
 
