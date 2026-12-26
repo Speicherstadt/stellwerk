@@ -28,7 +28,6 @@ ed25519-dalek.workspace = true
 flate2.workspace = true
 hostname.workspace = true
 hyper.workspace = true
-hyper-util.workspace = true
 jiff.workspace = true
 mdns-sd.workspace = true
 rand.workspace = true

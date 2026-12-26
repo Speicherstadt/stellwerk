@@ -10,9 +10,8 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use hyper::rt::{Read as _, ReadBuf, Write as _};
 use hyper::upgrade::{OnUpgrade, Upgraded};
-use hyper_util::rt::TokioIo;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tungstenite::handshake::server::create_response_with_body;
 use tungstenite::protocol::{Role, WebSocketConfig, WebSocketContext};
 use tungstenite::{Error, Message, Result};
@@ -39,7 +38,7 @@ pub(super) fn upgrade(mut request: Request, app: crate::app::App) -> Response {
 }
 
 pub(super) struct WebSocket {
-    stream: TokioIo<Upgraded>,
+    stream: Upgraded,
     protocol: WebSocketContext,
 }
 
@@ -54,7 +53,7 @@ impl WebSocket {
             .max_frame_size(Some(HELLO_LIMIT))
             .max_message_size(Some(HELLO_LIMIT));
         Self {
-            stream: TokioIo::new(stream),
+            stream,
             protocol: WebSocketContext::new(Role::Server, Some(config)),
         }
     }
@@ -94,7 +93,7 @@ fn ready<T>(result: Result<T>) -> Poll<Result<T>> {
 }
 
 /// Für genau einen Poll von tungstenite. Tokio weckt dieselbe Task für Lesen und Schreiben.
-struct Io<'a, 'b>(&'a mut TokioIo<Upgraded>, &'a mut Context<'b>);
+struct Io<'a, 'b>(&'a mut Upgraded, &'a mut Context<'b>);
 
 fn nonblocking<T>(poll: Poll<io::Result<T>>) -> io::Result<T> {
     match poll {
@@ -106,7 +105,7 @@ fn nonblocking<T>(poll: Poll<io::Result<T>>) -> io::Result<T> {
 impl Read for Io<'_, '_> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
         let mut buf = ReadBuf::new(bytes);
-        nonblocking(Pin::new(&mut *self.0).poll_read(self.1, &mut buf))?;
+        nonblocking(Pin::new(&mut *self.0).poll_read(self.1, buf.unfilled()))?;
         Ok(buf.filled().len())
     }
 }

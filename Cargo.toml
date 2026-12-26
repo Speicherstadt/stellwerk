@@ -26,7 +26,6 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 mdns-sd = "0.22"
 hostname = "0.4"
 hyper = "1"
-hyper-util = { version = "0.1", features = ["tokio"] }
 # Die Zeitzone des Servers wie Syncthing (TZ, /etc/localtime, tzdb): TZif mit POSIX-Regeln selbst zu lesen wäre heikler eigener Code.
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 rand = "0.10"

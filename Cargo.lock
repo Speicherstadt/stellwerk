@@ -2743,7 +2743,6 @@ dependencies = [
  "futures-util",
  "hostname",
  "hyper",
- "hyper-util",
  "jiff",
  "mdns-sd",
  "rand 0.10.4",
