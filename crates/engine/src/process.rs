@@ -152,7 +152,10 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
         write_atomically(&config, xml.as_bytes(), false)?;
     }
 
-    let gui = format!("http://127.0.0.1:{}", free_port()?);
+    let gui = format!(
+        "http://127.0.0.1:{}",
+        api_port(&options.listen_address, free_port)?
+    );
     let api_key = random_key();
     let (output, log) = output_log::start(home)?;
     let errors = output.try_clone().map_err(io_at(home))?;
@@ -260,37 +263,53 @@ fn why_it_exited(status: ExitStatus, home: &Path, log: &str) -> String {
 }
 
 /// Completes on Ctrl-C, when the console window closes (Windows) and on SIGTERM where there is one
-/// (Docker, systemd), so that
-/// Syncthing is shut down cleanly instead of being killed.
-pub async fn shutdown_signal() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        match signal(SignalKind::terminate()) {
-            Ok(mut terminate) => {
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => {}
-                    _ = terminate.recv() => {}
-                }
-            }
-            Err(_) => {
-                let _ = tokio::signal::ctrl_c().await;
-            }
+/// (Docker, systemd), so that Syncthing is shut down cleanly instead of being killed.
+///
+/// Listens from the call on, not from the first poll: a stop in between would end the process at
+/// once. Call it in a Tokio runtime, before starting what has to be stopped.
+#[cfg(unix)]
+pub fn shutdown_signal() -> impl Future<Output = ()> {
+    use tokio::signal::unix::{Signal, SignalKind, signal};
+    async fn received(signal: std::io::Result<Signal>) {
+        match signal {
+            Ok(mut signal) => drop(signal.recv().await),
+            Err(_) => std::future::pending().await,
         }
     }
-    #[cfg(not(unix))]
-    {
-        // Syncthing hat keine Konsole (`NO_WINDOW`): Schließt jemand das Fenster des Agenten, erfährt
-        // es das nur von ihm.
-        #[cfg(windows)]
-        if let Ok(mut closed) = tokio::signal::windows::ctrl_close() {
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {}
-                _ = closed.recv() => {}
-            }
-            return;
+    let interrupt = signal(SignalKind::interrupt());
+    let terminate = signal(SignalKind::terminate());
+    async move {
+        tokio::select! {
+            () = received(interrupt) => {}
+            () = received(terminate) => {}
         }
-        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+/// Wie unter Unix ab dem Aufruf. Syncthing hat keine Konsole (`NO_WINDOW`): Schließt jemand das
+/// Fenster des Agenten, erfährt es das nur von ihm.
+#[cfg(windows)]
+pub fn shutdown_signal() -> impl Future<Output = ()> {
+    use tokio::signal::windows::{ctrl_c, ctrl_close};
+    let interrupt = ctrl_c();
+    let closed = ctrl_close();
+    let interrupted = async move {
+        match interrupt {
+            Ok(mut interrupt) => drop(interrupt.recv().await),
+            Err(_) => std::future::pending().await,
+        }
+    };
+    let window_closed = async move {
+        match closed {
+            Ok(mut closed) => drop(closed.recv().await),
+            Err(_) => std::future::pending().await,
+        }
+    };
+    async move {
+        tokio::select! {
+            () = interrupted => {}
+            () = window_closed => {}
+        }
     }
 }
 
@@ -332,6 +351,20 @@ pub fn free_port() -> Result<u16> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(io_at("127.0.0.1:0"))?;
         let port = listener.local_addr().map_err(io_at("127.0.0.1:0"))?.port();
         if !STANDARD_PORTS.contains(&port) {
+            return Ok(port);
+        }
+    }
+}
+
+/// A port for the API that Syncthing does not already listen on for its peers: both are free
+/// until it opens them, so the OS may offer the same one twice.
+fn api_port(listen_address: &str, mut pick: impl FnMut() -> Result<u16>) -> Result<u16> {
+    let peers = listen_address
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse::<u16>().ok());
+    loop {
+        let port = pick()?;
+        if Some(port) != peers {
             return Ok(port);
         }
     }
