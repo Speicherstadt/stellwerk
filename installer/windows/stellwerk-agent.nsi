@@ -2,7 +2,8 @@
 ; Installs both programs, pairs the device (with a code, or in the LAN without one) and sets
 ; up the task at logon through `stellwerk-agent service install`.
 ;
-; makensis /DVERSION=1.0.0 /DBIN=<dir with both .exe> /DOUT=<setup.exe> stellwerk-agent.nsi
+; makensis /DVERSION=1.0.0 /DBIN=<dir with both .exe> /DLICENSE=<LICENSE>
+;   /DLIBRARIES=<list of scripts/third-party-licenses.py> /DOUT=<setup.exe> stellwerk-agent.nsi
 ; Silent: setup.exe /S /SERVER=https://sync.example.org /CODE=K7Q2-MX9P-41TZ
 ; Behind a private CA also /CASHA256=<fingerprint> (`stellwerk-agent join --ca-sha256`).
 
@@ -196,6 +197,7 @@ Section "Agent"
   File "/oname=stellwerk-agent.setup-new.exe" "${BIN}\stellwerk-agent.exe"
   File "/oname=stellwerk-agent-background.setup-new.exe" "${BIN}\stellwerk-agent-background.exe"
   File "${LICENSE}"
+  File "/oname=THIRD-PARTY-LICENSES.txt" "${LIBRARIES}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   ${If} ${Errors}
     !insertmacro Fail "Could not write to $INSTDIR."
@@ -262,6 +264,7 @@ Section "Uninstall"
   Delete "$INSTDIR\stellwerk-agent*.setup-old.exe"
   Delete "$INSTDIR\stellwerk-agent*.setup-new.exe"
   Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\THIRD-PARTY-LICENSES.txt"
   Delete "$INSTDIR\install-error.log"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

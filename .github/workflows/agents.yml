@@ -43,13 +43,32 @@ jobs:
       # v0.1.1. Both from PyPI as prebuilt binaries: seconds instead of compiling cargo-zigbuild.
       - if: matrix.zig
         run: pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
+      # `stellwerk-agent licenses` and the installer: the libraries of this very program. The
+      # Linux agents also carry the C library, which zig brings.
+      - name: List the third-party libraries
+        shell: bash
+        run: |
+          python=$([ "$RUNNER_OS" = Windows ] && echo python || echo python3)
+          options=()
+          if [ "${{ matrix.zig }}" = true ]; then
+            zig=$($python -c 'import os, ziglang; print(os.path.dirname(ziglang.__file__))')
+            options=(--text "musl | MIT | https://musl.libc.org=$zig/lib/libc/musl/COPYRIGHT")
+          fi
+          mkdir -p target
+          $python scripts/third-party-licenses.py stellwerk-agent ${{ matrix.target }} \
+            "${options[@]}" > target/THIRD-PARTY-LICENSES.txt
+          grep '^option-ext .* | MPL-2.0 | https://' target/THIRD-PARTY-LICENSES.txt
       - name: Build
         shell: bash
+        env:
+          STELLWERK_LICENSES: ${{ github.workspace }}/target/THIRD-PARTY-LICENSES.txt
         run: |
           cargo ${{ matrix.zig && 'zigbuild' || 'build' }} --release --locked \
             --target ${{ matrix.target }} -p stellwerk-agent --bins
           mkdir dist
           release=target/${{ matrix.target }}/release
+          # The list is in the program (not every runner can start it)
+          grep -aq '^option-ext .* | MPL-2.0 | https://' "$release/stellwerk-agent${{ matrix.ext }}"
           if [ "${{ matrix.ext }}" = .exe ]; then
             # Both programs under their own names: the service starts the windowless one
             7z a dist/stellwerk-agent-${{ matrix.name }}.zip \
@@ -67,6 +86,7 @@ jobs:
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           release=$(cygpath -w "$PWD/target/${{ matrix.target }}/release")
           makensis -V3 -DVERSION="$version" -DBIN="$release" -DLICENSE="$(cygpath -w "$PWD/LICENSE")" \
+            -DLIBRARIES="$(cygpath -w "$PWD/target/THIRD-PARTY-LICENSES.txt")" \
             -DOUT="$(cygpath -w "$PWD/dist/stellwerk-agent-setup-${{ matrix.name }}.exe")" \
             installer/windows/stellwerk-agent.nsi
       - if: matrix.ext == '.exe'
