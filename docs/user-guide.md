@@ -182,6 +182,8 @@ yet), *Update available*, *Offline for 3 days*, *Syncing · 72 %*, *Being set up
 | **Seen** | when it was last connected |
 | **System** | Linux, Windows, macOS or the app on a phone |
 
+The card of the server has its **Version** and the **Address** for the devices instead of the last three.
+
 A click on the card opens the device: its facts (status, last seen, fingerprint, Syncthing
 version), the agent update with the command for agents that cannot update themselves, and its
 folders with mode, path and progress. **Cards** and **List** at the top right switch to a denser

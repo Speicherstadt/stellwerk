@@ -150,14 +150,17 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-h-9 grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-3 border-t border-border py-2 pointer-coarse:min-h-11 pointer-coarse:py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px] leading-5">
+      <dd className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px] leading-5 pointer-coarse:gap-y-7">
         {children}
       </dd>
     </div>
   );
 }
 
-/** Above the card's link, so a tap does this and does not open the device. */
+/**
+ * Above the card's link, so a tap does this and does not open the device. For a finger 44 px high,
+ * reaching into the gap of the line (`Line`), which is wide enough for two of them.
+ */
 const ACTION =
   "relative z-10 cursor-pointer font-medium text-info-foreground underline-offset-4 hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline pointer-coarse:-my-3 pointer-coarse:py-3 dark:text-info-accent";
 
@@ -236,7 +239,7 @@ function AgentFact({
             {m.device_action_update_how()}
           </Link>
         ))}
-      <span className="basis-full text-xs text-muted-foreground empty:hidden" role="status">
+      <span className="basis-full text-xs text-muted-foreground empty:sr-only" role="status">
         {update.started && update.status()}
       </span>
     </>
@@ -260,7 +263,7 @@ function CardHead({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 pb-4">
+    <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 pb-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted">{icon}</span>
       <div className="flex min-w-0 flex-1 flex-col">
         {children}
@@ -277,7 +280,7 @@ function CardHead({
           {state.text}
         </span>
       </div>
-      {actions && <div className="relative z-10 -mt-2 -mr-2">{actions}</div>}
+      {actions}
     </div>
   );
 }
@@ -304,7 +307,7 @@ export function DeviceCard({
       <CardHead
         icon={<DeviceIcon kind={device.kind} className="size-5" />}
         state={state}
-        actions={<DeviceActions device={device} />}
+        actions={<DeviceActions device={device} inCard />}
       >
         <h2 id={id} className="flex min-w-0 text-base leading-6">
           <DeviceName device={device} stretch />
