@@ -12,6 +12,7 @@ use stellwerk_engine::files::Conflict;
 use stellwerk_engine::monitor::Snapshot;
 use stellwerk_protocol::messages::{ApplyError, Status};
 
+use crate::arrivals::{Arrival, Arrivals};
 use crate::browse::Jobs;
 use crate::ca::Ca;
 use crate::files::Conflicts;
@@ -19,6 +20,7 @@ use crate::folder_locks::FolderLocks;
 use crate::live::{DeviceLive, Live};
 use crate::model::{Config, Hub};
 use crate::phones;
+use crate::revision::advance;
 use crate::store::{NewDevice, Result, Store};
 use crate::waiting::{Decision, Place, Refused, Waiting, WaitingView};
 use crate::webhook::Webhook;
@@ -56,6 +58,7 @@ struct Inner {
     /// Whether agents without a code may wait for approval in the UI.
     lan_pairing: AtomicBool,
     waiting: Mutex<Waiting>,
+    arrivals: Mutex<Arrivals>,
     /// Syncthing IDs of removed computers the hub has yet to turn away.
     turned_away: Mutex<BTreeSet<String>>,
     /// Falsche Anmeldungen in Folge; gesperrt, solange ein Passwort geprüft wird, damit die
@@ -88,6 +91,7 @@ impl App {
                 ticks: watch::Sender::new(0),
                 lan_pairing: AtomicBool::new(false),
                 waiting: Mutex::default(),
+                arrivals: Mutex::default(),
                 turned_away: Mutex::default(),
                 login_failures: Arc::default(),
                 login_penalty: tokio::sync::Mutex::default(),
@@ -326,6 +330,15 @@ impl App {
         self.inner.lan_pairing.store(on, Ordering::Relaxed);
     }
 
+    /// Ein Platz für eine Verbindung, die noch kein gültiges Hello geschickt hat.
+    pub fn arrive(&self) -> Arrival {
+        lock(&self.inner.arrivals).join()
+    }
+
+    pub fn arrived(&self, ticket: u64) {
+        lock(&self.inner.arrivals).leave(ticket);
+    }
+
     /// Puts an agent without a code on the list for approval in the UI.
     pub fn wait_for_approval(&self, device: NewDevice, since: i64) -> Result<Place, Refused> {
         let place = lock(&self.inner.waiting).join(device, since)?;
@@ -367,28 +380,4 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Setzt die gemeldete Revision, aber nie zurück: Von zwei Änderungen, die sich überholen, kann die
-/// spätere ihre schon gemeldet haben. Sagt, ob sie neu ist.
-fn advance(reported: &mut u64, revision: u64) -> bool {
-    let newer = revision > *reported;
-    if newer {
-        *reported = revision;
-    }
-    newer
-}
-
-#[cfg(test)]
-mod tests {
-    use super::advance;
-
-    #[test]
-    fn the_reported_revision_never_goes_back() {
-        let mut reported = 78;
-        assert!(advance(&mut reported, 80));
-        assert!(!advance(&mut reported, 79), "overtaken by 80");
-        assert_eq!(reported, 80);
-        assert!(!advance(&mut reported, 80), "nothing new");
-    }
 }

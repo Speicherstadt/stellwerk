@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod browser;
+pub mod fake_agent;
 pub mod receiver;
 pub mod setup;
 

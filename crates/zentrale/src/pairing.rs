@@ -50,6 +50,32 @@ pub enum SignatureError {
     BadSignature,
 }
 
+/// Ein Feld im Hello ist zu lang.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the {field} in the hello is longer than {max} bytes")]
+pub struct TooLong {
+    field: &'static str,
+    max: usize,
+}
+
+/// Prüft die Längen dessen, was aus dem Hello in Datenbank und Oberfläche kommt.
+pub fn check_lengths(hello: &Hello) -> Result<(), TooLong> {
+    let fields = [
+        // Der Rechnername oder `--name`. Ein Name im DNS hat höchstens 255 Bytes (RFC 1035, 2.3.4).
+        ("name", hello.name.as_str(), 255),
+        // `std::env::consts::OS`; der längste Wert dort hat 10 Zeichen.
+        ("os", hello.os.as_str(), 32),
+        ("agent version", hello.agent_version.as_str(), 64),
+        ("Syncthing version", hello.syncthing_version.as_str(), 64),
+        // 52 Zeichen Base32 und 4 Prüfziffern in 8 Gruppen (Syncthing, lib/protocol/deviceid.go).
+        ("Syncthing ID", hello.syncthing_id.as_str(), 63),
+    ];
+    match fields.iter().find(|(_, text, max)| text.len() > *max) {
+        Some(&(field, _, max)) => Err(TooLong { field, max }),
+        None => Ok(()),
+    }
+}
+
 /// Checks that the hello was signed by the key it names, for this connection's nonce and with
 /// exactly the fields it carries ([`hello_payload`]).
 pub fn verify_hello(hello: &Hello, nonce: &str) -> Result<(), SignatureError> {
