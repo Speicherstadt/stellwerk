@@ -81,7 +81,7 @@ test("without a text only MIT gets the standard one, with the author", () => {
 
 test("a folder named like a license is not read as one", () => {
   const dir = pack({ name: "x", version: "1.0.0", license: "MIT" }, { LICENSE: "the text" });
-  mkdirSync(join(dir, "licenses"));
+  mkdirSync(join(dir, "third_party"));
   expect(library(dir).text).toBe("the text");
 });
 

@@ -69,8 +69,9 @@ export function styledBy(css, from) {
  */
 export function library(dir) {
   const { name, version, license = "unknown", author, repository } = manifest(dir);
-  const texts = readdirSync(dir)
-    .filter((file) => LICENSE_FILE.test(file))
+  const texts = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
+    .map((entry) => entry.name)
     .sort()
     .map((file) => readFileSync(join(dir, file), "utf8").trim());
   if (texts.length === 0) {
