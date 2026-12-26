@@ -7,8 +7,9 @@
 // Everything else (the other packages, the actions, the images) comes with the shared settings of
 // firsttris/workflows (renovate/default.json5): minor and patch updates once a month in one pull
 // request that merges itself when CI is green, majors on request in the dashboard.
-// Every action and shared workflow is pinned to a commit, with its version as a comment behind it: a
-// moved tag must not run with the rights of a release. Renovate raises both together and pins new ones.
+// Every action and shared workflow is pinned to a commit, with its version as a comment behind it: so
+// moving that tag changes nothing here. What a shared workflow uses itself can only be pinned in its
+// repository. Renovate raises both together and pins new ones.
 // Check with `bunx --package renovate renovate-config-validator .github/renovate.json5`.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -65,7 +66,8 @@
       enabled: false,
     },
     {
-      // These have no releases, only a branch or a tag that moves: no version, no age to wait for.
+      // These have no releases, only a branch or a tag that moves. They wait three days
+      // like the rest, counted from the newest commit.
       // Some of them publish the release, so a person looks at the changes. The shared settings turn
       // firsttris/workflows off, for the projects that follow its tag.
       matchManagers: ["github-actions", "custom.regex"],
@@ -74,7 +76,7 @@
       groupName: "shared workflows",
       groupSlug: "shared-workflows",
       prBodyNotes: [
-        "Pinned commits without a release. Before merging: read the changes between the two commits. `release.yml` and `bump.yml` do not run on pull requests: start **Actions → Release → Run workflow** on this branch if they changed (it publishes the image as `edge` only).",
+        "Pinned commits without a release. Before merging: read the changes between the two commits. `release.yml` and `bump.yml` do not run on pull requests: if they changed, start **Actions → Release → Run workflow** on `main` after the merge (it publishes the image as `edge` only). The GitHub release, closing issues and the version bump run only in a real release: for them reading the changes is the only check.",
       ],
       schedule: ["* 0-5 * * 1"],
       automerge: false,
