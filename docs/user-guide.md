@@ -423,8 +423,9 @@ a sign in the column of the side it concerns. An empty cell means: nothing is wr
 | ⧉ conflict copy | Two devices changed the file at the same time ([Conflicts](#conflicts)). |
 
 A directory shows its worst sign and how many files have it. Directories where only files are still
-to come start folded. A click on a file shows both versions (date, size, who changed it), which one
-is newer, and the reason. The page lists up to 5,000 files. While the device is offline, does not
+to come start folded. A click on a file says what is wrong with it and **what you can do**, then shows
+both versions (date, size, who changed it), which one is newer, and for an error the message of
+Syncthing. A failed file is tried again by itself, within about an hour. The page lists up to 5,000 files. While the device is offline, does not
 answer or has no current agent, a line at the top says so, and you see the server's view only: the
 device's own changes then show as ↓, and the line says how many it last reported.
 
