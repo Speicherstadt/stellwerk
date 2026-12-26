@@ -186,6 +186,17 @@ test("a new folder picks its device from a list inside the dialog", async ({ pag
   );
 });
 
+test("the ID of a waiting phone has the width of the screen, its buttons stand below", async ({
+  page,
+}) => {
+  await page.goto("/devices");
+  const waiting = page.getByRole("region", { name: "Wartende Geräte" });
+  const id = await waiting.getByText("Geräte-ID", { exact: false }).last().boundingBox();
+  const accept = await waiting.getByRole("button", { name: "Galaxy S25 annehmen" }).boundingBox();
+  expect(id?.width).toBeGreaterThan(200);
+  expect(accept?.y).toBeGreaterThanOrEqual((id?.y ?? 0) + (id?.height ?? 0));
+});
+
 test("device cards stack in one column", async ({ page }) => {
   await page.goto("/devices");
   const cards = page.getByRole("list", { name: "Geräteliste" }).getByRole("region");
