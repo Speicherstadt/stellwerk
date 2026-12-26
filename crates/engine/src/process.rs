@@ -154,7 +154,8 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
 
     // Eine vorhandene kann auf einer anderen Adresse lauschen als `options`.
     let written = std::fs::read_to_string(&config).map_err(io_at(&config))?;
-    let gui = format!("http://127.0.0.1:{}", api_port(&written, free_port)?);
+    let taken = listen_ports(&written, &options.listen_address);
+    let gui = format!("http://127.0.0.1:{}", api_port(&taken, free_port)?);
     let api_key = random_key();
     let (output, log) = output_log::start(home)?;
     let errors = output.try_clone().map_err(io_at(home))?;
@@ -355,20 +356,27 @@ pub fn free_port() -> Result<u16> {
     }
 }
 
-/// Ein freier Port für die API, auf dem Syncthing laut seiner `config.xml` nicht schon
-/// Verbindungen annimmt: Es öffnet beide, und am zweiten scheitert der Start.
-fn api_port(config: &str, mut free: impl FnMut() -> Result<u16>) -> Result<u16> {
-    let taken: Vec<u16> = config
-        .split("<listenAddress>")
-        .skip(1)
-        .filter_map(|rest| rest.split_once('<')?.0.rsplit_once(':')?.1.parse().ok())
-        .collect();
+/// Ein freier Port für die API, auf dem Syncthing nicht schon Verbindungen annimmt: Es öffnet
+/// beide, und am zweiten scheitert der Start.
+fn api_port(taken: &[u16], mut free: impl FnMut() -> Result<u16>) -> Result<u16> {
     loop {
         let port = free()?;
         if !taken.contains(&port) {
             return Ok(port);
         }
     }
+}
+
+/// Die Ports, auf denen Syncthing laut seiner `config.xml` lauscht, und der aus den Optionen, auf
+/// den [`Instance::listen_on`] gleich danach wechseln kann.
+fn listen_ports(config: &str, wanted: &str) -> Vec<u16> {
+    config
+        .split("<listenAddress>")
+        .skip(1)
+        .filter_map(|rest| Some(rest.split_once('<')?.0))
+        .chain([wanted])
+        .filter_map(|address| address.rsplit_once(':')?.1.parse().ok())
+        .collect()
 }
 
 fn random_key() -> String {

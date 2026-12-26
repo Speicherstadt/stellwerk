@@ -24,13 +24,13 @@ fn the_api_never_gets_the_port_syncthing_listens_on() {
         <listenAddress>quic://0.0.0.0:41001</listenAddress>
         <listenAddress>default</listenAddress>
     </options>";
-    let mut offered = [41000, 41001, 41000, 41002].into_iter();
-    let port = api_port(config, || Ok(offered.next().unwrap()));
-    assert_eq!(port.unwrap(), 41002);
+    let taken = listen_ports(config, "tcp://0.0.0.0:41002");
+    assert_eq!(taken, [41000, 41001, 41002]);
     let fresh = seed_config("tcp://127.0.0.1:41000", false);
-    let mut offered = [41000, 41001].into_iter();
-    let port = api_port(&fresh, || Ok(offered.next().unwrap()));
-    assert_eq!(port.unwrap(), 41001);
+    assert_eq!(listen_ports(&fresh, "default"), [41000]);
+    let mut offered = [41000, 41001, 41002, 41003].into_iter();
+    let port = api_port(&taken, || Ok(offered.next().unwrap()));
+    assert_eq!(port.unwrap(), 41003);
 }
 
 /// Der Dienst kann stoppen, bevor jemand auf das Ende wartet: Wer das Signal erst beim ersten
