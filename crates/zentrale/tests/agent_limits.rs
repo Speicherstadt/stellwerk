@@ -230,3 +230,111 @@ async fn connected_agents_take_no_place_from_those_without_a_hello() {
     }
     assert!(!ended(&mut slow, Duration::from_millis(500)).await);
 }
+
+/// Schon der Frame-Kopf muss reichen. Die Nutzdaten kommen nie.
+#[tokio::test]
+async fn before_welcome_an_oversized_frame_header_ends_the_session() {
+    use tokio::io::AsyncWriteExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    app.set_lan_pairing(true);
+    for waiting in [false, true] {
+        let mut agent = if waiting {
+            let (agent, reply) = answer(addr, laptop_hello()).await;
+            assert!(matches!(reply, ServerMessage::Waiting { .. }));
+            agent
+        } else {
+            FakeAgent::open(addr).await.0
+        };
+        // RFC 6455 §5.2: maskierter Text, Länge 0x1001, vier Byte Maske.
+        let header = [0x81, 0xfe, 0x10, 0x01, 1, 2, 3, 4];
+        agent.0.get_mut().write_all(&header).await.unwrap();
+        assert!(
+            ended(&mut agent, Duration::from_secs(3)).await,
+            "waiting={waiting}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn before_hello_fragments_share_one_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_app, addr) = serve(dir.path()).await;
+    let (mut agent, _) = FakeAgent::open(addr).await;
+    for (kind, bytes) in [(Data::Text, 4096), (Data::Continue, 1)] {
+        let frame = Frame::message(" ".repeat(bytes), OpCode::Data(kind), false);
+        agent.0.send(Message::Frame(frame)).await.unwrap();
+    }
+    assert!(ended(&mut agent, Duration::from_secs(3)).await);
+}
+
+/// Ein gültiges Hello darf die Grenze genau ausschöpfen, auch in zwei Frames.
+#[tokio::test]
+async fn a_fragmented_hello_of_exactly_four_kib_passes() {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+    use common::fake_agent::key;
+    use ed25519_dalek::Signer;
+    use stellwerk_protocol::messages::hello_payload;
+
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    add_laptop(&app).await;
+    let (mut agent, nonce) = FakeAgent::open(addr).await;
+    let mut hello = laptop_hello();
+    hello.signature = STANDARD.encode(key().sign(&hello_payload(&nonce, &hello)).to_bytes());
+    let json = serde_json::to_string(&AgentMessage::Hello(hello)).unwrap();
+    let padded = format!("{json:4096}");
+    for (kind, part, last) in [
+        (Data::Text, &padded[..128], false),
+        (Data::Continue, &padded[128..], true),
+    ] {
+        let frame = Frame::message(part.to_owned(), OpCode::Data(kind), last);
+        agent.0.send(Message::Frame(frame)).await.unwrap();
+    }
+    assert!(matches!(
+        agent.receive().await,
+        ServerMessage::Welcome { .. }
+    ));
+    agent.close().await;
+}
+
+/// Bei Rückstau darf eine große Nachricht weder die Sitzung beenden noch doppelt ankommen.
+#[tokio::test]
+async fn large_messages_to_a_slow_reader_arrive_once_and_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    let device = add_laptop(&app).await;
+    let mut agent = FakeAgent::connect(addr).await;
+    for n in 0..5 {
+        let (app, device) = (app.clone(), device.clone());
+        tokio::spawn(async move {
+            let _ = app
+                .browse(&device, format!("/{n}{}", "x".repeat(6 << 20)))
+                .await;
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let read = async {
+        let mut got = vec![];
+        while got.len() < 5 {
+            let message = agent.0.next().await.expect("session ended").unwrap();
+            if let Message::Text(text) = message
+                && let ServerMessage::Browse { path, .. } = serde_json::from_str(&text).unwrap()
+            {
+                assert_eq!(path.len(), 2 + (6 << 20));
+                got.push(path.as_bytes()[1] - b'0');
+            }
+        }
+        // Eine doppelt gesendete Nachricht käme hinter der letzten
+        let more = tokio::time::timeout(Duration::from_secs(1), agent.0.next()).await;
+        assert!(!matches!(more, Ok(Some(Ok(Message::Text(text)))) if text.len() > 1 << 20));
+        got
+    };
+    let got = tokio::time::timeout(Duration::from_secs(30), read)
+        .await
+        .expect("all messages in time");
+    assert_eq!(got, [0, 1, 2, 3, 4]);
+}

@@ -11,8 +11,8 @@ use tokio::sync::oneshot;
 
 /// So viele Verbindungen ohne gültiges Hello bleiben zugleich offen. Braucht das Hello 50 ms,
 /// verdrängt einen Agenten erst, wer rund 2.500 Verbindungen je Sekunde öffnet. Mehr Plätze
-/// hielten eine größere Flut aus, ließen Unbekannte aber auch mehr Speicher belegen: Jede darf
-/// eine Nachricht bis `MAX_MESSAGE_SIZE` anfangen, zusammen 2 GiB, in mehreren Frames fast 5.
+/// hielten eine größere Flut aus, aber auch mehr offene Dateien. Speicher kostet jede wenig: Bis
+/// zum Welcome gelten 4 KiB je Nachricht (`agents/socket.rs`).
 const MAX_ARRIVALS: usize = 128;
 
 /// Ein Platz: die Nummer, um ihn wieder abzugeben, und das Ende, sobald eine neuere Verbindung

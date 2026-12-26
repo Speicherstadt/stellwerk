@@ -174,17 +174,20 @@ Anyone who reaches the web port can open `/api/agent/ws`, so what arrives there 
 |---|---|---|
 | connections without a valid, signed hello | 128 at once | the oldest is closed, so connections that just stay open don't keep a paired device out |
 | time to send that hello | 30 seconds | the connection is rejected |
-| one message | 16 MiB | the session ends |
+| one incoming message before welcome, including while waiting for approval | 4 KiB | the connection closes |
+| one incoming message after welcome | 16 MiB | the session ends |
 | device name in the hello | 255 bytes | the hello is rejected, and the device doesn't show up as waiting |
 | operating system | 32 bytes | same |
 | agent and Syncthing version | 64 bytes each | same |
 | Syncthing device ID | 63 bytes | same |
 
+Both message size limits apply to the whole message, even if it arrives in fragments. The server
+checks the size of each frame before reserving space for its payload.
+
 There is no rate limit per address. Whoever opens about 128 new connections within one round trip of
 a device (2,500 per second at 50 ms, 640 at 200 ms) can still push it out while it signs in, and a
-single computer can do that. 128 connections that each send most of a large message can also tie up
-several GiB of memory, for 30 seconds each and for as long as someone keeps opening new ones. Behind
-a reverse proxy the server only sees the proxy's address: set a limit there if the port is public.
+single computer can do that. Behind a reverse proxy the server only sees the proxy's address.
+Set a limit at the proxy if the port is public.
 
 ## On the devices { #auf-den-geraten }
 
