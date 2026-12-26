@@ -299,3 +299,42 @@ async fn a_fragmented_hello_of_exactly_four_kib_passes() {
     ));
     agent.close().await;
 }
+
+/// Bei Rückstau darf eine große Nachricht weder die Sitzung beenden noch doppelt ankommen.
+#[tokio::test]
+async fn large_messages_to_a_slow_reader_arrive_once_and_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, addr) = serve(dir.path()).await;
+    let device = add_laptop(&app).await;
+    let mut agent = FakeAgent::connect(addr).await;
+    for n in 0..5 {
+        let (app, device) = (app.clone(), device.clone());
+        tokio::spawn(async move {
+            let _ = app
+                .browse(&device, format!("/{n}{}", "x".repeat(6 << 20)))
+                .await;
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let read = async {
+        let mut got = vec![];
+        while got.len() < 5 {
+            let message = agent.0.next().await.expect("session ended").unwrap();
+            if let Message::Text(text) = message
+                && let ServerMessage::Browse { path, .. } = serde_json::from_str(&text).unwrap()
+            {
+                assert_eq!(path.len(), 2 + (6 << 20));
+                got.push(path.as_bytes()[1] - b'0');
+            }
+        }
+        // Eine doppelt gesendete Nachricht käme hinter der letzten
+        let more = tokio::time::timeout(Duration::from_secs(1), agent.0.next()).await;
+        assert!(!matches!(more, Ok(Some(Ok(Message::Text(text)))) if text.len() > 1 << 20));
+        got
+    };
+    let got = tokio::time::timeout(Duration::from_secs(30), read)
+        .await
+        .expect("all messages in time");
+    assert_eq!(got, [0, 1, 2, 3, 4]);
+}
