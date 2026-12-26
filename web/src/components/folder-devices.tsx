@@ -157,9 +157,19 @@ function DeviceFact({
 }
 
 /** What cannot be changed here: plain text where the others have a field, starting level with it. */
-function Fixed({ children, className }: { children: ReactNode; className?: string }) {
+function Fixed({
+  label,
+  children,
+  className,
+}: {
+  /** What it is, read out where a field would have a label. */
+  label?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <span className={cn("min-w-0 text-sm text-muted-foreground @3xl:px-3", className)}>
+      {label && <span className="sr-only">{label}: </span>}
       {children}
     </span>
   );
@@ -189,8 +199,11 @@ function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
   return (
     <div className={cn(GRID, ROW)}>
       <DeviceFact kind="server" name={m.server()} online text={m.devices_online()} />
-      <Fixed>{m.folder_hub_mode()}</Fixed>
-      <Fixed className="font-mono break-all">{`folders/${folder.syncthingFolderId}`}</Fixed>
+      <Fixed label={m.folder_mode_for({ device: m.server() })}>{m.folder_hub_mode()}</Fixed>
+      <Fixed
+        label={m.folder_path_for({ device: m.server() })}
+        className="font-mono break-all"
+      >{`folders/${folder.syncthingFolderId}`}</Fixed>
       <Status text={hubStatus(live, folder.id)} failed={hub && failure(hub) !== undefined}>
         {size && <span className="text-xs leading-5 text-muted-foreground">{size}</span>}
       </Status>
