@@ -3,16 +3,18 @@
 //! in the UI (LAN pairing).
 
 mod heartbeat;
+mod socket;
 
 use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{State, WebSocketUpgrade};
+use axum::extract::{Request, State};
 use axum::response::Response;
+use socket::WebSocket;
 use stellwerk_engine::device_id::canonical;
 use stellwerk_protocol::messages::{AgentMessage, Hello, ServerMessage};
+use tungstenite::Message;
 
 use heartbeat::Heartbeat;
 
@@ -29,16 +31,8 @@ use crate::waiting::{Decision, Refused};
 const HELLO_TIMEOUT: Duration = Duration::from_secs(30);
 /// Wie lange eine Abweisung dauern darf: Wer nicht liest, hielte sonst die Verbindung offen.
 const REJECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// Reicht für eine Auflistung mit 20.000 Unterordnern. Mehr kam auch vorher nicht an: Ein Agent
-/// schickt jede Nachricht in einem Frame, und tungstenite nimmt keinen größeren.
-const MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
-
-pub async fn ws(State(app): State<App>, upgrade: WebSocketUpgrade) -> Response {
-    upgrade
-        .max_message_size(MAX_MESSAGE_SIZE)
-        // Schon der Kopf eines Frames reserviert den Speicher für den ganzen Frame.
-        .max_frame_size(MAX_MESSAGE_SIZE)
-        .on_upgrade(move |socket| session(app, socket))
+pub async fn ws(State(app): State<App>, request: Request) -> Response {
+    socket::upgrade(request, app)
 }
 
 async fn session(app: App, mut socket: WebSocket) {
@@ -77,6 +71,7 @@ async fn session(app: App, mut socket: WebSocket) {
         device: device.id.clone(),
     };
     if send(&mut socket, &welcome).await.is_ok() {
+        socket.admitted();
         serve(&app, &device.id, &mut socket, browse_jobs).await;
     }
     if !app.set_offline(&device.id, connection) {
@@ -318,7 +313,7 @@ async fn reject(socket: &mut WebSocket, reason: &str) {
     let _ = tokio::time::timeout(REJECT_TIMEOUT, say).await;
 }
 
-async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axum::Error> {
+async fn send(socket: &mut WebSocket, message: &ServerMessage) -> tungstenite::Result<()> {
     let text = serde_json::to_string(message).expect("messages serialize");
     socket.send(Message::Text(text.into())).await
 }
@@ -326,7 +321,7 @@ async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axu
 /// The next agent message; `None` when the socket is closed or broken.
 async fn receive(socket: &mut WebSocket) -> Option<AgentMessage> {
     loop {
-        if let Some(message) = read(socket.recv().await?)? {
+        if let Some(message) = read(socket.recv().await)? {
             return Some(message);
         }
     }
@@ -335,13 +330,13 @@ async fn receive(socket: &mut WebSocket) -> Option<AgentMessage> {
 /// Like [`receive`], and pings the agent meanwhile; `None` also when nothing arrived for
 /// [`heartbeat::SILENCE_LIMIT`]. Without this a silently dropped link (suspend, NAT timeout, Wi-Fi roam)
 /// would keep the device "online" until the OS gives up on the TCP connection, hours later.
-/// Agents answer pings by themselves (tokio-tungstenite replies with a pong while reading).
+/// Agents answer pings by themselves (tungstenite replies with a pong while reading).
 async fn receive_alive(socket: &mut WebSocket, heartbeat: &mut Heartbeat) -> Option<AgentMessage> {
     loop {
         tokio::select! {
             frame = socket.recv() => {
                 heartbeat.heard();
-                if let Some(message) = read(frame?)? {
+                if let Some(message) = read(frame)? {
                     return Some(message);
                 }
             }
@@ -359,7 +354,7 @@ async fn receive_alive(socket: &mut WebSocket, heartbeat: &mut Heartbeat) -> Opt
 /// What one frame says: `None` when the socket closed or broke, `Some(None)` for a frame
 /// without a message. Unreadable messages are logged and skipped, so a newer agent does not
 /// break an older Zentrale.
-fn read(frame: Result<Message, axum::Error>) -> Option<Option<AgentMessage>> {
+fn read(frame: tungstenite::Result<Message>) -> Option<Option<AgentMessage>> {
     match frame {
         Ok(Message::Text(text)) => match serde_json::from_str(&text) {
             Ok(message) => Some(Some(message)),

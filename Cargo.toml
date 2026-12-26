@@ -25,6 +25,8 @@ flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 mdns-sd = "0.22"
 hostname = "0.4"
+hyper = "1"
+hyper-util = { version = "0.1", features = ["tokio"] }
 # Die Zeitzone des Servers wie Syncthing (TZ, /etc/localtime, tzdb): TZif mit POSIX-Regeln selbst zu lesen wäre heikler eigener Code.
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 rand = "0.10"
@@ -48,6 +50,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "ti
 tower = { version = "0.5", features = ["util"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+tungstenite = "0.30"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
