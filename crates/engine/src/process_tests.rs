@@ -19,10 +19,18 @@ fn free_ports_are_never_the_standard_ones() {
 /// Beide Ports sind frei, bis Syncthing sie öffnet; derselbe zweimal hieße, dass es nicht startet.
 #[test]
 fn the_api_never_gets_the_port_syncthing_listens_on() {
-    let mut offered = [41000, 41000, 41001].into_iter();
-    let port = api_port("tcp://127.0.0.1:41000", || Ok(offered.next().unwrap()));
+    let config = "<options>
+        <listenAddress>tcp://127.0.0.1:41000</listenAddress>
+        <listenAddress>quic://0.0.0.0:41001</listenAddress>
+        <listenAddress>default</listenAddress>
+    </options>";
+    let mut offered = [41000, 41001, 41000, 41002].into_iter();
+    let port = api_port(config, || Ok(offered.next().unwrap()));
+    assert_eq!(port.unwrap(), 41002);
+    let fresh = seed_config("tcp://127.0.0.1:41000", false);
+    let mut offered = [41000, 41001].into_iter();
+    let port = api_port(&fresh, || Ok(offered.next().unwrap()));
     assert_eq!(port.unwrap(), 41001);
-    assert_eq!(api_port("default", || Ok(41000)).unwrap(), 41000);
 }
 
 /// Der Dienst kann stoppen, bevor jemand auf das Ende wartet: Wer das Signal erst beim ersten

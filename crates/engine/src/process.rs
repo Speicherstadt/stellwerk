@@ -152,10 +152,9 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
         write_atomically(&config, xml.as_bytes(), false)?;
     }
 
-    let gui = format!(
-        "http://127.0.0.1:{}",
-        api_port(&options.listen_address, free_port)?
-    );
+    // Eine vorhandene kann auf einer anderen Adresse lauschen als `options`.
+    let written = std::fs::read_to_string(&config).map_err(io_at(&config))?;
+    let gui = format!("http://127.0.0.1:{}", api_port(&written, free_port)?);
     let api_key = random_key();
     let (output, log) = output_log::start(home)?;
     let errors = output.try_clone().map_err(io_at(home))?;
@@ -356,15 +355,17 @@ pub fn free_port() -> Result<u16> {
     }
 }
 
-/// A port for the API that Syncthing does not already listen on for its peers: both are free
-/// until it opens them, so the OS may offer the same one twice.
-fn api_port(listen_address: &str, mut pick: impl FnMut() -> Result<u16>) -> Result<u16> {
-    let peers = listen_address
-        .rsplit_once(':')
-        .and_then(|(_, port)| port.parse::<u16>().ok());
+/// Ein freier Port für die API, auf dem Syncthing laut seiner `config.xml` nicht schon
+/// Verbindungen annimmt: Es öffnet beide, und am zweiten scheitert der Start.
+fn api_port(config: &str, mut free: impl FnMut() -> Result<u16>) -> Result<u16> {
+    let taken: Vec<u16> = config
+        .split("<listenAddress>")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('<')?.0.rsplit_once(':')?.1.parse().ok())
+        .collect();
     loop {
-        let port = pick()?;
-        if Some(port) != peers {
+        let port = free()?;
+        if !taken.contains(&port) {
             return Ok(port);
         }
     }
