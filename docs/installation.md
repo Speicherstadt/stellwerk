@@ -282,10 +282,3 @@ docker compose exec -T stellwerk stellwerk set-password <<< 'new password'
 ```
 
 It signs out every session.
-
-## Moved to other pages { #moved }
-
-- <a id="agent-on-a-device"></a>**Agent on a device**, by hand, Windows installer: [Install the agent](agent.md#agent-on-a-device).
-- <a id="updating"></a>**Updating** server, agents and Syncthing: [Update Stellwerk](updating.md#updating).
-- <a id="going-back"></a>**Going back** to an older version: [Going back](updating.md#going-back).
-- <a id="sichern-und-wiederherstellen"></a>**Backup and restore:** [Back up and restore](backup.md#sichern-und-wiederherstellen).
