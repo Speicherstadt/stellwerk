@@ -7,7 +7,7 @@ description: >-
 
 # Troubleshooting
 
-Find your problem below. Jump to: [Pairing](#koppeln) · [Syncing](#abgleich) · [Server doesn't start](#zentrale) · [Logs](#wo-die-logs-liegen)
+Find your problem below. Jump to: [Pairing](#koppeln) · [Syncing](#abgleich) · [Server, login and password](#zentrale) · [Logs](#wo-die-logs-liegen)
 
 ## Pairing { #koppeln }
 
@@ -201,12 +201,12 @@ The hub's index knows files that are not in `folders/` in the data directory. No
     1. Make sure that **every** drive for the hub's folders is mounted.
     2. Stop the server, delete everything in `hub/` except `cert.pem` and `key.pem`, and start it. With Docker Compose:
 
-```bash
-docker compose stop stellwerk
-docker run --rm -v stellwerk_stellwerk:/data alpine \
-  find /data/hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +
-docker compose start stellwerk
-```
+        ```bash
+        docker compose stop stellwerk
+        docker run --rm -v stellwerk_stellwerk:/data alpine \
+          find /data/hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +
+        docker compose start stellwerk
+        ```
 
 - The log says that only the marker `.stfolder` is missing and files are there: check that the files are
   complete, then follow the same steps. The hub creates the marker again.

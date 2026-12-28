@@ -13,6 +13,7 @@ Who gets into the web UI, the API and the agents' connection, and what stops eve
 
 - **One admin,** with a password stored as an **argon2id** hash. It is only set on the server (`stellwerk set-password`), never over the web.
 - **Use a long password.** There is no lockout. If the login is public, consider restricting it in the proxy, e.g. only from your VPN.
+- **No limit per sender:** Stellwerk doesn't slow down each sender separately; set such a limit at the proxy.
 - **Every answer carries security headers,** with or without a proxy (below). HSTS is up to the proxy that terminates TLS.
 
 ??? note "Which security headers"
@@ -65,7 +66,7 @@ The UI's WebSocket (`/api/ws`) checks the session before every update and closes
 ### What a scope allows { #scopes }
 
 - **Read** sees the overview, status, activity, leftovers on the server and folders on the devices. **Manage** also creates and renames folders, sets ignore patterns and applies shares.
-- **No token** can remove or block devices, pair, delete folders or leftovers, handle conflicts or versions, or manage tokens (`403`). So a leaked token can't let a device in or thin out history.
+- **No token** can remove or block devices, pair, delete folders or leftovers, handle conflicts or versions, or manage tokens (`403`). So a leaked token can't let a device in, throw one out or thin out the history.
 - Changes to versions include how long the hub keeps them: shorter deletes old ones, off keeps no new ones.
 - Every change a token makes to folders and shares is logged with its name. Read tokens see these names too.
 
@@ -109,7 +110,9 @@ A device without a code only waits. The UI shows its key's **fingerprint** (the 
 
 !!! warning "Approve only if both match"
 
-    Otherwise someone else on the network could pose as your device. `--lan-pairing false` turns this off.
+    Otherwise someone else on the network could pose as your device.
+
+`--lan-pairing false` turns pairing without a code off.
 
 ### Blocking and removing { #blocking }
 

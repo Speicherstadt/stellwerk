@@ -23,13 +23,13 @@ Stellwerk is a central web UI for Syncthing on your own server: pair a device on
 
     ---
 
-    Docker, Podman or binary, HTTPS, firewall
+    Docker, Podman or binary, HTTPS, firewall · [Hosted](hosted.md)
 
 - :material-monitor:{ .lg .middle } **[Install the agent](agent.md)**
 
     ---
 
-    Linux, macOS, Windows · [Android phone](android.md) · [Hosted](hosted.md)
+    Linux, macOS, Windows · [Android phone](android.md)
 
 </div>
 
@@ -71,7 +71,7 @@ Stellwerk is a central web UI for Syncthing on your own server: pair a device on
 
     ---
 
-    Pairing, syncing or the server fails; logs
+    Pairing, syncing or server fails; logs · [Reference](reference.md)
 
 </div>
 
@@ -95,7 +95,7 @@ Stellwerk is a central web UI for Syncthing on your own server: pair a device on
 
     ---
 
-    Who can do what · [Login, tokens, pairing](access.md) · [Reference](reference.md)
+    Who can do what · [Login, tokens, pairing](access.md)
 
 </div>
 
@@ -122,8 +122,6 @@ Stellwerk is a central web UI for Syncthing on your own server: pair a device on
     Report a bug or send a pull request
 
 </div>
-
-![Stellwerk overview: a matrix of folders and devices with the server's column, live status and a draft of two changes](screenshot.png)
 
 ## How it works in one minute { #so-funktioniert-es-in-einer-minute }
 

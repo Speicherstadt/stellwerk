@@ -58,7 +58,7 @@ On Linux and macOS the service manager ends both. A foreground agent that was ki
 
 - One time limit covers the whole update, below the server's; requests run one after the other.
 - The old program stays beside the new one; `update.json` records versions and starts.
-- Five own failures, without running five minutes or one after `welcome`, restore it. An unreachable server or a stop doesn't count.
+- A new version that ends on its own five times in a row is replaced by the old one. Each time, it ran neither five minutes nor a minute past `welcome`. An unreachable server or a stop doesn't count.
 - No way back across Syncthing versions. After going back it updates only when asked, so there is no loop.
 
 ## Status and tray { #status-tray }

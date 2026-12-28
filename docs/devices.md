@@ -14,7 +14,7 @@ Pair a computer once, then see its state, update its agent or block it from one 
 ![The pairing dialog with the command for the agent and a one-time code](screenshot-pairing.png)
 
 1. Click **Pair device** (also in the overview) and choose the device's operating system.
-2. Copy the command and run it on the device in a terminal, as your normal user.
+2. Copy the command and run it on the device in a terminal, as your normal user. It contains a **one-time code**, valid for 15 minutes and once. On Windows the dialog shows a PowerShell command instead.
 
     ```bash
     curl -fsSL https://github.com/Speicherstadt/stellwerk/releases/download/vX.Y.Z/install.sh | sh -s -- https://sync.example.org K7Q2-MX9P-41TZ
@@ -24,11 +24,11 @@ Pair a computer once, then see its state, update its agent or block it from one 
 4. Answer **Which folders should it get?** The chosen folders are shared in mode Both.
 5. For each folder, pick the place with the folder button, or leave it empty for `~/Stellwerk/<folder name>`.
 
-The command downloads the agent, pairs it and starts it. Its **one-time code** is valid for 15 minutes and works once. If it expires, the dialog offers **Create a new code**.
+The command downloads the agent, pairs it and starts it. If the code expires, the dialog offers **Create a new code**.
 
 **Later** closes the dialog; the device is paired anyway and shows up in the list.
 
-- **Windows:** the command is for PowerShell. The [installer](agent.md#windows-installer) also asks for the address and code.
+- **Windows:** the [installer](agent.md#windows-installer) also asks for the address and code.
 - **By hand:** **Install the agent by hand** links to the [manual steps](agent.md#by-hand).
 
 ## Pairing without a code on the LAN { #waiting-devices }

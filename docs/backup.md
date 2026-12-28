@@ -104,17 +104,11 @@ The admin password, API tokens and blocked or removed devices are as they were i
 1. [Set a new password](installation.md#das-admin-passwort-zurucksetzen), which also revokes every token.
 2. Block or remove those devices again.
 
-??? note "The hub's identity was missing"
-
-    The hub gets a new device ID. The server passes it to every agent with the next desired state, so they follow without pairing again. Android phones have no agent and keep the old ID: remove them in the UI and [add them again](android.md#android-phone).
+**Was the hub's identity missing in the backup?** The hub gets a new device ID, and agents follow with the next desired state. Android phones keep the old ID: remove them in the UI and [add them again](android.md#android-phone).
 
 ## If you copied the whole data directory { #whole-copy }
 
-This applies to a copy made while the server was stopped, or a backup made as this page described up to v0.5.0. Take only these parts from it:
-
-- `stellwerk.db`, with `stellwerk.db-wal` if it is there
-- `hub/cert.pem` and `hub/key.pem`
-- the `.stversions` directories in `folders/`
+This applies to a copy made while the server was stopped, or a backup made as this page described up to v0.5.0.
 
 !!! danger "Never put back the old index or the old files, not even together"
 
@@ -122,14 +116,20 @@ This applies to a copy made while the server was stopped, or a backup made as th
 
 The one exception for the files is a folder whose files no device has any more. Check that first, also on devices that are switched off.
 
-## Move to another server { #moving }
+Take only these parts from the copy:
 
-1. Make a backup, then stop the old server for good.
-2. [Restore](#restore) on the new one and point the DNS name at it.
+- `stellwerk.db`, with `stellwerk.db-wal` if it is there
+- `hub/cert.pem` and `hub/key.pem`
+- the `.stversions` directories in `folders/`
+
+## Move to another server { #moving }
 
 !!! warning "Never run two servers with the same hub identity"
 
-    That is why the old server is stopped for good.
+    So stop the old server for good.
+
+1. Make a backup, then stop the old server.
+2. [Restore](#restore) on the new one and point the DNS name at it.
 
 - **New hub address:** set the new `STELLWERK_HUB_ADDRESS`; the agents get it with their next desired state.
 - **New web address:** the agents keep the old one from `agent.json`. Pair them again, or change `server` there and restart the agent.

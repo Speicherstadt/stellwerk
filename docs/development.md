@@ -71,7 +71,7 @@ cargo run -p stellwerk-agent -- --data-dir /tmp/stw/agent join --server http://1
 cargo run -p stellwerk-agent -- --data-dir /tmp/stw/agent run --name dev-agent
 ```
 
-`bun run dev` runs the server and the Vite dev server side by side (`dev:server`, `dev:web` in `package.json`), each line prefixed with its name (server on 8080, hub on 22101). If one fails, the other stops; Ctrl+C and Ctrl+Z reach both, `fg` resumes them.
+`bun run dev` runs the server and the Vite dev server side by side (`dev:server`, `dev:web` in `package.json`), each line prefixed with its name (server on 8080, hub on 22101, `--lan-pairing false`). If one fails, the other stops; Ctrl+C and Ctrl+Z reach both, `fg` resumes them.
 
 Two agents on one machine need two data directories. Never start a test Syncthing on 8384 or
 22000, and never touch a Syncthing you didn't start yourself.
@@ -108,14 +108,9 @@ Colours, radii and fonts come from [`@firsttris/design`](https://github.com/firs
 
 ## API contract and integration tests { #api-contract }
 
-The API's answers are declared twice, in Rust and in `web/src/api/types.ts`. `contract_tests.rs` in `crates/zentrale/src/api/` compares filled answers with `web/src/api/contract.json`; `contract.test.ts` reads it with the UI's schemas.
+The API's answers are declared twice, in Rust and in `web/src/api/types.ts`. `contract_tests.rs` in `crates/zentrale/src/api/` compares filled answers with `web/src/api/contract.json`; `contract.test.ts` reads it with the UI's schemas and fails on a field they do not know.
 
-After an API change, run `UPDATE_CONTRACT=1 cargo test -p stellwerk-zentrale contract`. The plain list of Proton prefixes and the device search are not covered.
-
-The API's answers are declared twice, in Rust and in `web/src/api/types.ts`. `contract_tests.rs` in
-`crates/zentrale/src/api/` fills the answers once (all but the plain list of Proton prefixes and the search on a device, which the UI does not use) and compares it with `web/src/api/contract.json`;
-`contract.test.ts` beside that file reads it with the UI's schemas and fails on a field they do not
-know. After a change of the API, run `UPDATE_CONTRACT=1 cargo test -p stellwerk-zentrale contract`.
+After an API change, run `UPDATE_CONTRACT=1 cargo test -p stellwerk-zentrale contract`. The plain list of Proton prefixes and the device search are not covered; the UI does not use them.
 
 The integration tests are the roadmap's milestones:
 
@@ -145,7 +140,7 @@ discovery, no relays.
 | `bump.yml` | by hand | bumps the version and tags it, which starts `release.yml` |
 | `release.yml` | tag `vX.Y.Z`, or by hand | CI, agents, GitHub release, image; closes `Umgesetzt` issues |
 
-A pull request runs only the jobs it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust, unless it is `contract.json`, and one only in `crates/` skips the UI checks.
+A pull request runs only the jobs it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust, unless it is `contract.json`, and one only in `crates/` skips the UI checks. The image is built only if a file it needs beyond the code changed, e.g. `docker/`, a lockfile, a `package.json`, `e2e/real` or `ci.yml`.
 
 The reusable parts (bump, “tested on main”, Docker release, screenshots) come from
 [firsttris/workflows](https://github.com/firsttris/workflows).
@@ -171,7 +166,7 @@ Renovate raises third-party actions monthly, shared workflows in a separate pull
 
 1. **Actions → Bump version → patch/minor/major.** It sets the version in `Cargo.toml`, `web/package.json` and `e2e/package.json`, commits and tags `vX.Y.Z`.
 2. **The tag starts `release.yml`.** It runs CI only if `main` wasn't green for the commit before.
-3. **Agents first, then the image:** the GitHub release gets agents, installer, scripts and `SHA256SUMS`. So `latest` never points to a version without agents.
+3. **Publishing** needs green checks, too. Agents come first, then the image: the GitHub release gets agents, installer, scripts and `SHA256SUMS`. So `latest` never points to a version without agents.
 
 The image goes to `tristanteu/stellwerk` and `ghcr.io/speicherstadt/stellwerk` for `linux/amd64` and `linux/arm64`, tagged `x.y.z`, `x.y`, `latest`. Started by hand on `main`, `release.yml` publishes only `edge`, a dry run.
 

@@ -22,6 +22,11 @@ internet, read the [Installation](installation.md) afterwards for TLS, then set 
 
 ## 1. Start the server { #1-die-zentrale-starten }
 
+!!! warning "Port 8080 has no TLS"
+    Port 8080 without TLS is fine for a first try on your own network. Before you open it to the
+    internet, put a reverse proxy with HTTPS in front of it: the password and the devices' sign-in
+    go through this port. See [Reverse proxy](installation.md#reverse-proxy-and-tls).
+
 On the server, create a `compose.yaml` in a new directory. Replace `nas.local` with the name or
 IP address at which your devices reach the server:
 
@@ -50,14 +55,9 @@ Open `http://nas.local:8080` and log in with this password. The overview shows
 **Getting started**, as there are no devices and no folders yet. This page creates the folder first;
 pairing first works just as well.
 
-!!! warning "Warning"
-    Port 8080 without TLS is fine for a first try on your own network. Before you open it to the
-    internet, put a reverse proxy with HTTPS in front of it: the password and the devices' sign-in
-    go through this port. See [Reverse proxy](installation.md#reverse-proxy-and-tls).
-
 ## 2. Create a folder { #2-einen-ordner-anlegen }
 
-Click **New folder** and give it a name like `Documents`. The server now keeps an empty folder
+Click **New folder**, give it a name like `Documents` and click **Create**. The server now keeps an empty folder
 with versions; no device has it yet. Once a device is paired, **New folder** can also pick an
 existing folder on it right away (see [Picking a folder on a
 device](folders.md#picking-a-folder-on-a-device)).

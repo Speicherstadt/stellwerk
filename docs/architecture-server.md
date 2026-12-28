@@ -40,7 +40,7 @@ Scripts use `Authorization: Bearer stw_…` without CSRF (`api/access.rs`). **Re
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | login status, sign in, sign out | |
 | `GET /api/overview` | revision, hub, devices (with online state), folders, shares | R |
 | `POST /api/folders`, `PATCH /api/folders/{id}` | create; rename, set ignore patterns or `versioning` (browser only); `400` for an empty, too long or taken name | M |
-| `DELETE /api/folders/{id}` | remove a folder; `?hubCopy=delete` also the hub's copy, within 30 s; answers `hubCopyDeleted` | |
+| `DELETE /api/folders/{id}` | remove a folder; `?hubCopy=delete` also the hub's copy, within 30 s, otherwise it stays a leftover; answers `hubCopyDeleted` | |
 | `GET /api/leftovers` | directories in the hub's folder directory that no folder uses, with their size | R |
 | `DELETE /api/leftovers/{name}` | delete one, with everything in it | |
 | `POST /api/shares` | apply a draft as one revision; `400` for a shared directory or a path without `~` or root (`share_paths.rs`) | M |
@@ -72,7 +72,7 @@ Every change bumps the revision and sends agents and hub their new state. A fail
 `desired.rs` turns the configuration into one state per device and one for the hub, as pure functions. The topology is a star:
 
 - **Device:** the hub is its only peer; each folder is shared with it.
-- **Hub:** every approved device is a peer; folders live under `<data>/folders/<Syncthing folder ID>` in mode Both, with staggered versioning (one year by default).
+- **Hub:** every approved device is a peer; each folder is shared with every device that has it. Folders live under `<data>/folders/<Syncthing folder ID>` in mode Both, with staggered versioning (one year by default).
 - **Delays:** Syncthing reads changes in after 2 seconds (its default is 10), at the latest after 60 (`engine/src/syncthing_config.rs`).
 - **Blocked device:** no desired state; gone from the hub's peers and folders.
 - **Phone:** only the hub's side: a peer in the folders it has.
@@ -133,6 +133,6 @@ The instructions of `initialize` and `server/discover` give the order: find, cre
 - **Embedding:** the release build of the server embeds `web/dist`; paths outside `/api` fall back to `index.html`. Text files are gzipped, API answers not.
 - **Texts:** German and English with Paraglide (`web/messages/{de,en}.json`).
 - **Theme:** tokens in `src/styles.css` are `light-dark()` pairs; the sidebar's switch (`src/lib/theme.ts`) sets `data-theme` on `<html>`, remembered in local storage.
-- **Live:** `/api/ws`; polling every 30 s is only the fallback. After 50 silent seconds the UI reconnects; back online or visible, after 25.
+- **Live:** `/api/ws`; polling every 30 s is only the fallback. After 50 silent seconds the UI reconnects; when the browser is back online or the tab shown, at once if the link is down or quiet for 25 s.
 - **Checks:** every response is validated with Zod (`src/api/types.ts`).
 - **Demo:** `bun run dev:demo` uses fixtures (`src/demo/`), as do Playwright and screenshots. What the demo can't show is tested in `e2e/tests/server/` with the real build.

@@ -15,10 +15,10 @@ The list shows each folder's size, state and number of devices. From eight folde
 
 ## Create a folder { #ordner }
 
-1. Click **New folder**. The folder is on the server right away.
-2. To put it on a device too, choose a **device** and its folder with the folder button, or type the path. It gets mode Both, and the name follows the chosen folder.
-3. Or keep **Only on the server for now** and share it later in the [matrix](user-guide.md#the-matrix) or when pairing a device.
-4. Under **Do not sync**, check [templates](#ignore-patterns) for files that should stay where they are from the start.
+1. Click **New folder**.
+2. To put it on a device too, choose a **device** and its folder with the folder button, or type the path. It gets mode Both, and the name follows the chosen folder. Or keep **Only on the server for now** and share it later in the [matrix](user-guide.md#the-matrix) or when pairing a device.
+3. Under **Do not sync**, check [templates](#ignore-patterns) for files that should stay where they are from the start.
+4. Click **Create**. The folder is on the server right away.
 
 ## Picking a folder on a device { #picking-a-folder-on-a-device }
 
@@ -53,11 +53,11 @@ The **Versions** tab shows every file the hub has older versions of, as a tree. 
 
 A restore can be undone: the file it replaces becomes a version itself.
 
-**Several files:** tick files or whole directories and click **Restore newest versions**. A deleted directory comes back in one step.
-
-!!! warning "Ticked files that still exist go back too"
+!!! warning "Restoring several files: ticked files that still exist go back too"
 
     They return to their previous version; the dialog counts both and lists the files. To restore only deleted files, tick **Deleted only** first.
+
+**Several files:** tick files or whole directories and click **Restore newest versions**. It gives each ticked file its newest version back. A deleted directory comes back in one step.
 
 Changing the search or the filter clears the selection, so nothing hidden is restored. Open conflicts of the folder are on the **Conflicts** tab ([Conflicts](conflicts.md#conflicts)).
 
@@ -88,7 +88,7 @@ Ignored files are not deleted where they are; they are just no longer synced.
 
 | Template | Ignores |
 |---|---|
-| **Game (Proton)** | Proton prefixes (below) |
+| **Game (Proton)** | Proton prefixes, **save games in them included**; [Spielstand](https://github.com/firsttris/spielstand) transfers those |
 | **System files** | such as `.DS_Store`, `Thumbs.db` and trash folders |
 | **Development** | such as `node_modules` and `target` |
 | **Temporary files** | lock files of Word and LibreOffice, `*.tmp`, unfinished downloads |

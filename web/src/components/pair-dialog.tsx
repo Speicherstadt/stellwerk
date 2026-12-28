@@ -26,7 +26,7 @@ const TABS: readonly Tab[] = ["linux", "windows", "macos", "android"];
 const tabLabel = (tab: Tab) => (tab === "android" ? m.phone_tab() : osLabel(tab));
 
 /** Where the manual installation is described, for a device the script does not cover. */
-const MANUAL_INSTALL = "https://speicherstadt.org/stellwerk/installation.html#agent-on-a-device";
+const MANUAL_INSTALL = "https://speicherstadt.org/stellwerk/agent.html#by-hand";
 
 export function PairDialog({
   variant = "outline",

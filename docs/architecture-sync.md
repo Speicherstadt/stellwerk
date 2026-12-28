@@ -36,7 +36,7 @@ With very many folders, the throttle is four times what putting the state togeth
 
 - **Webhook:** each notice is its own task with a 10 s timeout; away devices are kept in memory ([format](reference.md#webhook), `webhook.rs`).
 - **Stopped folders:** reported when two checks a minute apart find one, once until it runs again (`stopped.rs`, in memory).
-- **Disk space** where the hub keeps folders is checked every minute (`disk.rs`).
+- **Disk space** where the hub keeps folders is checked every minute. Low space goes once into the activity log and to the webhook, until there is enough again (`disk.rs`).
 - **Apply errors** stay in memory until the next `applied` and are part of the live status.
 
 ## Conflicts { #konflikte-und-versionen }

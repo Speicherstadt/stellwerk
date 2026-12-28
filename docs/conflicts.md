@@ -18,7 +18,7 @@ The numbers at the top count them; the tree shows where they are, with a sign in
 | Sign | Meaning |
 |---|---|
 | ≠ different | the device, which only receives, changed the file itself |
-| ↓ still to come | the file or its deletion is on its way; if the device only sends here, it takes nothing over |
+| ↓ still to come | the file or its deletion is on its way. Nothing to do, unless the device only sends here: then it takes nothing over |
 | ✕ missing | under the device: deleted there or excluded; under **Server**: only the device has it |
 | ⚠ error | the device could not write it, e.g. no permission or space; fix that there, then it carries on |
 | ⧉ conflict copy | two devices changed it at the same time ([Conflicts](#conflicts)) |

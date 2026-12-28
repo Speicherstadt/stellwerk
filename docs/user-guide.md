@@ -58,11 +58,6 @@ The line under the heading sums up:
 
 The matrix has one row per folder and one column per device, with the **Server** column to their left.
 
-1. **Click a cell** and pick the mode: Both, Send, Receive or Off.
-2. **New on a device?** The draft asks **Where does it go on the device?** Pick the folder with the folder button or type a path.
-3. **Check the draft** at the bottom of the matrix. It says what each change does, such as “Photos is new on laptop and needs 412 GB there.”
-4. **Apply** sends all changes as one new revision. **Discard** forgets them.
-
 !!! warning "Existing ignore patterns on the device are replaced"
 
     If the folder on the device already has ignore patterns, for example from using Syncthing before, the server's patterns replace them. What only the old ones left out is synced from then on. So copy them into the folder's [settings](folders.md#settings-rename-ignore-patterns-remove) before you add the folder.
@@ -70,6 +65,11 @@ The matrix has one row per folder and one column per device, with the **Server**
 ??? note "Where the old ignore patterns are kept"
 
     **Activity** says where. If the connection dropped at that moment, **Activity** may miss it; the old ones are in `replaced-ignores/` all the same ([data directory](reference.md#agent-data-directory)).
+
+1. **Click a cell** and pick the mode: Both, Send, Receive or Off.
+2. **New on a device?** The draft asks **Where does it go on the device?** Pick the folder with the folder button or type a path.
+3. **Check the draft** at the bottom of the matrix. It says what each change does, such as “Photos is new on laptop and needs 412 GB there.”
+4. **Apply** sends all changes as one new revision. **Discard** forgets them.
 
 **The draft stays** while you look at other pages, reload or log in again. **Log out** and closing the tab forget it, and a change someone else made meanwhile drops out of it.
 

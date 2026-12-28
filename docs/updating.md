@@ -17,15 +17,15 @@ Jump to: [Server](#updating) · [Agents](#update-agents) · [It doesn't start](#
 
 ## Update the server { #updating }
 
-1. Make a [backup](backup.md#sichern-und-wiederherstellen).
-2. **Up to v0.5.0 and you edited `hub/config.xml`?** Set `--hub-listen` first (below).
-3. Pull the new image and recreate the container: `docker compose pull && docker compose up -d`, or `podman auto-update`.
-
-The database is migrated on start; before that the server copies it to `stellwerk.db.schema-<number>` next to it. The agents reconnect within 30 seconds.
-
 !!! warning "From v0.5.0 or older: the hub may listen on all addresses again"
 
     Up to v0.5.0, `--hub-listen` (`STELLWERK_HUB_LISTEN`) only counted on the first start. Now it counts on every start and replaces an address or port set by hand in `hub/config.xml`; the log warns. Set the option to your value before updating, e.g. if you limited the hub to a VPN address.
+
+1. Make a [backup](backup.md#sichern-und-wiederherstellen).
+2. **Agents up to v0.1.1:** [update them](#update-by-hand) together with the server; newer servers reject their sign-in.
+3. Pull the new image and recreate the container: `docker compose pull && docker compose up -d`, or `podman auto-update`.
+
+The database is migrated on start; before that the server copies it to `stellwerk.db.schema-<number>` next to it. The agents reconnect within 30 seconds.
 
 To decide yourself when new features arrive, use the tag of a minor version, such as `tristanteu/stellwerk:0.6`, instead of `latest`.
 
@@ -33,11 +33,11 @@ To decide yourself when new features arrive, use the tag of a minor version, suc
 
 ## Update the agents { #update-agents }
 
-**Devices** shows “Update available” next to an agent older than the server. **Update** replaces it; **Update all** does so for every online agent that can.
-
 !!! warning "Windows with v0.5.0 or older: update one device first"
 
     The old task may not start the agent again, and until it does, nothing syncs there. Wait until that device is back before **Update all**. If it stays offline, sign out and in again, or run the installer; the new agent renews the task itself.
+
+**Devices** shows “Update available” next to an agent older than the server. **Update** replaces it; **Update all** does so for every online agent that can.
 
 The agent downloads the server's version from the GitHub release, so the device needs access to github.com. It checks it against `SHA256SUMS` and that it runs, replaces itself, and the service restarts it. The agent must run as a service. If the check or the new program fails, nothing is replaced and the old agent keeps running.
 
@@ -70,9 +70,7 @@ On Windows the same in PowerShell with `install.ps1`. After this one time the bu
 
     Put the new binary in place with `install -m 755 <file> ~/.local/bin/stellwerk-agent`, on macOS also `xattr -d com.apple.quarantine ~/.local/bin/stellwerk-agent`, as `install.sh` does. Then `stellwerk-agent service install` restarts it.
 
-??? note "Which agent and server versions work together"
-
-    Adjacent versions work together, with one exception: agents up to v0.1.1 sign in the older way (only via the nonce), which newer servers reject. Update those together with the server. The device list shows each version.
+Adjacent agent and server versions work together, except agents up to v0.1.1: they sign in the older way (only via the nonce). The device list shows each version.
 
 ## Going back to an older server { #going-back }
 
@@ -93,19 +91,28 @@ A version that migrated the database leaves it in a form older versions refuse t
       find /data/hub -mindepth 1 -maxdepth 1 ! -name cert.pem ! -name key.pem -exec rm -rf {} +'
     ```
 
-4. If the older version stops with that message, put the copy in place of the database. The message names the copy that fits.
+4. Enter the older version as the image's tag, such as `tristanteu/stellwerk:0.6.1`, and start it: `docker compose up -d`.
+5. Find out which copy belongs to your version: `docker compose logs stellwerk`.
+    - **The server runs:** you are done.
+    - **It says `last used by a newer Stellwerk`:** the message names the copy, such as `/data/stellwerk.db.schema-<number>`.
+    - **v0.5.0 says `migration … was previously applied but is missing`:** its copy is `stellwerk.db.schema-6`.
+    - **No copy is named:** there is none. Start the newer version again, or [restore a backup](backup.md#restore) made with the older one.
+6. Put that copy in place of the database.
+
+    !!! warning "Replace `NUMBER` with your copy's number"
+
+        Another number brings back an older database, and you lose everything changed since that copy. Left as it is, the command replaces nothing.
 
     ```bash
     docker compose stop stellwerk
     docker run --rm -v stellwerk_stellwerk:/data alpine sh -c '
-      cd /data && test -f stellwerk.db.schema-6 &&
-      cp stellwerk.db.schema-6 stellwerk.db.new && chown 65532:65532 stellwerk.db.new &&
+      cd /data && copy=stellwerk.db.schema-NUMBER && test -f "$copy" &&
+      cp "$copy" stellwerk.db.new && chown 65532:65532 stellwerk.db.new &&
       rm -f stellwerk.db-wal stellwerk.db-shm && mv stellwerk.db.new stellwerk.db'
+    docker compose up -d
     ```
 
-5. Enter the older version as the image's tag, such as `tristanteu/stellwerk:0.6.1`, and start it.
-
-v0.5.0 only says `migration … was previously applied but is missing`; its copy is `stellwerk.db.schema-6`. Agents don't go back by themselves. Delete the copies once you no longer need them.
+Agents don't go back by themselves. Delete the copies once you no longer need them.
 
 ??? note "Why the hub folder must be emptied"
 

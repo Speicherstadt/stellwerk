@@ -17,7 +17,7 @@ Jump to: [Checklist](#checkliste) · [Login, tokens and pairing](access.md) · [
 
 | Party | Can |
 |---|---|
-| **Admin** (the one login) | decide what every device syncs, in which mode and path; read all server files; resolve conflicts and restore |
+| **Admin** (the one login) | decide what every device syncs, in which mode and path; read the synced files on the server and download their versions; resolve conflicts and restore |
 | **Server** (root on the host, or the container's volume) | read and change every synced file in the hub's copy, the database and the hub's identity |
 | **A paired device** | send changes into folders it holds as Both or Send only; they reach server and other devices |
 | **Someone on the LAN** | ask to be paired without a code; becomes a device only if the admin approves |
@@ -52,7 +52,7 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
 
 - **One web port** serves the UI, the API and the agents' WebSocket. Stellwerk speaks plain HTTP; TLS comes from the [reverse proxy](installation.md#reverse-proxy-and-tls).
 - **Certificates:** agents check the proxy against the system's root certificates, plus a private CA if the server has one (`--ca-cert`).
-- **Private CA:** the agent fetched it during pairing without trusting the connection. It kept it only because its SHA-256 matched the pairing command's fingerprint, copied from a trusted UI.
+- **Private CA:** the agent fetched it during pairing without trusting the connection. It kept it only because its SHA-256 matched the pairing command's fingerprint, copied from the UI over a connection they already trust.
 - **`/ca.crt`** needs no login and serves only the first certificate in the file.
 
 !!! warning "Server up to 0.5.0 with a private CA?"
@@ -99,7 +99,7 @@ Each Syncthing's GUI/REST API listens on `127.0.0.1` on a random port, with a ne
 GitHub Actions builds release images and agents from the tagged source code, after the full test
 suite. Every release lists the agents' SHA-256 sums in `SHA256SUMS`.
 
-An agent only updates itself when the UI asks. The server only names a version: the agent downloads it over HTTPS from the project's GitHub releases and checks it against `SHA256SUMS`.
+An agent only updates itself when the UI asks. The server only names a version: the agent downloads it over HTTPS from the fixed address of the project's GitHub releases and checks it against `SHA256SUMS`.
 
 It installs only a newer `x.y.z`. So a compromised server can ask for a genuine newer release, but can't put its own program on devices or roll back.
 
@@ -112,7 +112,7 @@ It installs only a newer `x.y.z`. So a compromised server can ask for a genuine 
 - [ ] The web port is reachable from outside only over HTTPS.
 - [ ] The admin password is long and isn't used anywhere else.
 - [ ] Only the API tokens in use exist, each with the narrowest scope that is enough.
-- [ ] `stellwerk backup` runs regularly ([Backup](installation.md#sichern-und-wiederherstellen)), and
+- [ ] `stellwerk backup` runs regularly ([Backup](backup.md#sichern-und-wiederherstellen)), and
       the backup, which holds the hub's private key, is protected as well as the server.
 - [ ] Waiting devices are approved only after comparing the fingerprint.
 - [ ] A lost or sold device is **blocked** or **removed** in the UI.
