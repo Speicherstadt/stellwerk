@@ -1,4 +1,4 @@
-//! Angriff auf die Grenze für Verbindungen ohne Hello (`docs/security.md`, „Limits on the agents'
+//! Angriff auf die Grenze für Verbindungen ohne Hello (`docs/access.md`, „Limits on the agents'
 //! WebSocket“): Wer laufend neue öffnet, darf keinen gekoppelten Agenten aussperren.
 
 mod common;

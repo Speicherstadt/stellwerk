@@ -1,4 +1,5 @@
 ---
+title: "Getting started: sync your first folder"
 description: >-
   From zero to a first synced folder: start the Stellwerk server with Docker or Podman, create a
   folder, pair a device and watch it sync.
@@ -8,14 +9,14 @@ description: >-
 
 This page takes you from zero to a first folder synced between a server and a device, on the
 shortest path that you can still leave as it is. For a server that can be reached from the
-internet, read the [Installation](installation.md) afterwards; it adds TLS, backups and updates.
+internet, read the [Installation](installation.md) afterwards for TLS, then set up [backups](backup.md).
 
 **You need**
 
 - a **server** that is always on: Linux with Docker or Podman (a NAS, a mini PC, a
   VPS);
 - one or more **devices** that should sync: Linux, Windows or macOS, and Android phones with
-  Syncthing-Fork ([Adding an Android phone](user-guide.md#android-phone));
+  Syncthing-Fork ([Adding an Android phone](android.md#android-phone));
 - the devices must reach the server on two ports: the web port (8080, or 443 behind a
   proxy) and the hub's sync port (22001).
 
@@ -59,7 +60,7 @@ pairing first works just as well.
 Click **New folder** and give it a name like `Documents`. The server now keeps an empty folder
 with versions; no device has it yet. Once a device is paired, **New folder** can also pick an
 existing folder on it right away (see [Picking a folder on a
-device](user-guide.md#picking-a-folder-on-a-device)).
+device](folders.md#picking-a-folder-on-a-device)).
 
 ## 3. Pair a device { #3-ein-gerat-koppeln }
 
@@ -70,14 +71,17 @@ looks like this, with a one-time code that's valid for 15 minutes:
 curl -fsSL https://github.com/Speicherstadt/stellwerk/releases/download/vX.Y.Z/install.sh | sh -s -- http://nas.local:8080 K7Q2-MX9P-41TZ
 ```
 
-Run it on the device in a terminal, as your normal user (no `sudo`, no administrator); on
-Windows the dialog shows a command for PowerShell. It downloads the agent in the server's
-version and runs `stellwerk-agent join`, which saves the server and a new key for the device,
-and then `stellwerk-agent service install`, which starts the agent now and at every login. With
-an agent you built yourself, you run these two directly:
-`stellwerk-agent join --server http://nas.local:8080 K7Q2-MX9P-41TZ && stellwerk-agent service install`.
-On first start the agent downloads its own Syncthing (about 15 MB), which takes a
-moment.
+Run it on the device in a terminal, as your normal user (no `sudo`, no administrator). On Windows the dialog shows a command for PowerShell.
+
+The command downloads the agent in the server's version and runs `stellwerk-agent join`, which saves the server and a new key. Then `stellwerk-agent service install` starts the agent now and at every login.
+
+With an agent you built yourself, run these two directly:
+
+```bash
+stellwerk-agent join --server http://nas.local:8080 K7Q2-MX9P-41TZ && stellwerk-agent service install
+```
+
+On first start the agent downloads its own Syncthing (about 15 MB), which takes a moment.
 
 The dialog in the UI notices the new device by itself and asks which folders it should get.
 Check **Documents** and click **Set up device with 1 folder**.
@@ -91,7 +95,9 @@ Check **Documents** and click **Set up device with 1 folder**.
 
 Back in the **Overview**, the row *Documents* has a cell for the new device in mode
 **Both**. On the device the folder is at `~/Stellwerk/Documents`
-(`%USERPROFILE%\Stellwerk\Documents` on Windows). Put a file in it: after a few seconds it is
+(`%USERPROFILE%\Stellwerk\Documents` on Windows).
+
+Put a file in it: after a few seconds it is
 on the server too, and about half a minute later the activity log reports that the device changed a
 file in *Documents*.
 
@@ -101,8 +107,8 @@ device → server → device, even if the two devices are never on at the same t
 ## Next steps { #nachste-schritte }
 
 - Change a folder's **path** or **mode** per device: open the folder, **Devices** tab
-  ([User guide](user-guide.md#folder-page)).
+  ([Folder page](folders.md#folder-page)).
 - Keep build output and caches out of a folder with **ignore patterns**
-  ([User guide](user-guide.md#settings-rename-ignore-patterns-remove)).
+  ([Folder settings](folders.md#ignore-patterns)).
 - Make the server reachable from outside with TLS and set up backups
-  ([Installation](installation.md)).
+  ([Installation](installation.md), [Back up and restore](backup.md)).

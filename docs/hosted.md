@@ -1,4 +1,5 @@
 ---
+title: "Hosted Stellwerk or setup by a partner"
 description: >-
   Stellwerk without a server of your own: the hosted service or setup through an IT service
   provider, and the partner program for providers and hosting companies.
