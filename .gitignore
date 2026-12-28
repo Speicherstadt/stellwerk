@@ -7,7 +7,6 @@ dist-server/
 test-results/
 playwright-report/
 web/src/paraglide/
-site/
+website/.astro/
 **/project.inlang/cache/
-.cache/
 __pycache__/

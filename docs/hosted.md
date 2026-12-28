@@ -1,3 +1,9 @@
+---
+description: >-
+  Stellwerk without a server of your own: the hosted service or setup through an IT service
+  provider, and the partner program for providers and hosting companies.
+---
+
 # Hosted or through a partner
 
 This documentation describes how to run Stellwerk yourself.

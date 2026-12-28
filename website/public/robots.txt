@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://speicherstadt.org/stellwerk/sitemap.xml

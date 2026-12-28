@@ -1,3 +1,9 @@
+---
+description: >-
+  What each part of the Stellwerk web UI does: overview and matrix, devices and pairing, folders,
+  conflicts, API tokens, and what happens on a device.
+---
+
 # User guide
 
 What each part of the web UI does and what happens on the devices when you use it. The UI is

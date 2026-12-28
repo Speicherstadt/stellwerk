@@ -1,3 +1,9 @@
+---
+description: >-
+  How to contribute to Stellwerk: taking on a task, branches and commits, AI tools, automatic
+  checks, writing issues, review and who merges what.
+---
+
 # Contributing { #mitwirken }
 
 **You don't have to write code.** Reporting bugs, fixing the docs and testing new versions helps just as much. An [issue](#issues-schreiben) is enough.

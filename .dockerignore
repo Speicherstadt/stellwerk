@@ -7,4 +7,5 @@ target/
 web/src/paraglide/
 web/project.inlang/cache/
 e2e/test-results/
+website/
 .git/
