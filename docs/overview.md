@@ -147,6 +147,6 @@ flowchart LR
 
 ## Status { #stand }
 
-Stellwerk is before v1.0. Server, agent with service and Windows installer, pairing, matrix, live status, conflicts, versions and ignore patterns work. They are tested against real Syncthing on Linux, Windows and macOS.
+Stellwerk is before v1.0. Server, agent with service and Windows installer, pairing with a code or on the LAN, matrix, live status, conflicts, versions and ignore patterns work. They are tested against real Syncthing on Linux, Windows and macOS.
 
 Every release publishes the image `tristanteu/stellwerk` and the agents on [GitHub](https://github.com/Speicherstadt/stellwerk/releases); the agents update themselves from the UI on all three systems. See the [roadmap](architecture.md#roadmap).

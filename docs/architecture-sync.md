@@ -1,8 +1,7 @@
 ---
 title: "Live status, conflicts and versions"
 description: >-
-  How Stellwerk reads Syncthing's state, keeps the activity log bounded, resolves conflicts on the
-  hub, keeps discarded versions and explains files out of sync.
+  How Stellwerk reads Syncthing's state, bounds the activity log, resolves conflicts, keeps discarded versions and explains files out of sync.
 ---
 
 # Status, conflicts and versions

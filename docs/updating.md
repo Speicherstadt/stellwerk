@@ -1,7 +1,7 @@
 ---
 title: "Update the server and agents, or go back"
 description: >-
-  Update the Stellwerk server and every agent safely, know what happens when a new version does not
+  Update the Stellwerk server and every agent, know what happens when a new version does not
   start, and go back to an older version.
 ---
 

@@ -73,7 +73,7 @@ The matrix has one row per folder and one column per device, with the **Server**
 
 **The draft stays** while you look at other pages, reload or log in again. **Log out** and closing the tab forget it, and a change someone else made meanwhile drops out of it.
 
-After **Apply**, the matrix says how many changes wait for an offline device. The cells show when they have arrived.
+After **Apply**, the matrix says that the changes are saved and on their way, and how many wait for an offline device. The cells show when they have arrived.
 
 ### Where a folder may live { #local-paths }
 
@@ -90,7 +90,7 @@ After **Apply**, the matrix says how many changes wait for an offline device. Th
 | **waiting** | the device is offline and lacks the current revision; it gets the change and files when back, you do nothing |
 | a percentage, e.g. `72 %` | the device is not complete yet; **click it** for the [missing files](conflicts.md#why-not-100) |
 | **own** | the device keeps changes of its own that others lack; click it to see them |
-| **setting up** | the device is online but has not taken the folder yet; if it stays, **Activity** says why |
+| **setting up** | the device is online but has not taken the folder yet; that passes within seconds, else **Activity** says why |
 
 A cell never reads 100 % while anything is missing. **own** stays visible while the device is offline, as it last reported it.
 
@@ -128,7 +128,7 @@ This card lists only what you have to settle, most important first, each with a 
 | **Only … left on the server** | the disk is nearly full (below); once full, no change reaches any device |
 | **… was changed on two devices at the same time** | a [conflict](conflicts.md#conflicts) |
 | **… is waiting for approval** | a device in the LAN wants to pair without a code ([Waiting devices](devices.md#waiting-devices)) |
-| **Error in … on …** | Syncthing could not sync files, or a device could not set up the folder; [what helps](troubleshooting.md#abgleich) |
+| **Error in … on …** | Syncthing could not sync files, or a device could not set up the folder; for usual cases it says [what helps](troubleshooting.md#folder-error) |
 | **… could not apply all settings** | the same for a whole device, e.g. its Syncthing does not answer; the button opens it |
 | **… notices changes only at the next scan** | Syncthing cannot watch the folder there ([What helps](troubleshooting.md#unwatched)) |
 | **… has changes of its own and does not pass them on** | a Receive only device changed or deleted files; **Show** opens [what you can do](conflicts.md#why-not-100) |

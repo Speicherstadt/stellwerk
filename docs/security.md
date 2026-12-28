@@ -1,14 +1,8 @@
 ---
 title: "Security: trust model and data protection"
 description: >-
-  Who can read and change what in Stellwerk, how connections and the data directory are protected, how
-  updates are checked and what to do before going public.
----
-
-# Security
-
-What protects what in Stellwerk and whom you have to trust: trust model, connections, admin login,
-  API tokens, pairing, updates and a checklist.
+  Who reads and changes what in Stellwerk, how connections and the data directory are protected, how
+  updates are checked and what to do before going online.
 ---
 
 # Security

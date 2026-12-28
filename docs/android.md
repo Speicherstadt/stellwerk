@@ -14,7 +14,7 @@ Get the app from [F-Droid](https://f-droid.org/packages/com.github.catfriend1.sy
 ## Pair the phone { #android-phone }
 
 1. Install Syncthing-Fork and open it once.
-2. In Stellwerk, click **Pair device → Android phone**. A QR code shows the server's device ID, next to the server's address.
+2. In Stellwerk, click **Pair device → Android phone**. The dialog shows a QR code with the server's device ID and the server's address.
 3. In the app, tap **Devices → +**, then the QR icon, and scan the code.
 4. Under **Addresses**, enter the address from the dialog, such as `tcp://sync.example.org:22001`. Tap the check mark (**Add**). The server doesn't announce itself.
 5. The phone shows up in the dialog, under **Devices → Waiting devices** and under **Needs you**.

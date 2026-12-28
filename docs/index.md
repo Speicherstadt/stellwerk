@@ -1,8 +1,7 @@
 ---
 title: "Syncthing web UI, self-hosted"
 description: >-
-  Stellwerk is the central web UI for Syncthing on your own server: pair devices once, set folders
-  and paths in a matrix, resolve conflicts and restore versions.
+  Stellwerk is the central web UI for Syncthing on your own server: pair devices once, set folders in a matrix, resolve conflicts, restore versions.
 image: social-preview.png
 hide:
   - navigation

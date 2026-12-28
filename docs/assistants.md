@@ -17,7 +17,7 @@ Give scripts and AI assistants such as Claude Code access without your password.
 
 Only its hash is stored, so a lost token cannot be shown again: revoke it and create a new one. The list shows when each was created and last used. **Revoke** turns it away at once; a new admin password revokes every token.
 
-!!! warning "A Manage token is nearly as powerful as your password"
+!!! warning "Treat a Manage token like the admin password"
 
     It can share a folder with any paired device under any path. Use **Read** where that is enough ([Security](access.md#api-tokens)).
 
