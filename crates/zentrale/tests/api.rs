@@ -803,7 +803,7 @@ async fn only_an_agent_that_can_update_itself_is_asked_to() {
 
 /// Angriff: Ein Token mit „Verwalten“ (geleakt oder in einem Assistenten) kürzt die Versionen
 /// auf dem Hub auf einen Tag; Syncthing löscht beim nächsten Aufräumen alles Ältere, ohne
-/// Rückfrage. Versionen sind laut docs/user-guide.md und docs/security.md der Anmeldung im
+/// Rückfrage. Versionen sind laut docs/assistants.md und docs/access.md der Anmeldung im
 /// Browser vorbehalten; die Einstellung muss bleiben, wie sie war.
 #[tokio::test]
 async fn angriff_ein_token_mit_manage_kuerzt_die_versionen_nicht() {

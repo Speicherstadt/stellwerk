@@ -50,7 +50,7 @@ pub enum StoreError {
     #[error(
         "the database was last used by a newer Stellwerk (schema {found}, this version knows \
          {known}). Start the newer version again, or go back to a copy from before the \
-         update{}: https://speicherstadt.org/stellwerk/installation.html#going-back",
+         update{}: https://speicherstadt.org/stellwerk/updating.html#going-back",
         .copy.as_ref().map(|copy| format!(" ({})", copy.display())).unwrap_or_default()
     )]
     Newer {

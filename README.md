@@ -35,7 +35,7 @@ gets which folder, without clicking “accept” on every computer.
 
 > [!WARNING]
 > **Beta:** Stellwerk is still under heavy development. Make a backup before every update
-> ([Backup and restore](https://speicherstadt.org/stellwerk/installation.html#sichern-und-wiederherstellen)).
+> ([Backup and restore](https://speicherstadt.org/stellwerk/backup.html#sichern-und-wiederherstellen)).
 
 ## Why Stellwerk?
 
@@ -66,10 +66,10 @@ Briefly by area; the details are on the linked page of the [documentation](https
 | Area | What Stellwerk does |
 |---|---|
 | 🗺️ [One matrix for everything](https://speicherstadt.org/stellwerk/user-guide.html#the-matrix) | Folders × devices, a menu per cell for both directions, send only, receive only or off; you pick the folder on a PC by clicking through its directories; changes collect in a draft and go out as one numbered revision; a device that was off catches up as soon as it's back on |
-| 🔗 [Pair without clicking on every PC](https://speicherstadt.org/stellwerk/user-guide.html#pair-device) | One command per device with a code that's valid for 15 minutes, also behind your own CA; on the LAN without a code via mDNS; the agent starts at login without admin rights on Linux, macOS and Windows and signs in with its own Ed25519 key; [Android phones](https://speicherstadt.org/stellwerk/user-guide.html#android-phone) join with Syncthing-Fork and a QR code, no agent, camera backup in one click; on Linux a [tray icon](https://speicherstadt.org/stellwerk/user-guide.html#tray-icon) shows whether it is connected and in sync; API tokens for scripts, read-only or with the permission to manage folders and shares |
-| 🤖 [Claude and other assistants (MCP)](https://speicherstadt.org/stellwerk/user-guide.html#claude-code-and-other-assistants-mcp) | Built-in MCP server at `/mcp`: the assistant searches the device for the folder by name, creates the folder and shows a preview with its size; only a token with manage permission can apply, devices, pairing and deleting stay reserved for login in the browser |
-| 🔍 [Files not in sync](https://speicherstadt.org/stellwerk/user-guide.html#why-not-100) | A click on a percentage opens the files of that folder that are not in sync on that device, as a tree with one sign per file: different, still to come, missing, error or conflict copy; each file shows both versions, which one is newer and why; if a device that only receives changed files itself, you use its version everywhere or get the server's, with a copy kept on the device |
-| 🗄️ [The server has everything](https://speicherstadt.org/stellwerk/user-guide.html#overview) | Full copy of every folder with versions for one year; live status per folder and device and an activity log; [conflicts](https://speicherstadt.org/stellwerk/user-guide.html#conflicts) side by side with a diff, every older version can be viewed, downloaded and restored, deleted files and whole directories in one step; German and English, light and dark (or like the system), switched in the sidebar; the agent's own Syncthing never touches one you already run |
+| 🔗 [Pair without clicking on every PC](https://speicherstadt.org/stellwerk/devices.html#pair-device) | One command per device with a code that's valid for 15 minutes, also behind your own CA; on the LAN without a code via mDNS; the agent starts at login without admin rights on Linux, macOS and Windows and signs in with its own Ed25519 key; [Android phones](https://speicherstadt.org/stellwerk/android.html#android-phone) join with Syncthing-Fork and a QR code, no agent, camera backup in one click; on Linux a [tray icon](https://speicherstadt.org/stellwerk/on-a-device.html#tray-icon) shows whether it is connected and in sync; API tokens for scripts, read-only or with the permission to manage folders and shares |
+| 🤖 [Claude and other assistants (MCP)](https://speicherstadt.org/stellwerk/assistants.html#claude-code-and-other-assistants-mcp) | Built-in MCP server at `/mcp`: the assistant searches the device for the folder by name, creates the folder and shows a preview with its size; only a token with manage permission can apply, devices, pairing and deleting stay reserved for login in the browser |
+| 🔍 [Files not in sync](https://speicherstadt.org/stellwerk/conflicts.html#why-not-100) | A click on a percentage opens the files of that folder that are not in sync on that device, as a tree with one sign per file: different, still to come, missing, error or conflict copy; each file shows both versions, which one is newer and why; if a device that only receives changed files itself, you use its version everywhere or get the server's, with a copy kept on the device |
+| 🗄️ [The server has everything](https://speicherstadt.org/stellwerk/user-guide.html#overview) | Full copy of every folder with versions for one year; live status per folder and device and an activity log; [conflicts](https://speicherstadt.org/stellwerk/conflicts.html#conflicts) side by side with a diff, every older version can be viewed, downloaded and restored, deleted files and whole directories in one step; German and English, light and dark (or like the system), switched in the sidebar; the agent's own Syncthing never touches one you already run |
 
 ## Screenshots
 
@@ -144,7 +144,7 @@ leaves a Syncthing you already run alone.
 Android phones, yes: they run the app [Syncthing-Fork](https://github.com/researchxxl/syncthing-android)
 without the agent. You scan the server's QR code in the app, accept the phone in Stellwerk and the
 folders in the app, and with one click its camera goes to the server
-([Adding an Android phone](https://speicherstadt.org/stellwerk/user-guide.html#android-phone)).
+([Adding an Android phone](https://speicherstadt.org/stellwerk/android.html#android-phone)).
 Other plain Syncthing installations and iOS are not supported.
 </details>
 

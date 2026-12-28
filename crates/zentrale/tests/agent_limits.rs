@@ -1,5 +1,5 @@
 //! Was am WebSocket der Agenten von Unbekannten ankommen darf: Angriffe gegen die Grenzen aus
-//! `docs/security.md` („Limits on the agents' WebSocket“). Die Zahlen stehen hier noch einmal,
+//! `docs/access.md` („Limits on the agents' WebSocket“). Die Zahlen stehen hier noch einmal,
 //! damit eine geänderte Grenze auffällt.
 
 mod common;

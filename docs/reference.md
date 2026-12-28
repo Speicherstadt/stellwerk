@@ -1,4 +1,5 @@
 ---
+title: "Reference: options, ports, files, limits"
 description: >-
   Every command, option, environment variable, port and file of the Stellwerk server and agent, plus
   logs, limits and the REST API.
@@ -28,19 +29,15 @@ stellwerk fetch-syncthing <DIR>           download the pinned Syncthing to DIR a
 | `--public-url` (`STELLWERK_PUBLIC_URL`) | – | the address the devices use for the web port, e.g. `https://sync.example.org`; announced in the LAN |
 | `--lan-pairing` (`STELLWERK_LAN_PAIRING`) | `true` | announce the server via mDNS and let devices without a code wait for approval; `false` turns both off |
 | `--syncthing` (`STELLWERK_SYNCTHING`) | download the pinned release | use this Syncthing binary instead (the image sets `/opt/syncthing/syncthing`) |
-| `--ca-cert` (`STELLWERK_CA_CERT`) | – | the certificate (PEM) of a private CA behind the server's HTTPS; the first certificate in the file is served at `/ca.crt`, its fingerprint goes into the pairing command ([private CA](installation.md#behind-a-private-ca)) |
-| `--webhook-url` (`STELLWERK_WEBHOOK_URL`) | – | send a notice to this `http`/`https` address on new conflicts, an error applying the configuration on a device, a folder that stopped, a device away too long, many files deleted at once and a server running out of space ([Webhook](#webhook)) |
+| `--ca-cert` (`STELLWERK_CA_CERT`) | – | certificate (PEM) of a [private CA](installation.md#behind-a-private-ca) behind HTTPS; the first one in the file is served at `/ca.crt`, its fingerprint goes into the pairing command |
+| `--webhook-url` (`STELLWERK_WEBHOOK_URL`) | – | send a notice to this `http`/`https` address when something needs attention ([Webhook](#webhook)) |
 | `--webhook-away-hours` (`STELLWERK_WEBHOOK_AWAY_HOURS`) | `72` | how long a device may be offline before the webhook reports it |
 | `--version`, `--help` | | |
 
-`set-password` stores the password's argon2id hash and logs out every session. At a terminal it
-asks twice and doesn't show what you type; otherwise it reads one line from standard input, e.g.
-`stellwerk set-password <<< 'a long password'`.
-
-`backup` creates the directory, copies the database and the hub's `cert.pem` and `key.pem` into it and
-lets only its owner read them. It works while the server runs, and refuses a directory that exists.
-The files of the folders and the hub's index are not in it
-([Backup and restore](installation.md#sichern-und-wiederherstellen)).
+- **`set-password`** stores the password's argon2id hash and logs out every session.
+- **Its input:** at a terminal it asks twice and hides your typing; otherwise it reads one line from standard input, e.g. `stellwerk set-password <<< 'a long password'`.
+- **`backup`** creates the directory with the database and the hub's `cert.pem` and `key.pem`, readable only by its owner. It works while the server runs and refuses an existing directory.
+- **Not in the backup:** the folders' files and the hub's index ([Back up and restore](backup.md#sichern-und-wiederherstellen)).
 
 ### Webhook { #webhook }
 
@@ -61,25 +58,34 @@ ntfy, Gotify, Matrix or a script that writes a mail can tell you without opening
 
 | `event` | When | `text` |
 |---|---|---|
-| `conflict` | a new conflict on the hub, once per conflict copy, also across restarts; more than five in a folder at once are one notice | the path of the original in the folder, or how many |
-| `error` | a device could not apply part of the configuration; an error that stays is sent once, and again only after it was gone. At most 20 per device one by one, then one notice with the number of the others. `folder` is set when the error is about one. Also a folder that Syncthing stopped on a device or on the server (then `device` is `null`), for example because a drive is not mounted: after one to two minutes, once until it runs again, and again after the server restarts; more than five on one device are one notice | what Syncthing or the system said |
-| `away` | a device has been offline for `--webhook-away-hours`; once per absence, and again after the server restarts, five minutes after the start at the earliest | empty; `lastSeen` is when it was last connected |
-| `deleted` | a device deleted at least 100 files in a folder within 30 seconds, and either 100 more than it changed or over twice as many (so a renamed directory is none); the server still has them as versions, unless versions are off for the folder, which `message` says | how many |
-| `space` | the server's disk is nearly full: less than a tenth free, on a large disk less than 20 GB; once until there is enough again, and again after the server restarts | how much is left |
+| `conflict` | a new conflict on the hub | the path of the original in the folder, or how many |
+| `error` | a device could not apply configuration, or Syncthing stopped a folder | what Syncthing or the system said |
+| `away` | a device has been offline for `--webhook-away-hours` | empty; `lastSeen` is when it was last connected |
+| `deleted` | a device deleted many files in a folder at once | how many |
+| `space` | the server's disk is nearly full | how much is left |
 
-`at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none
-applies; `message` is one English sentence to show as it is. The body holds names, never file
-contents. Each notice is sent once, in the background, with a 10 s timeout: a receiver that is
-down or slow holds nothing up, and the failure goes to the log (without the address, which may
-carry a token). A receiver that redirects with 307 or 308 gets the notice at the new address; any
-other redirect would drop its contents, so it counts as a failure. What was reported once is remembered in the database, so a restart repeats neither a conflict nor an error; only a device that is still away, a folder that is still stopped and a disk that is still nearly full are reported again.
+When exactly each one is sent:
+
+- **`conflict`:** once per conflict copy, also across restarts. More than five in a folder at once are one notice.
+- **`error`, apply errors:** an error that stays is sent once, and again only after it was gone. At most 20 per device one by one, then one notice with the number of the others. `folder` is set when it is about one.
+- **`error`, stopped folder:** on a device or the server (then `device` is `null`), e.g. a drive not mounted. Sent after one to two minutes, once until it runs again, and again after a server restart. More than five on one device are one notice.
+- **`away`:** once per absence, and again after a server restart, five minutes after the start at the earliest.
+- **`deleted`:** at least 100 files within 30 seconds, and either 100 more than it changed or over twice as many, so a renamed directory is none. The server keeps them as versions; `message` says if versions are off.
+- **`space`:** less than a tenth free, on a large disk less than 20 GB. Once until there is enough again, and again after a restart.
+
+`at` and `lastSeen` are Unix seconds; `device` and `folder` are names, or `null` where none applies. `message` is one English sentence to show as it is. The body holds names, never file contents.
+
+- **Delivery:** each notice is sent once, in the background, with a 10 s timeout. A receiver that is down or slow holds nothing up.
+- **Failures** go to the log, without the address, which may carry a token.
+- **Redirects:** 307 or 308 get the notice at the new address. Any other redirect would drop its contents, so it counts as a failure.
+- **Restarts:** what was reported is remembered in the database, so no conflict or error repeats. Only a device still away, a folder still stopped and a disk still nearly full are reported again.
 
 ### Server data directory { #datenverzeichnis-der-zentrale }
 
 | Path | Contents |
 |---|---|
-| `stellwerk.db` | SQLite database: admin, sessions, devices, folders, shares, pairing codes, activity; while the server runs also `stellwerk.db-wal` and `stellwerk.db-shm` |
-| `stellwerk.db.schema-<number>` | the database as it was before an update migrated it from this schema ([Going back](installation.md#going-back)) |
+| `stellwerk.db` | SQLite: admin, sessions, devices, folders, shares, pairing codes, activity; while running also `stellwerk.db-wal` and `-shm` |
+| `stellwerk.db.schema-<number>` | the database as it was before an update migrated it from this schema ([Going back](updating.md#going-back)) |
 | `hub/` | home of the hub Syncthing: `cert.pem`/`key.pem` (its identity), `config.xml`, index database, `stellwerk-syncthing.log` |
 | `folders/<Syncthing folder ID>/` | the hub's copy of every folder; old versions in `.stversions/` inside it |
 | `syncthing-bin/` | the downloaded and verified Syncthing release |
@@ -105,19 +111,16 @@ stellwerk-agent licenses                     the third-party libraries in it and
 | `--ca-sha256 FINGERPRINT` | `join` | the server is behind a private CA with this SHA-256 fingerprint: fetch the CA from `/ca.crt`, keep it if the fingerprint matches, and trust it for the server from then on |
 | `--name NAME` | `run` | the device name suggested to the server when pairing; the hostname by default. Only for `run` in the foreground: the service always suggests the hostname. You rename the device later in the UI |
 | `--syncthing PATH` (`STELLWERK_SYNCTHING`) | `run` | use this Syncthing binary instead of downloading the pinned one |
-| `STELLWERK_TRAY` | `run` | `0` leaves out the [tray icon](user-guide.md#tray-icon) on Linux |
+| `STELLWERK_TRAY` | `run` | `0` leaves out the [tray icon](on-a-device.md#tray-icon) on Linux |
 | `--json` | `status` | print the status as JSON, for scripts and assistants |
 
-`join` creates the device's Ed25519 key, stores it with the server and code in `agent.json` and
-shows the key's fingerprint; with `--ca-sha256` it also stores the server's CA there. Running `join`
-again replaces the server and code but keeps the key (and the CA, for the same server); with a new
-code, a device that was paired before comes back as the same device. If `agent.json` exists but
-cannot be read, `join` stops instead of creating a new key; delete the file to pair the device as a
-new one.
+**`join`** creates the device's Ed25519 key, stores it with server and code in `agent.json` and shows the key's fingerprint; with `--ca-sha256` it also stores the server's CA there.
 
-`status` shows what the [tray icon](user-guide.md#tray-icon) shows, on every system: whether the
-agent is connected, how each folder is doing and what failed. Its exit code says the same in one
-number:
+- Running `join` again replaces server and code but keeps the key, and the CA for the same server.
+- With a new code, a device paired before comes back as the same device.
+- If `agent.json` exists but can't be read, `join` stops instead of creating a new key. Delete the file to pair it as a new device.
+
+**`status`** shows what the [tray icon](on-a-device.md#tray-icon) shows, on every system: connection, each folder and what failed. Its exit code says the same in one number:
 
 | Exit code | Meaning |
 |---|---|
@@ -126,13 +129,14 @@ number:
 | `2` | not done yet: connecting, offline, waiting for approval, or syncing |
 | `3` | the agent is not running |
 
-With `--json` it prints the agent's `status.json` with `"running": true`, or `"running": false`
-when the agent is not running. `state` is `inSync`, `syncing`, `offline`, `waiting` or `problem`;
-`connection.state` is `connecting`, `connected`, `waiting` (with `fingerprint`), `offline` or
-`rejected` (with `reason`); every folder has `health` (`inSync`, `syncing`, `behind`, `failed`,
-`error`, `unknown`), `needFiles`, `needBytes`, `failedFiles` and, when it stopped, `error`;
-`applyErrors` lists what failed when applying the configuration. Use the same `--data-dir` as the
-agent.
+With `--json` it prints the agent's `status.json` with `"running": true`, or `"running": false` when it isn't running. Use the same `--data-dir` as the agent.
+
+| Field | Values |
+|---|---|
+| `state` | `inSync`, `syncing`, `offline`, `waiting`, `problem` |
+| `connection.state` | `connecting`, `connected`, `waiting` (with `fingerprint`), `offline`, `rejected` (with `reason`) |
+| per folder | `health` (`inSync`, `syncing`, `behind`, `failed`, `error`, `unknown`), `needFiles`, `needBytes`, `failedFiles`, `error` if stopped |
+| `applyErrors` | what failed when applying the configuration |
 
 `service install` sets up the service for the binary it is run from and for the data directory it
 is given, and starts it. Run it again after moving the binary, or to restart the agent.
@@ -167,25 +171,19 @@ The synced folders are not in the data directory but wherever their paths point 
 
 ### Exclusions from other programs { #exclusions-from-other-programs }
 
-A program that transfers some files itself, and where Syncthing must not write them as well, puts a
-list in `ignore.d/<program>.list` in the agent's data directory: one absolute path per line, `#`
-starts a comment. Paths are taken as they stand, and one with a space at the start or end gets no
-pattern, because Syncthing trims pattern lines. Spielstand writes `spielstand.list` with the save
-game files it syncs.
+A program that transfers some files itself, where Syncthing must not write them too, puts a list in `ignore.d/<program>.list` in the agent's data directory. Spielstand writes `spielstand.list` with the save game files it syncs.
 
-The agent adds every listed path that lies in a folder to that folder's ignore patterns, as a
-pattern from the folder's root that matches exactly that path (characters that Syncthing's patterns
-read specially are escaped, with `\` or `|` on Windows). A path that reaches the folder through a
-link counts as inside it. The pattern goes before the first line with `!` or `#include`, because
-Syncthing stops at the first matching pattern. The agent applies the lists with every desired state
-and rereads them every 10 seconds, so a changed list takes effect without the server, once two
-readings in a row are the same; if applying fails, it tries again after a pause that grows up to an
-hour. While a list cannot be read, the exclusions stay as they were. If the agent has not read the
-lists since it last connected, it changes nothing in Syncthing and shows the reason as an error on
-the device. Programs should write a list to another name and rename it, so that the agent never sees
-half of it. The lists stay on the device: the
-patterns from the server are unchanged, and every other device gets the same exclusions from its
-own list.
+- **Format:** one absolute path per line, `#` starts a comment. Paths are taken as they stand.
+- **Spaces:** a path with one at the start or end gets no pattern, because Syncthing trims pattern lines.
+- **Effect:** each listed path in a folder, also through a link, becomes an ignore pattern matching exactly that path, anchored at the folder's root.
+- **Escaping:** characters Syncthing reads specially are escaped, with `\` or `|` on Windows.
+- **Order:** the pattern goes before the first line with `!` or `#include`, as Syncthing stops at the first match.
+- **Timing:** applied with every desired state and reread every 10 seconds; a change takes effect once two readings match, without the server.
+- **Failures:** applying is retried with pauses up to an hour. While a list can't be read, the exclusions stay as they were.
+- **Never read since connecting?** The agent changes nothing in Syncthing and shows the reason as an error on the device.
+- **For programs:** write to another name and rename, so the agent never sees half a list.
+
+The lists stay on the device: the server's patterns are unchanged, and other devices use their own lists.
 
 ## Logs { #logs }
 
@@ -214,7 +212,7 @@ problem; while the same problem repeats, it logs each further attempt only at le
 | API token | until revoked or until a new admin password is set; only its hash is stored |
 | login session | 30 days; logins are checked one after another, and a failed login waits half a second, twice as long with each further failure in a row, up to 8 s |
 | waiting devices (LAN pairing) | at most 20, in memory, gone when the agent disconnects or the server restarts |
-| agents' WebSocket | connections before the sign-in, message size and the fields of the hello are limited ([Security](security.md#grenzen-am-websocket)) |
+| agents' WebSocket | connections before the sign-in, message size and the fields of the hello are limited ([Limits](access.md#grenzen-am-websocket)) |
 | agent reconnect | after 1 s, doubling up to 30 s, from 1 s again once the server has let the agent in; 60 s after being turned away |
 | agent heartbeat | agent and server each ping every 30 s; a connection silent for 90 s counts as lost, also while connecting |
 | retry on a device | a desired state that could not be fully applied is tried again after 10 s, doubling up to 1 hour; reported again only when its errors change |
@@ -230,7 +228,7 @@ problem; while the same problem repeats, it logs each further attempt only at le
 | last seen | noted every minute for every device that is online |
 | webhook | a device away is checked every minute, first 5 minutes after the start; each notice gets 10 s |
 | conflict and version diff | UTF-8 text files up to 256 KB and 2,000 lines |
-| versions on the hub | staggered, 365 days for a new folder; per folder off, 30 or 90 days, 1 or 3 years ([Settings](user-guide.md#settings-rename-ignore-patterns-remove)) |
+| versions on the hub | staggered, 365 days for a new folder; per folder off, 30 or 90 days, 1 or 3 years ([Settings](folders.md#keep-versions)) |
 | folder name | at most 100 characters, each name once, ignoring case |
 | free space on the server | checked every minute; low below a tenth of the disk, at most 20 GB |
 | default path of a new share | `~/Stellwerk/<folder name>`; characters and names Windows refuses are replaced |
@@ -242,7 +240,7 @@ problem; while the same problem repeats, it logs each further attempt only at le
 
 The web UI uses the API under `/api`; it is not a stable public interface yet. Every request except
 `/api/session`, `/api/login` and `/api/health` needs the session cookie, and every change also needs the
-`X-CSRF-Token` header with the token from the login. Scripts use an [API token](user-guide.md#api-tokens)
+`X-CSRF-Token` header with the token from the login. Scripts use an [API token](assistants.md#api-tokens)
 instead: `Authorization: Bearer stw_…`, no CSRF token. The endpoints, and which of them a token may
-call, are listed in [Architecture](architecture.md#login-and-api). AI assistants use the
-[MCP server](user-guide.md#claude-code-and-other-assistants-mcp) at `/mcp` with the same tokens.
+call, are listed in [Architecture](architecture-server.md#login-and-api). AI assistants use the
+[MCP server](assistants.md#claude-code-and-other-assistants-mcp) at `/mcp` with the same tokens.
