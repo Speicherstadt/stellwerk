@@ -1,3 +1,9 @@
+---
+description: >-
+  Every command, option, environment variable, port and file of the Stellwerk server and agent, plus
+  logs, limits and the REST API.
+---
+
 # Reference
 
 Every command, option, port and file, for looking things up. Options can also be set as environment

@@ -1,3 +1,9 @@
+---
+description: >-
+  Install the Stellwerk server and the agent for real-world use: Docker, Podman or binary, reverse
+  proxy and TLS, firewall, updates, backup and restore.
+---
+
 # Installation
 
 Stellwerk has two parts to install: the **server** once on a machine and the **agent** on every

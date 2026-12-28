@@ -1,3 +1,9 @@
+---
+description: >-
+  What protects what in Stellwerk and whom you have to trust: trust model, connections, admin login,
+  API tokens, pairing, updates and a checklist.
+---
+
 # Security
 
 What protects what in Stellwerk, and whom you have to trust. In short: **Whoever controls the

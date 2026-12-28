@@ -1,3 +1,9 @@
+---
+description: >-
+  How Stellwerk is built: server, hub Syncthing, agents and engine, how a change travels from a
+  click to the files on a device, where data lives, and the roadmap.
+---
+
 # Architecture
 
 How Stellwerk is built: its parts, how they talk to each other, how a change travels from a click

@@ -1,3 +1,9 @@
+---
+description: >-
+  From zero to a first synced folder: start the Stellwerk server with Docker or Podman, create a
+  folder, pair a device and watch it sync.
+---
+
 # Getting started
 
 This page takes you from zero to a first folder synced between a server and a device, on the

@@ -1,3 +1,9 @@
+---
+description: >-
+  Build and run Stellwerk from source: repository layout, prerequisites, tests, continuous
+  integration, releases and how to change the Syncthing version.
+---
+
 # Development
 
 How the repository is laid out, how you build and run Stellwerk from source, how it is tested and
@@ -19,14 +25,14 @@ too.
 | `docker/Dockerfile` | the server's image |
 | `installer/windows/` | the NSIS script of the Windows installer |
 | `scripts/` | the smoke tests for service and installer that CI runs on real systems |
-| `docs/` | this documentation (MkDocs Material) |
+| `docs/` | this documentation |
+| `website/` | builds `docs/` into the website with Astro Starlight and the shared package [`@speicherstadt/docs`](https://github.com/Speicherstadt/bausteine) |
 
 ## Prerequisites { #voraussetzungen }
 
 - Rust stable (the workspace needs at least 1.94, edition 2024)
 - [Bun](https://bun.com) (the version in `packageManager` of `package.json`): installs the packages
   and runs the scripts, Vite and the Playwright runner
-- for the docs: Python and `pip install -r requirements-docs.txt`
 - for the dependency check: `cargo install --locked cargo-deny`
 
 ## Building { #building }
@@ -99,7 +105,7 @@ behind the bar at the top. The login card has the same head (`components/brand.t
 | `bun checks` | files over 400 lines, the UI texts, import cycles between modules (the folders of `web/src`), `let` outside tests and that `e2e/tests/accessibility.spec.ts` opens every page of the router, with the [checks from firsttris/workflows](https://github.com/firsttris/workflows#checks) and `checks.json`; older large files, texts and `let` are listed in `.checks/` and may only shrink. `bun checks pr` gives hints on the branch, such as a function that is new or has grown past 80 lines |
 | `bun run e2e` | Playwright against the demo build and, in `tests/server/`, the normal build with a stand-in for the server; runner and Vite on Bun (`bun --bun playwright test`), with axe on every page in light and dark and every page at 375 px without sideways scrolling; `PW_CHROMIUM=/path/to/chrome` outside the Playwright image, `PW_PORT` if 4173 or 4174 is taken (it uses that port and the next) |
 | `bun run --filter e2e test:real` | one run through the browser against the real server: log in, create a folder and a token, log out. Needs `web/dist` (`bun run --filter web build`) and then `cargo build -p stellwerk-zentrale`; it starts that build (a release build in `target/` goes first; `STELLWERK_BIN` picks another binary) in an empty directory on port 4175 (`PW_PORT`) and stops it. The CI runs it against the image, wherever that is built (`STELLWERK_URL`) |
-| `zensical build --strict` | the docs, with broken links as errors |
+| `bun run build && bun run check:dist` (in `website/`) | the docs, with broken links and anchors as errors |
 | `cargo deny check advisories licenses sources` | the crates against `deny.toml`: open advisories in the [RustSec Advisory Database](https://rustsec.org/), licenses that don't fit [`LICENSE`](https://github.com/Speicherstadt/stellwerk/blob/main/LICENSE) and [`NOTICE`](https://github.com/Speicherstadt/stellwerk/blob/main/NOTICE), Git sources and registries other than crates.io (a copy in the repository, `path`, is not checked against advisories); an exception needs its reason in `deny.toml` |
 | `bun audit` | the packages in `bun.lock` against known advisories |
 
@@ -126,12 +132,12 @@ discovery, no relays.
 
 | Workflow | When | Does |
 |---|---|---|
-| `ci.yml` | every push to `main` and every pull request (not for changes only to docs, skills or `.github/werkbank.json`) | Rust: fmt, clippy and tests (`cargo nextest`, each test in its own process, all at once) on Linux, Windows and macOS, then the service smoke test with the agent the tests built; web checks; `bun checks`; E2E in the Playwright image; the Docker image is built, started and used in a browser (`test:real`). A pull request runs only what it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust (unless it is `contract.json`), one only in `crates/` skips the UI checks, and the image is built only if `docker/`, a lockfile, a `package.json`, `e2e/real` or `ci.yml` itself changed |
+| `ci.yml` | every push to `main` and every pull request (not for changes only to docs, `website/`, skills or `.github/werkbank.json`) | Rust: fmt, clippy and tests (`cargo nextest`, each test in its own process, all at once) on Linux, Windows and macOS, then the service smoke test with the agent the tests built; web checks; `bun checks`; E2E in the Playwright image; the Docker image is built, started and used in a browser (`test:real`). A pull request runs only what it can break (`scripts/ci-changes.sh`): a change only in `web/` skips Rust (unless it is `contract.json`), one only in `crates/` skips the UI checks, and the image is built only if `docker/`, a lockfile, a `package.json`, `e2e/real` or `ci.yml` itself changed |
 | `deny.yml` | pushes to `main` and pull requests that change `Cargo.lock`, a `Cargo.toml`, `deny.toml`, `bun.lock`, a `package.json` or the workflow, every Monday, or by hand | `cargo deny check advisories licenses sources` and `bun audit`; the weekly run reports new advisories when nothing in the repository changed. Not part of `ci.yml`, because `release.yml` calls that one and a new advisory shouldn't hold up a release |
 | `pr-regeln.yml` | every pull request, drafts too | the pull request rules from the [Werkbank](https://github.com/Speicherstadt/werkbank), configured in `.github/werkbank.json`: title, references to issues, new dependencies, skills, hints about long functions, grown files, code without docs and fix without test ([Contributing](mitwirken.md#automatische-pruefungen)); `pr-regeln-kommentar.yml` posts the result as a comment |
 | `board.yml`, `uebernehmen.yml` | issues and pull requests | move the cards on the board and handle `/übernehmen` and `/freigeben` ([Contributing](mitwirken.md#etwas-uebernehmen)); without a board in `.github/werkbank.json` they do nothing |
 | `agents.yml` | pushes to `main`, from `release.yml` or by hand | the agent for each platform; on Windows also the installer and its test (silent install, restart after a crash, renewed task, failed pairing, uninstall); `SHA256SUMS` and the install scripts. On `main` it keeps the release build cache warm, and a broken release build shows up there |
-| `docs.yml` | pushes to `main` and pull requests that change `docs/`, `overrides/`, `mkdocs.yml`, `requirements-docs.txt` or `web/` | builds the docs with [Zensical](https://zensical.org/), the successor of MkDocs Material (`zensical build --strict`; the date under each page is written by `scripts/docs-revision-date` from the last commit of its file, until Zensical can do it itself; the `privacy` plugin downloads fonts and the Mermaid script at build time, so the site loads nothing from third parties) as well as the demo without a server (`bun run build:demo` to `site/demo`); on `main` it publishes both to GitHub Pages |
+| `docs.yml` | pushes to `main` and pull requests that change `docs/`, `website/` or `web/` | builds the website from `docs/` and checks it (links and anchors, data for search engines, the date of the last commit under every page, no fonts or scripts from third parties) as well as the demo without a server (`bun run build:demo` to `website/dist/demo`); on `main` it publishes both to GitHub Pages |
 | `screenshots.yml` | after each successful release if something the pictures show changed, or by hand: **Actions → Update screenshots** | generates the images in `docs/` from the demo data and commits them |
 | `bump.yml` | by hand: **Actions → Bump version** | bumps the version and tags it, which starts `release.yml` |
 | `release.yml` | a tag `vX.Y.Z`, or by hand | CI, agents, the GitHub release with the agents, then the multi-arch image on Docker Hub and GHCR; afterwards it closes the issues merged with `Umgesetzt #…` since the previous version |
@@ -194,9 +200,13 @@ everything the engine relies on.
 ## Documentation { #dokumentation }
 
 ```bash
-pip install -r requirements-docs.txt
-zensical serve                   # http://127.0.0.1:8000, reloads on changes
+cd website
+bun install
+bun run dev                      # http://localhost:4321/stellwerk/, reloads on changes
 ```
+
+Every page in `docs/` needs a `description:` in its front matter, and a new page is added to the
+menu in `website/src/nav.ts`.
 
 The README and this documentation are in plain English that addresses the reader as “you”; which
 language goes where is in [Contributing](mitwirken.md#language). Every section heading (`##` and

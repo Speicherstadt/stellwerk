@@ -1,3 +1,9 @@
+---
+description: >-
+  Where Stellwerk writes its logs and how to fix problems with pairing, syncing, conflicts or the
+  server, start over on a device and report a bug.
+---
+
 # Troubleshooting
 
 ## Where the logs are { #wo-die-logs-liegen }
