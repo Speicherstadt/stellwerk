@@ -5,6 +5,7 @@ import { defineConfig } from "astro/config";
 import { version } from "../web/package.json";
 import { footer } from "./src/footer.ts";
 import { nav } from "./src/nav.ts";
+import { symbols } from "./src/symbols.ts";
 import { DESCRIPTION, LANGUAGES, REPO, SITE, structuredData } from "./src/site.ts";
 
 export default defineConfig(
@@ -19,6 +20,7 @@ export default defineConfig(
     version,
     repo: REPO,
     nav,
+    symbols,
     footer,
     files: ["*.png", "assets/icon.svg"],
     pictures: "screenshot*.png",

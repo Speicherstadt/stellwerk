@@ -1,5 +1,5 @@
 ---
-title: Keep files up to date on every computer, without a cloud
+title: "Syncthing web UI, self-hosted"
 description: >-
   Stellwerk is the central web UI for Syncthing on your own server: pair devices once, set folders
   and paths in a matrix, resolve conflicts and restore versions.
@@ -24,7 +24,7 @@ and no clicking “accept” on every PC.</p>
 
 <a href="demo/" class="md-button md-button--primary">Try the demo</a> [Start the tour](#rundgang){ .md-button } [Install](installation.md){ .md-button } [Documentation](overview.md){ .md-button }
 
-<p class="showcase-hinweis">Stellwerk is still in beta: <a href="installation.html#sichern-und-wiederherstellen">back up</a> before every update.</p>
+<p class="showcase-hinweis">Stellwerk is still in beta: <a href="backup.html#sichern-und-wiederherstellen">back up</a> before every update.</p>
 
 </div>
 
@@ -45,7 +45,7 @@ A menu per cell for both directions, send only, receive only or off. You pick th
 on a device by clicking through its directories. Changes collect in a draft and go out to all
 devices as one numbered revision.
 
-[The matrix](user-guide.md#the-matrix) · [Folder page](user-guide.md#folder-page)
+[The matrix](user-guide.md#the-matrix) · [Folder page](folders.md#folder-page)
 </div>
 <div class="showcase-shot" markdown>
 ![Folder page with the mode and the local path of the folder on each device](screenshot-folder.png){ width="1440" height="960" loading="lazy" }
@@ -62,7 +62,7 @@ Create a one-time code and run the command shown on Linux, Windows or macOS – 
 device on the local network without a code via mDNS. The agent runs as a normal user, brings its
 own Syncthing and never touches one you already run.
 
-[Pair device](user-guide.md#pair-device) · [Getting started](getting-started.md)
+[Pair device](devices.md#pair-device) · [Getting started](getting-started.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Pairing dialog with the command for the agent and a one-time code, waiting for the new device](screenshot-pairing.png){ width="1440" height="960" loading="lazy" }
@@ -79,7 +79,7 @@ The server is a member of every folder and keeps a full copy with versions for o
 laptop is switched off while on the road, its revision waits – as soon as it's back online, it
 catches up on changes and configuration by itself.
 
-[Devices](user-guide.md#gerate) · [Architecture](architecture.md)
+[Devices](devices.md#gerate) · [Architecture](architecture.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Device list with devices online and offline, the folders on each device and the agent version](screenshot-devices.png){ width="1440" height="960" loading="lazy" }
@@ -96,7 +96,7 @@ If two computers changed the same file before they knew about each other, the se
 versions. You see the line-by-line diff side by side and decide which one stays – or keep both.
 Older versions can be restored at any time.
 
-[Conflicts](user-guide.md#conflicts) · [User guide](user-guide.md)
+[Conflicts](conflicts.md#conflicts) · [Folders and versions](folders.md#versions)
 </div>
 <div class="showcase-shot" markdown>
 ![A Syncthing conflict side by side with a line-by-line diff and the choice to keep one or both versions](screenshot-conflict.png){ width="1440" height="960" loading="lazy" }
@@ -131,7 +131,7 @@ no storage format of its own.
 <div markdown>
 **🤖 Automation and MCP**
 
-API tokens for scripts and a built-in [MCP server](user-guide.md#claude-code-and-other-assistants-mcp),
+API tokens for scripts and a built-in [MCP server](assistants.md#claude-code-and-other-assistants-mcp),
 so assistants like Claude Code can search for and create folders.
 </div>
 </div>
