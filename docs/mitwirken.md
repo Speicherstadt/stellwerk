@@ -1,4 +1,5 @@
 ---
+title: "Contributing: issues, pull requests, review"
 description: >-
   How to contribute to Stellwerk: taking on a task, branches and commits, AI tools, automatic
   checks, writing issues, review and who merges what.
@@ -11,8 +12,13 @@ description: >-
 Before every push, run the same checks as the CI; the commands are in the skill [`checks`](https://github.com/Speicherstadt/stellwerk/blob/main/.agents/skills/checks/SKILL.md). Whatever was skipped goes into the pull request's description.
 
 - One pull request, one topic; it carries only its own commits.
-- **Tidying up is part of it (Boy Scout rule):** what you notice in the files you touch while working, such as a flaky test, a function that is too long or dead code, is improved in the same pull request and listed in the description under “Aufgeräumt” (tidied up). Behavior doesn't change, and the tests show it; a flaky test is fixed at its cause, not weakened. Nothing beyond the files you touch.
-- **Tests for what changes.** A bug fix starts with a failing test (if the cause is unclear, skill `fehler-eingrenzen`). The expected value comes from a source independent of the code, such as an example from the standard or a case worked out by hand; a test that computes it the same way as the code can never fail.
+- **Tidying up is part of it (Boy Scout rule):** what you notice in the files you touch, such as a flaky test, a too long function or dead code, is improved in the same pull request.
+    - It is listed in the description under “Aufgeräumt” (tidied up).
+    - Behavior doesn't change, and the tests show it; a flaky test is fixed at its cause, not weakened.
+    - Nothing beyond the files you touch.
+- **Tests for what changes.** A bug fix starts with a failing test (if the cause is unclear, skill `fehler-eingrenzen`).
+    - The expected value comes from a source independent of the code, such as an example from the standard or a case worked out by hand.
+    - A test that computes it the same way as the code can never fail.
 - **The docs in `docs/`** that describe the behavior, in the same pull request, short and written for people; steps for agents belong in a skill, the internals of a script in its comments. The README, when a feature users see is added, changes or goes away.
 - **Changes to the look** come with screenshots before and after in the description; take the “before” images before the first change.
 - **Which tests:** unit tests for pure functions such as the reconciler and the derivation of the desired state, integration tests in `crates/*/tests` against the pinned Syncthing, Vitest for UI logic, Playwright in `e2e/` for what someone does in the UI.
@@ -29,16 +35,24 @@ The documentation (`docs/` and the README) is in English. Issues, commits, pull 
 If you want to help build, pick a task from the [board](https://github.com/orgs/Speicherstadt/projects/9):
 
 1. **Pick:** a card from “Geplant” (planned), preferably near the top, because the order is the priority. Issues labeled `einstieg` are good first issues. A proposal without an issue gets an issue first.
-2. **Take it on:** comment a line `/übernehmen` in the issue, ideally with a short plan below it. The workflow “Übernehmen” assigns the issue to you, moves the card to “In Arbeit” (in progress) and confirms it in the issue; you don't need write access for that. It declines with a reason if the issue is already taken, has no card yet or is already done.
-3. **Follow-up and giving it back:** if for 14 days there is neither a pull request with `Refs` or `Umgesetzt` nor a comment from you, the workflow asks in the issue; if nothing comes for seven more days, it removes the assignment and the card goes back to “Geplant”. If you want to stop, comment `/freigeben`.
+2. **Take it on:** comment a line `/übernehmen` in the issue, ideally with a short plan below it. You don't need write access.
+    - The workflow “Übernehmen” assigns you, moves the card to “In Arbeit” (in progress) and confirms it.
+    - It declines with a reason if the issue is taken, has no card yet or is done.
+3. **Follow-up and giving it back:** after 14 days without a pull request with `Refs` or `Umgesetzt` or a comment from you, the workflow asks in the issue.
+    - After seven more silent days it removes the assignment, and the card goes back to “Geplant”.
+    - If you want to stop, comment `/freigeben`.
 4. **Build:** as described below, with `Umgesetzt #…` in the description and, before “Ready for review”, with the [self-review](#beitraege-annehmen).
 
 ## Branches, titles and commits { #branches }
 
-- **Branch:** if you have write access, create the branch in the repository; everyone else uses their fork. Nobody pushes directly to `main`, except to repair a red `main` ([Who merges what](#wer-mergt-was)). Before every push, check that the branch's pull request is still open; if it was merged, start again from `origin/main` with a new pull request. Force-push to your own branch after a merge only with `--force-with-lease`.
+- **Branch:** with write access, create it in the repository; everyone else uses their fork. Nobody pushes directly to `main`, except to repair a red `main` ([Who merges what](#wer-mergt-was)).
+- **Before every push,** check that the branch's pull request is still open; if it was merged, start again from `origin/main` with a new one.
+- **Force-push** to your own branch after a merge only with `--force-with-lease`.
 - **Draft:** a pull request stays a draft while work on it continues. Collect commits and push them together; the whole organization shares the runners.
 - **Title:** `Area: what changes (#issue)`, in German, e.g. “Export: PDF mit Lesezeichen (#104)”; the number only if there is an issue, and every one from `Umgesetzt #…` belongs in it. The area is one to three words, capitalized, without a period at the end. Pull requests are merged by **squash**; the title becomes the commit on `main`.
-- **Description:** on squash it becomes the message of the commit on `main` (repository setting: “Default to pull request title and description”). So it matches the current state until the merge: if a push changes what the pull request does or how it was checked, the description changes with it. It describes the result, not the way there.
+- **Description:** on squash it becomes the commit message on `main` (repository setting: “Default to pull request title and description”).
+    - It matches the current state until the merge: if a push changes what the pull request does or how it was checked, change it too.
+    - It describes the result, not the way there.
 - **Sections of the description**, where they apply: `## Aufgeräumt` (Boy Scout rule), `## Neue Abhängigkeiten` (new dependencies; per package: what for, why your own code isn't enough, license, how many packages it brings along), `## Für das Release` (what someone has to know or do when updating).
 - **Issues in the description:** `Umgesetzt #…` (implemented) when the pull request completes the issue, otherwise `Refs #…`. Several as a list: `Umgesetzt #12, #13`. Never `Closes` or `Fixes`: GitHub would close the issue at the merge, but users only get it with the release.
 - **Commits in the pull request:** preferably in the style of [Conventional Commits](https://www.conventionalcommits.org/de/), in German (a recommendation, not checked).
