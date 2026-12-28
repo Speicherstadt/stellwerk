@@ -18,13 +18,13 @@ permissions:
 
 jobs:
   uebernehmen:
-    uses: Speicherstadt/werkbank/.github/workflows/uebernehmen.yml@9495d5abb440bd5d145075360db60acbb5ee3df3 # main
+    uses: Speicherstadt/werkbank/.github/workflows/uebernehmen.yml@b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
     permissions:
       contents: read
       issues: write
       pull-requests: read
     with:
-      werkbank-ref: 9495d5abb440bd5d145075360db60acbb5ee3df3 # main
+      werkbank-ref: b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
       probe: ${{ github.event_name == 'workflow_dispatch' && inputs.probe }}
     secrets:
       PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}

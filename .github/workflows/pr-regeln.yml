@@ -16,6 +16,6 @@ concurrency:
 
 jobs:
   pr-regeln:
-    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln.yml@9495d5abb440bd5d145075360db60acbb5ee3df3 # main
+    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln.yml@b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
     with:
-      werkbank-ref: 9495d5abb440bd5d145075360db60acbb5ee3df3 # main
+      werkbank-ref: b7aba634ccc592cb0332a5924c0dd3b8ad92a168 # main
