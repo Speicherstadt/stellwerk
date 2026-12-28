@@ -52,7 +52,7 @@ Browser ──HTTPS (proxy)──▶ Server ◀──WSS (proxy)── Agent
 
 - **One web port** serves the UI, the API and the agents' WebSocket. Stellwerk speaks plain HTTP; TLS comes from the [reverse proxy](installation.md#reverse-proxy-and-tls).
 - **Certificates:** agents check the proxy against the system's root certificates, plus a private CA if the server has one (`--ca-cert`).
-- **Private CA:** the agent fetched it during pairing without trusting the connection. It kept it only because its SHA-256 matched the pairing command's fingerprint, copied from the UI over a connection they already trust.
+- **Private CA:** the agent fetched it during pairing without trusting the connection. It kept it only because its SHA-256 matched the fingerprint in the pairing command, which the admin copied from the UI over a connection they already trust.
 - **`/ca.crt`** needs no login and serves only the first certificate in the file.
 
 !!! warning "Server up to 0.5.0 with a private CA?"

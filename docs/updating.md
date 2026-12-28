@@ -22,8 +22,8 @@ Jump to: [Server](#updating) · [Agents](#update-agents) · [It doesn't start](#
     Up to v0.5.0, `--hub-listen` (`STELLWERK_HUB_LISTEN`) only counted on the first start. Now it counts on every start and replaces an address or port set by hand in `hub/config.xml`; the log warns. Set the option to your value before updating, e.g. if you limited the hub to a VPN address.
 
 1. Make a [backup](backup.md#sichern-und-wiederherstellen).
-2. **Agents up to v0.1.1:** [update them](#update-by-hand) together with the server; newer servers reject their sign-in.
-3. Pull the new image and recreate the container: `docker compose pull && docker compose up -d`, or `podman auto-update`.
+2. Pull the new image and recreate the container: `docker compose pull && docker compose up -d`, or `podman auto-update`.
+3. **Agents up to v0.1.1:** now [update them by hand](#update-by-hand); the new server rejects their sign-in.
 
 The database is migrated on start; before that the server copies it to `stellwerk.db.schema-<number>` next to it. The agents reconnect within 30 seconds.
 
@@ -94,21 +94,22 @@ A version that migrated the database leaves it in a form older versions refuse t
 4. Enter the older version as the image's tag, such as `tristanteu/stellwerk:0.6.1`, and start it: `docker compose up -d`.
 5. Find out which copy belongs to your version: `docker compose logs stellwerk`.
     - **The server runs:** you are done.
-    - **It says `last used by a newer Stellwerk`:** the message names the copy, such as `/data/stellwerk.db.schema-<number>`.
-    - **v0.5.0 says `migration … was previously applied but is missing`:** its copy is `stellwerk.db.schema-6`.
-    - **No copy is named:** there is none. Start the newer version again, or [restore a backup](backup.md#restore) made with the older one.
+    - **It says `last used by a newer Stellwerk` and names a file:** that file is your copy, such as `/data/stellwerk.db.schema-<number>`.
+    - **It says `migration … was previously applied but is missing`** (v0.5.0 and older): no file is named. The copy for v0.5.0 is `stellwerk.db.schema-6`, for v0.3.0 and v0.4.0 `stellwerk.db.schema-5`.
+    - **It says `newer Stellwerk` without a file, or your copy is not there:** there is none. Start the newer version again, or [restore a backup](backup.md#restore) made with the older one.
 6. Put that copy in place of the database.
 
     !!! warning "Replace `NUMBER` with your copy's number"
 
-        Another number brings back an older database, and you lose everything changed since that copy. Left as it is, the command replaces nothing.
+        Another number brings back an older database, and you lose everything changed since that copy. Left as it is, the command replaces nothing and says so.
 
     ```bash
     docker compose stop stellwerk
     docker run --rm -v stellwerk_stellwerk:/data alpine sh -c '
-      cd /data && copy=stellwerk.db.schema-NUMBER && test -f "$copy" &&
+      cd /data && copy=stellwerk.db.schema-NUMBER &&
+      { test -f "$copy" || { echo "no $copy: nothing replaced"; exit 1; }; } &&
       cp "$copy" stellwerk.db.new && chown 65532:65532 stellwerk.db.new &&
-      rm -f stellwerk.db-wal stellwerk.db-shm && mv stellwerk.db.new stellwerk.db'
+      rm -f stellwerk.db-wal stellwerk.db-shm && mv stellwerk.db.new stellwerk.db' &&
     docker compose up -d
     ```
 

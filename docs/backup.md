@@ -104,7 +104,7 @@ The admin password, API tokens and blocked or removed devices are as they were i
 1. [Set a new password](installation.md#das-admin-passwort-zurucksetzen), which also revokes every token.
 2. Block or remove those devices again.
 
-**Was the hub's identity missing in the backup?** The hub gets a new device ID, and agents follow with the next desired state. Android phones keep the old ID: remove them in the UI and [add them again](android.md#android-phone).
+**Was the hub's identity missing in the backup?** The hub gets a new device ID, and agents follow with the next desired state, without pairing again. Android phones keep the old ID: remove them in the UI and [add them again](android.md#android-phone).
 
 ## If you copied the whole data directory { #whole-copy }
 

@@ -37,7 +37,7 @@ The hub uses 22001 instead of Syncthing's usual 22000, so a Syncthing already on
 
 Every [release](https://github.com/Speicherstadt/stellwerk/releases) publishes the image `tristanteu/stellwerk` on Docker Hub and `ghcr.io/speicherstadt/stellwerk`, and includes the agents. To build them yourself, see [Development](development.md#building).
 
-`ghcr.io/firsttris/stellwerk` gets no new versions, only the releases from before the move to the Speicherstadt organization. Switch to Docker Hub or the new name.
+`ghcr.io/firsttris/stellwerk` holds only the releases from before the move to the Speicherstadt organization and gets no new versions. Switch to Docker Hub or the new name.
 
 ## Server as a container { #zentrale-als-container }
 
