@@ -192,8 +192,8 @@ bun run dev                      # http://localhost:4321/stellwerk/, reloads on 
 Every page in `docs/` needs a `description:` in its front matter, and a new page is added to the
 menu in `website/src/nav.ts`.
 
-README and docs are in plain English addressing “you” ([Language](mitwirken.md#language)). Every section heading keeps a fixed anchor `{ #id }`, so links from pages, README, code and outside keep working.
+README and docs are in plain English addressing “you” ([Language](mitwirken.md#language)). The German pages in `docs/de/` (`index.md`, `overview.md`, `hosted.md`; “du” and the terms of `web/messages/de.json`) keep the anchors of the English ones; change them in the same pull request. Every section heading keeps a fixed anchor `{ #id }`, so links from pages, README, code and outside keep working.
 
-- **Images** come from `bun run screenshots` or **Actions → Update screenshots**; never edit them by hand.
+- **Images** come from `bun run screenshots` or **Actions → Update screenshots**; never edit them by hand. The same command then takes the German pictures that `docs/de/` links to into `docs/de/`.
 - **Social preview:** the same command makes `docs/social-preview.png` (1280 × 640); upload it under **Settings → General → Social preview** when changed.
 - **Links** between pages are relative (`installation.md#…`); README links go to the published site.

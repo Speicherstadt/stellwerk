@@ -7,7 +7,7 @@
   "scripts": {
     "test": "bun --bun playwright test --grep-invert @screenshots",
     "test:real": "bun --bun playwright test --config real.config.ts",
-    "screenshots": "bun --bun playwright test --grep @screenshots",
+    "screenshots": "bun --bun playwright test --grep @screenshots && SCREENSHOT_LANG=de bun --bun playwright test --grep @screenshots",
     "lint": "biome check ."
   },
   "devDependencies": {

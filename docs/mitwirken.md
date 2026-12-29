@@ -28,7 +28,7 @@ Before every push, run the same checks as the CI; the commands are in the skill 
 
 ## Language { #language }
 
-The documentation (`docs/` and the README) is in English. Issues, commits, pull requests, code comments and the skills stay in German; identifiers are English. The app is in German and English.
+The documentation (`docs/` and the README) is in English; the start page, the overview and “Hosted” also exist in German in `docs/de/`, and a change to one of these three goes into both languages in the same pull request. Issues, commits, pull requests, code comments and the skills stay in German; identifiers are English. The app is in German and English.
 
 ## Taking on a task { #etwas-uebernehmen }
 
