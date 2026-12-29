@@ -56,11 +56,14 @@ export function directoryName(label: string): string {
   return `${RESERVED.test(name) ? "_" : ""}${name}`;
 }
 
-/** Der Pfad, den der Server ohne Angabe nimmt; wie `default_path` in store/folders.rs. */
+/** Verstecktes im Home-Verzeichnis, auch `~/Library` (macOS) und `~/AppData` (Windows). */
+const HIDDEN = /^(\.|(library|appdata)$)/i;
+
+/** Der Pfad, den der Server ohne Angabe nimmt, nie ein verstecktes Verzeichnis; wie `default_path` in
+ * store/folders.rs. */
 export function defaultPath(label: string): string {
   const name = directoryName(label);
-  // Nie ein verstecktes Verzeichnis wie `~/.ssh`, nur weil das Feld leer blieb.
-  return `~/${name.startsWith(".") ? "_" : ""}${name}`;
+  return `~/${HIDDEN.test(name) ? "_" : ""}${name}`;
 }
 
 /** Ob `path`, direkt im Home-Verzeichnis `home`, auf dem Gerät schon ein Verzeichnis ist. */

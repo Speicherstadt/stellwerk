@@ -22,7 +22,7 @@ Pair a computer once, then see its state, update its agent or block it from one 
 
 3. Wait until the dialog shows the device with its operating system, agent version and fingerprint.
 4. Answer **Which folders should it get?** The chosen folders are shared in mode Both.
-5. For each folder, pick the place with the folder button, or leave it empty for `~/<folder name>`.
+5. For each folder, pick the place with the folder button, or leave it empty for `~/<folder name>` ([Where a folder may live](user-guide.md#local-paths)).
 
 The command downloads the agent, pairs it and starts it. If the code expires, the dialog offers **Create a new code**.
 
