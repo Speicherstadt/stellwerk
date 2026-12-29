@@ -16,7 +16,7 @@ The list shows each folder's size, state and number of devices. From eight folde
 ## Create a folder { #ordner }
 
 1. Click **New folder**.
-2. To put it on a device too, choose a **device** and its folder with the folder button, or type the path. It gets mode Both, and the name follows the chosen folder. Or keep **Only on the server for now** and share it later in the [matrix](user-guide.md#the-matrix) or when pairing a device.
+2. To put it on a device too, choose a **device** and its folder with the folder button, or type the path. It gets mode Both, and the name follows the chosen folder unless you typed one first. Or keep **Only on the server for now** and share it later in the [matrix](user-guide.md#the-matrix) or when pairing a device.
 3. Under **Do not sync**, check [templates](#ignore-patterns) for files that should stay where they are from the start.
 4. Click **Create**. The folder is on the server right away.
 
@@ -25,7 +25,7 @@ The list shows each folder's size, state and number of devices. From eight folde
 The folder button next to a path opens the device's folders, starting where the folder is now, otherwise in the home directory.
 
 - Move with **Up one level**, **Home folder**, the drives on Windows, or type a path and press Enter.
-- **Own subfolder** puts the folder into a subfolder with its name, such as `Games/Hades` when you pick `Games`; the full path is shown below. Uncheck it if the directory itself holds the files. It starts unchecked at a path you already set under another name, and is missing where the directory already has the folder's name. A new folder takes the directory as it is.
+- **Own subfolder** puts the folder into a subfolder with its name, such as `Games/Hades` when you pick `Games`; the full path is shown below. Uncheck it if the directory itself holds the files. It starts unchecked at a path you already set under another name, and is missing where the directory already has the folder's name. For a new folder it appears once you have typed a name.
 - **Choose this folder** takes the one shown, or its subfolder if **Own subfolder** is checked. Only folder names leave the device, never files.
 
 The button is disabled while the device is offline. An agent older than v0.1.6 does not answer; type the path instead.
