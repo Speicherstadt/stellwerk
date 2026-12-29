@@ -31,6 +31,8 @@ export function FolderPicker({
 }) {
   const [open, setOpen] = useState(false);
   const name = folder === undefined ? undefined : directoryName(folder);
+  const stored = value.trim();
+  const start = name ? placeOf(stored, name) : stored;
   const label = device.online
     ? m.picker_open({ device: device.name })
     : m.picker_offline({ device: device.name });
@@ -51,7 +53,8 @@ export function FolderPicker({
       {open && (
         <Browser
           device={device}
-          start={name ? placeOf(value.trim(), name) : value.trim()}
+          start={start}
+          kept={stored && start === stored ? stored : undefined}
           name={name}
           onPick={(path) => {
             onPick(path);
@@ -67,19 +70,22 @@ export function FolderPicker({
 function Browser({
   device,
   start,
+  kept,
   name,
   onPick,
   onCancel,
 }: {
   device: Device;
   start: string;
+  /** The folder's directory with a name of its own: taken as it is unless a subfolder is wanted. */
+  kept: string | undefined;
   name: string | undefined;
   onPick: (path: string) => void;
   onCancel: () => void;
 }) {
   const [path, setPath] = useState(start);
   const [typed, setTyped] = useState<string>();
-  const [inSubfolder, setInSubfolder] = useState(true);
+  const [chosen, setChosen] = useState<boolean>();
   const listing = useQuery({
     queryKey: ["browse", device.id, path],
     queryFn: () => api.browse(device.id, path),
@@ -92,6 +98,7 @@ function Browser({
     setPath(next);
   };
   const below = directory && name ? subfolder(directory.path, name, device.os) : undefined;
+  const inSubfolder = chosen ?? path !== kept;
   const picked = inSubfolder && below ? below : directory?.path;
 
   return (
@@ -136,7 +143,7 @@ function Browser({
             type="checkbox"
             className="mt-0.5 size-4 accent-primary"
             checked={inSubfolder}
-            onChange={(e) => setInSubfolder(e.target.checked)}
+            onChange={(e) => setChosen(e.target.checked)}
           />
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-medium wrap-anywhere">

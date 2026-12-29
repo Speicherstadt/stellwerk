@@ -65,3 +65,10 @@ it("leaves a stored path with another name as it is until another place is picke
   await choose();
   expect(onChange).toHaveBeenLastCalledWith("/home/demo/Downloads/Photos");
 });
+
+it("offers the subfolder in the home directory while no path is set", async () => {
+  const onChange = await openPicker("", "Photos");
+  await screen.findByText("/home/demo/Photos");
+  await choose();
+  expect(onChange).toHaveBeenCalledWith("/home/demo/Photos");
+});

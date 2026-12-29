@@ -3,20 +3,24 @@ export function baseName(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).at(-1) ?? "";
 }
 
+/** macOS kann Umlaute als zwei Zeichen liefern; zum Vergleichen beide Seiten gleich schreiben. */
+const composed = (name: string): string => name.normalize("NFC");
+
 /**
  * `name` unter dem Verzeichnis `path`, wie das System des Geräts es schreibt. Nichts, wenn `path`
  * schon so heißt; ohne Groß und Klein, denn wer `fotos` für „Fotos“ wählt, meint dieses Verzeichnis.
  */
 export function subfolder(path: string, name: string, os: string): string | undefined {
-  if (baseName(path).toLowerCase() === name.toLowerCase()) return undefined;
+  if (composed(baseName(path)).toLowerCase() === composed(name).toLowerCase()) return undefined;
   const separator = os === "windows" ? "\\" : "/";
   return `${path}${path.endsWith(separator) ? "" : separator}${name}`;
 }
 
 /** Wo der Unterordner `name` liegt, wenn `path` auf ihn zeigt, sonst `path` selbst. */
 export function placeOf(path: string, name: string): string {
-  if (baseName(path) !== name) return path;
-  const parent = path.replace(/[/\\]+$/, "").slice(0, -name.length);
+  const own = baseName(path);
+  if (composed(own) !== composed(name)) return path;
+  const parent = path.replace(/[/\\]+$/, "").slice(0, -own.length);
   // Ohne Trenner am Ende, außer an einer Wurzel: `/` und `D:\`.
   return parent.replace(/(?<=[^:/\\])[/\\]+$/, "");
 }
