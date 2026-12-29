@@ -16,10 +16,19 @@ export function subfolder(path: string, name: string, os: string): string | unde
   return `${path}${path.endsWith(separator) ? "" : separator}${name}`;
 }
 
-/** Ob der eingetragene Pfad `stored`, auch mit `~` oder Trenner am Ende, das gezeigte Verzeichnis ist. */
-export function isAt(stored: string, shown: { path: string; home: string | null }): boolean {
-  const bare = (path: string) => path.replace(/[/\\]+$/, "");
-  return bare(stored.replace(/^~(?=[/\\]|$)/, () => shown.home ?? "~")) === bare(shown.path);
+/**
+ * Ob der eingetragene Pfad `stored`, auch mit `~` oder Trenner am Ende, das gezeigte Verzeichnis
+ * ist. Nur unter Windows trennen `/` und `\` beide; sonst gehört `\` zum Namen.
+ */
+export function isAt(
+  stored: string,
+  shown: { path: string; home: string | null },
+  os: string,
+): boolean {
+  const written = (path: string) =>
+    (os === "windows" ? path.replaceAll("\\", "/") : path).replace(/\/+$/, "");
+  const home = written(shown.home ?? "~");
+  return written(stored).replace(/^~(?=\/|$)/, () => home) === written(shown.path);
 }
 
 /** Wo der Unterordner `name` liegt, wenn `path` auf ihn zeigt, sonst `path` selbst. */

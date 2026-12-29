@@ -98,7 +98,7 @@ function Browser({
     setPath(next);
   };
   const below = directory && name ? subfolder(directory.path, name, device.os) : undefined;
-  const inSubfolder = chosen ?? !(kept && directory && isAt(kept, directory));
+  const inSubfolder = chosen ?? !(kept && directory && isAt(kept, directory, device.os));
   const picked = inSubfolder && below ? below : directory?.path;
 
   return (
