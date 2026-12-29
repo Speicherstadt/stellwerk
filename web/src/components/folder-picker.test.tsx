@@ -66,6 +66,15 @@ it("leaves a stored path with another name as it is until another place is picke
   expect(onChange).toHaveBeenLastCalledWith("/home/demo/Downloads/Photos");
 });
 
+it("knows a stored path with ~ again after a detour", async () => {
+  await openPicker("~/Pictures/", "Photos");
+  await enter("Phone");
+  expect(await screen.findByRole("checkbox")).toHaveProperty("checked", true);
+  await enter("Eine Ebene höher");
+  await screen.findByRole("button", { name: "Phone" });
+  expect(screen.getByRole("checkbox")).toHaveProperty("checked", false);
+});
+
 it("offers the subfolder in the home directory while no path is set", async () => {
   const onChange = await openPicker("", "Photos");
   await screen.findByText("/home/demo/Photos");
