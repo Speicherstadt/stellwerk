@@ -38,8 +38,8 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
   const overview = useQuery(overviewQuery).data;
   const devices = overview ? matrixDevices(overview) : [];
   const [label, setLabel] = useState("");
-  // Typed by hand: the name stays, and a pick puts the folder into a directory of that name.
-  // Otherwise the name follows the directory picked.
+  // Von Hand getippt: Der Name bleibt, und die Auswahl bietet einen Unterordner dieses Namens an.
+  // Sonst folgt der Name dem gewählten Verzeichnis.
   const [named, setNamed] = useState(false);
   // The first online device: the folder usually starts where its files are.
   const [deviceId, setDeviceId] = useState(() => devices.find((d) => d.online)?.id ?? "");

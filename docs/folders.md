@@ -25,7 +25,7 @@ The list shows each folder's size, state and number of devices. From eight folde
 The folder button next to a path opens the device's folders, starting where the folder is now, otherwise in the home directory.
 
 - Move with **Up one level**, **Home folder**, the drives on Windows, or type a path and press Enter.
-- **Own subfolder** puts the folder into a subfolder with its name, such as `Games/Hades` when you pick `Games`; the full path is shown below. Uncheck it if the directory itself holds the files. It starts unchecked at a path you already set under another name, and is missing where the directory already has the folder's name. For a new folder it appears once you have typed a name; otherwise the directory is taken as it is and gives the folder its name.
+- **Own subfolder** puts the folder into a subfolder with its name, such as `Games/Hades` when you pick `Games`; the full path is shown below. Uncheck it if the directory itself holds the files. It starts unchecked at a path you already set under another name, and is missing where the directory already has the folder's name. For a new folder it appears once you have typed a name.
 - **Choose this folder** takes the one shown, or its subfolder if **Own subfolder** is checked. Only folder names leave the device, never files.
 
 The button is disabled while the device is offline. An agent older than v0.1.6 does not answer; type the path instead.

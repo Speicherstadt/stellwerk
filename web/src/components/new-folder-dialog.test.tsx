@@ -106,3 +106,26 @@ it("takes the directory as it is while the name follows it", async () => {
   expect(path()).toHaveProperty("value", "/home/demo/Downloads");
   expect(name).toHaveProperty("value", "Downloads");
 });
+
+it("keeps a name typed by hand that matches the end of the path", async () => {
+  await openDialog(() => ({}));
+  await userEvent.type(screen.getByLabelText("Name"), "Downloads");
+  await pickDownloads();
+  await choose();
+  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Pictures" }));
+  await screen.findByText("/home/demo/Pictures/Downloads");
+  await userEvent.click(screen.getByRole("checkbox", { name: /Unterordner/ }));
+  await choose();
+  expect(path()).toHaveProperty("value", "/home/demo/Pictures");
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "Downloads");
+});
+
+it("does not take spaces for a name typed by hand", async () => {
+  await openDialog(() => ({}));
+  await userEvent.type(screen.getByLabelText("Name"), "  ");
+  await pickDownloads();
+  await choose();
+  expect(path()).toHaveProperty("value", "/home/demo/Downloads");
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "Downloads");
+});
