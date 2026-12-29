@@ -38,6 +38,9 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
   const overview = useQuery(overviewQuery).data;
   const devices = overview ? matrixDevices(overview) : [];
   const [label, setLabel] = useState("");
+  // Typed by hand: the name stays, and a pick puts the folder into a directory of that name.
+  // Otherwise the name follows the directory picked.
+  const [named, setNamed] = useState(false);
   // The first online device: the folder usually starts where its files are.
   const [deviceId, setDeviceId] = useState(() => devices.find((d) => d.online)?.id ?? "");
   const [path, setPath] = useState("");
@@ -59,7 +62,7 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
   });
 
   const pick = (picked: string) => {
-    if (!label.trim() || label === baseName(path)) setLabel(baseName(picked));
+    if (!named) setLabel(baseName(picked));
     setPath(picked);
   };
   const submit = (event: FormEvent) => {
@@ -94,6 +97,7 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
                 value={path}
                 onChange={setPath}
                 onPick={pick}
+                folder={named ? label : undefined}
                 placeholder={defaultPath(label)}
               />
             )}
@@ -105,7 +109,10 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
               id={id}
               maxLength={MAX_LABEL}
               value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={(e) => {
+                setLabel(e.target.value);
+                setNamed(e.target.value.trim() !== "");
+              }}
               placeholder={m.new_folder_placeholder()}
             />
           )}

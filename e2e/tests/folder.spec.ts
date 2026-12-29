@@ -100,6 +100,21 @@ test("a new folder starts from a folder picked on a device", async ({ page }) =>
   await expect(page.getByLabel("Pfad auf workbench")).toHaveValue("/home/demo/Downloads");
 });
 
+test("a new folder named first goes into a subfolder of the one picked", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Neuer Ordner" }).click();
+  await page.getByLabel("Name").fill("Hades");
+  await page.getByRole("button", { name: "Ordner auf workbench auswählen" }).click();
+  const picker = page.getByRole("dialog", { name: "Ordner auf workbench" });
+  await picker.getByRole("button", { name: "Downloads" }).click();
+  await expect(picker.getByText("/home/demo/Downloads/Hades")).toBeVisible();
+  await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
+  await page.getByRole("button", { name: "Anlegen" }).click();
+
+  await page.getByRole("link", { name: "Hades" }).click();
+  await expect(page.getByLabel("Pfad auf workbench")).toHaveValue("/home/demo/Downloads/Hades");
+});
+
 test("the picker walks a Windows device's drives and is off for offline devices", async ({
   page,
 }) => {

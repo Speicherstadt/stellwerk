@@ -67,3 +67,42 @@ it("sets no patterns without a template", async () => {
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(holder.api.updateFolder).not.toHaveBeenCalled();
 });
+
+const pickDownloads = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Downloads" }));
+  await vi.waitFor(() =>
+    expect(screen.getByLabelText("Pfad")).toHaveProperty("value", "/home/demo/Downloads"),
+  );
+};
+const choose = () => userEvent.click(screen.getByRole("button", { name: "Diesen Ordner wählen" }));
+const path = () => screen.getByRole("textbox", { name: "Ordner auf workbench" });
+
+it("puts a folder named by hand into a directory of that name", async () => {
+  await openDialog(() => ({}));
+  await userEvent.type(screen.getByLabelText("Name"), "Hades");
+  await pickDownloads();
+  await choose();
+  expect(path()).toHaveProperty("value", "/home/demo/Downloads/Hades");
+  // Der getippte Name bleibt auch bei der nächsten Auswahl, und nichts wird verschachtelt.
+  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Eine Ebene höher" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Pictures" }));
+  await screen.findByText("/home/demo/Pictures/Hades");
+  await choose();
+  expect(path()).toHaveProperty("value", "/home/demo/Pictures/Hades");
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "Hades");
+});
+
+it("takes the directory as it is while the name follows it", async () => {
+  await openDialog(() => ({}));
+  const name = screen.getByLabelText("Name");
+  // Ein wieder gelöschter Name ist keiner.
+  await userEvent.type(name, "Hades");
+  await userEvent.clear(name);
+  await pickDownloads();
+  expect(screen.queryByRole("checkbox", { name: /Unterordner/ })).toBeNull();
+  await choose();
+  expect(path()).toHaveProperty("value", "/home/demo/Downloads");
+  expect(name).toHaveProperty("value", "Downloads");
+});
