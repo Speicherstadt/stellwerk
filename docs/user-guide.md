@@ -77,7 +77,7 @@ After **Apply**, the matrix says that the changes are saved and on their way, an
 
 ### Where a folder may live { #local-paths }
 
-- **Default:** an empty path field means `~/Stellwerk/<folder name>`. You can change it later on the [folder page](folders.md#folder-page).
+- **Default:** an empty path field means `~/<folder name>`, directly in the home directory. If the device already has that directory, the folder takes it with everything in it; the path field says so while the device is online. A name with a dot in front gets a `_` (`~/_.config`), so an empty field never means a hidden directory. You can change it later on the [folder page](folders.md#folder-page).
 - **Start of a path:** `~/` for the home directory, or a root (`/`, on Windows a drive like `D:\`). Anything else is refused.
 - **One directory per folder:** a path that another folder uses on that device, or inside or above it, is refused. Otherwise files and deletions would spill over.
 - **Same default path:** folders such as “Photos” and “Photos.” need different paths.

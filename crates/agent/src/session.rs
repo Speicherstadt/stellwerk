@@ -300,7 +300,7 @@ async fn search(path: String, query: String) -> Result<Matches, String> {
 }
 
 /// Where Syncthing keeps a folder on this device. Its configuration has the path as it was set,
-/// by default `~/Stellwerk/…`.
+/// by default `~/…`.
 async fn folder_root(syncthing: &Client, folder: &str) -> Result<PathBuf, String> {
     let config = syncthing.config().await.map_err(|err| err.to_string())?;
     let path = config

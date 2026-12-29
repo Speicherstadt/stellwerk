@@ -12,19 +12,19 @@ fn change(folder: &str, device: &str, mode: Option<FolderMode>) -> ShareChange {
 
 #[test]
 fn default_paths_keep_the_name_but_no_separators() {
-    assert_eq!(default_path(" Fotos "), "~/Stellwerk/Fotos");
-    assert_eq!(default_path("a/b:c"), "~/Stellwerk/a-b-c");
+    assert_eq!(default_path(" Fotos "), "~/Fotos");
+    assert_eq!(default_path("a/b:c"), "~/a-b-c");
 }
 
 /// Dieselben Fälle prüft web/src/lib/paths.test.ts: Die Oberfläche zeigt den Pfad vorab an.
 #[test]
-fn default_paths_work_on_windows_and_stay_below_stellwerk() {
+fn default_paths_work_on_windows_and_are_never_hidden() {
     for (label, name) in [
         ("Was? \"Alles\" <neu> | *", "Was- -Alles- -neu- - -"),
         ("Tab\there", "Tab-here"),
         ("Usw...", "Usw"),
         ("v1. ", "v1"),
-        (".config", ".config"),
+        (".config", "_.config"),
         ("CON", "_CON"),
         ("aux.txt", "_aux.txt"),
         ("lpt1", "_lpt1"),
@@ -36,11 +36,7 @@ fn default_paths_work_on_windows_and_stay_below_stellwerk() {
         ("..", "folder"),
         (" . ", "folder"),
     ] {
-        assert_eq!(
-            default_path(label),
-            format!("~/Stellwerk/{name}"),
-            "{label:?}"
-        );
+        assert_eq!(default_path(label), format!("~/{name}"), "{label:?}");
     }
 }
 
@@ -75,7 +71,7 @@ async fn a_draft_is_one_revision_and_an_empty_one_none() {
 
     let config = store.config().await.unwrap();
     assert_eq!(config.shares.len(), 1);
-    assert_eq!(config.shares[0].path, "~/Stellwerk/Fotos");
+    assert_eq!(config.shares[0].path, "~/Fotos");
 
     let moved = ShareChange {
         mode: Some(FolderMode::ReceiveOnly),
@@ -247,8 +243,8 @@ async fn two_folders_never_share_a_directory_on_a_device() {
     // The same default path, and one inside the other: refused as a whole, without a revision.
     for refused in [
         change(&second.id, &laptop.id, both),
-        at(&second.id, &laptop.id, "~/Stellwerk/Fotos/2024/"),
-        at(&second.id, &laptop.id, "~/Stellwerk"),
+        at(&second.id, &laptop.id, "~/Fotos/2024/"),
+        at(&second.id, &laptop.id, "~"),
     ] {
         let draft = [change(&second.id, &pc.id, both), refused];
         let err = store.apply_shares(&draft).await.unwrap_err();
@@ -263,14 +259,14 @@ async fn two_folders_never_share_a_directory_on_a_device() {
     store
         .apply_shares(&[
             change(&second.id, &pc.id, both),
-            at(&second.id, &laptop.id, "~/Stellwerk/Fotos-2024"),
+            at(&second.id, &laptop.id, "~/Fotos-2024"),
         ])
         .await
         .unwrap();
     store
         .apply_shares(&[
-            at(&second.id, &laptop.id, "~/Stellwerk/Fotos"),
-            at(&first.id, &laptop.id, "~/Stellwerk/Fotos-2024"),
+            at(&second.id, &laptop.id, "~/Fotos"),
+            at(&first.id, &laptop.id, "~/Fotos-2024"),
         ])
         .await
         .unwrap();

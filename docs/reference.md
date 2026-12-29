@@ -167,7 +167,7 @@ By default:
 | `ignore.d/*.list` | exclusions that other programs on this device write (below) |
 
 The synced folders are not in the data directory but wherever their paths point (by default
-`~/Stellwerk/<folder>`).
+`~/<folder>`).
 
 ### Exclusions from other programs { #exclusions-from-other-programs }
 
@@ -231,7 +231,7 @@ problem; while the same problem repeats, it logs each further attempt only at le
 | versions on the hub | staggered, 365 days for a new folder; per folder off, 30 or 90 days, 1 or 3 years ([Settings](folders.md#keep-versions)) |
 | folder name | at most 100 characters, each name once, ignoring case |
 | free space on the server | checked every minute; low below a tenth of the disk, at most 20 GB |
-| default path of a new share | `~/Stellwerk/<folder name>`; characters and names Windows refuses are replaced |
+| default path of a new share | `~/<folder name>`; characters and names Windows refuses are replaced |
 | search on a device | 8 levels deep, 50 hits, 10 s on the device; the server waits 15 s |
 | folder picker response | the server waits 5 s |
 | files not in sync | up to 5,000 files per device and folder on the page, 1,000 from the API without `limit`; at most 500 looked up one by one on the device; the server waits 30 s for the device, 60 s for a revert to start |

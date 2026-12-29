@@ -58,7 +58,7 @@ sequenceDiagram
     Z->>Z: desired states for hub and devices (pure functions)
     Z->>H: Reconcile: share Photos with laptop
     Z->>A: desiredState, revision 43
-    A->>S: Reconcile: create folder Photos at ~/Stellwerk/Photos, peer hub
+    A->>S: Reconcile: create folder Photos at ~/Photos, peer hub
     A->>Z: applied 43
     S->>H: connect, exchange index, transfer files
     Z-->>UI: update via /api/ws (revision, live status)

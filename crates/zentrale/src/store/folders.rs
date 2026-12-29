@@ -109,6 +109,9 @@ pub(super) async fn all(tx: &mut Transaction<'_, Sqlite>) -> Result<(Vec<Folder>
 /// directory name on every system: Windows refuses some characters, dots and spaces at the end and
 /// the names of its devices, also with an extension. The UI shows the same path in advance
 /// (`defaultPath` in web/src/lib/paths.ts).
+///
+/// Nie ein verstecktes Verzeichnis: Was in `~/.ssh` oder `~/.config` liegt, soll niemand abgleichen,
+/// nur weil er das Feld leer ließ.
 pub fn default_path(label: &str) -> String {
     let forbidden = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
     let name = label.trim().replace(forbidden, "-");
@@ -123,9 +126,9 @@ pub fn default_path(label: &str) -> String {
         || numbered("COM")
         || numbered("LPT");
     match name {
-        "" => "~/Stellwerk/folder".to_string(),
-        _ if reserved => format!("~/Stellwerk/_{name}"),
-        _ => format!("~/Stellwerk/{name}"),
+        "" => "~/folder".to_string(),
+        _ if reserved || name.starts_with('.') => format!("~/_{name}"),
+        _ => format!("~/{name}"),
     }
 }
 

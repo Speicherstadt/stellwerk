@@ -1,3 +1,5 @@
+import type { Directory } from "../api/types";
+
 /** The last part of a path on any system: `C:\Users\demo\Fotos` and `~/Fotos/` give `Fotos`. */
 export function baseName(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).at(-1) ?? "";
@@ -55,4 +57,16 @@ export function directoryName(label: string): string {
 }
 
 /** Der Pfad, den der Server ohne Angabe nimmt; wie `default_path` in store/folders.rs. */
-export const defaultPath = (label: string): string => `~/Stellwerk/${directoryName(label)}`;
+export function defaultPath(label: string): string {
+  const name = directoryName(label);
+  // Nie ein verstecktes Verzeichnis wie `~/.ssh`, nur weil das Feld leer blieb.
+  return `~/${name.startsWith(".") ? "_" : ""}${name}`;
+}
+
+/** Ob `path`, direkt im Home-Verzeichnis `home`, auf dem Gerät schon ein Verzeichnis ist. */
+export function isInHome(path: string, home: Directory, os: string): boolean {
+  // Windows und macOS unterscheiden Groß und Klein nicht.
+  const written = (name: string) =>
+    os === "linux" ? composed(name) : composed(name).toLowerCase();
+  return home.dirs.some((dir) => `~/${written(dir.name)}` === written(path));
+}

@@ -57,7 +57,7 @@ pairing first works just as well.
 
 ## 2. Create a folder { #2-einen-ordner-anlegen }
 
-Click **New folder**, give it a name like `Documents` and click **Create**. The server now keeps an empty folder
+Click **New folder**, give it a name like `Notes` and click **Create**. The server now keeps an empty folder
 with versions; no device has it yet. Once a device is paired, **New folder** can also pick an
 existing folder on it right away (see [Picking a folder on a
 device](folders.md#picking-a-folder-on-a-device)).
@@ -84,7 +84,7 @@ stellwerk-agent join --server http://nas.local:8080 K7Q2-MX9P-41TZ && stellwerk-
 On first start the agent downloads its own Syncthing (about 15 MB), which takes a moment.
 
 The dialog in the UI notices the new device by itself and asks which folders it should get.
-Check **Documents** and click **Set up device with 1 folder**.
+Check **Notes** and click **Set up device with 1 folder**.
 
 ??? tip "Pairing on the LAN without a code"
     On the same network you can leave out the code: run the command without the code at the end.
@@ -93,13 +93,13 @@ Check **Documents** and click **Set up device with 1 folder**.
 
 ## 4. Watch it sync { #4-beim-abgleichen-zusehen }
 
-Back in the **Overview**, the row *Documents* has a cell for the new device in mode
-**Both**. On the device the folder is at `~/Stellwerk/Documents`
-(`%USERPROFILE%\Stellwerk\Documents` on Windows).
+Back in the **Overview**, the row *Notes* has a cell for the new device in mode
+**Both**. On the device the folder is at `~/Notes`
+(`%USERPROFILE%\Notes` on Windows).
 
 Put a file in it: after a few seconds it is
 on the server too, and about half a minute later the activity log reports that the device changed a
-file in *Documents*.
+file in *Notes*.
 
 Pair a second device the same way and give it the folder too: files now flow
 device → server → device, even if the two devices are never on at the same time.
