@@ -138,3 +138,19 @@ async fn an_empty_config_is_written_again() {
     let written = std::fs::read_to_string(&config).unwrap();
     assert!(written.contains(&options.listen_address), "{written}");
 }
+
+/// Bis Syncthing den Port öffnet, kann ihn ein anderes Programm genommen haben.
+#[tokio::test]
+async fn an_api_port_taken_in_between_is_replaced() {
+    let cache = std::env::var_os("STELLWERK_SYNCTHING_CACHE").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.syncthing-cache"),
+        PathBuf::from,
+    );
+    let binary = crate::download::ensure_syncthing(&cache).await.unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let options = SpawnOptions::isolated(binary, home.path().into()).unwrap();
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut taken = Some(other.local_addr().unwrap().port());
+    let started = start_with(&options, || taken.take().map_or_else(free_port, Ok)).await;
+    started.unwrap().stop().await.unwrap();
+}

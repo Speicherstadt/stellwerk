@@ -4,7 +4,6 @@
 //! auto-upgrade, no usage reporting. Ports are always picked by the OS, never Syncthing's
 //! standard ports 8384 and 22000, so a Syncthing the user runs is left alone.
 
-use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
@@ -20,12 +19,15 @@ use crate::client::Client;
 use crate::error::{Error, Result, io_at};
 
 mod output_log;
+mod ports;
 
-/// Syncthing's defaults for the GUI and for sync connections; never used here.
-pub const STANDARD_PORTS: [u16; 2] = [8384, 22000];
+pub use ports::{STANDARD_PORTS, free_port};
+use ports::{api_port, api_port_was_taken, listen_ports};
 
 /// So viele Minuten darf Syncthing bis zu seiner API brauchen.
 const STARTUP_MINUTES: u64 = 30;
+/// So viele Ports bekommt die API nacheinander, wenn ihr jemand zuvorkommt.
+const API_PORTS: u32 = 5;
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// `CREATE_NO_WINDOW` (Process Creation Flags, winbase.h): Ein Konsolenprogramm, das ein Programm
@@ -144,6 +146,14 @@ impl Instance {
 /// Starts Syncthing and waits until its API answers. A home without `config.xml` gets one with
 /// the options above; an existing one is kept, only GUI address and API key are set anew.
 pub async fn start(options: &SpawnOptions) -> Result<Instance> {
+    start_with(options, free_port).await
+}
+
+/// [`start`] mit den Ports aus `free` für die API; nimmt ihr jemand einen weg, mit dem nächsten.
+async fn start_with(
+    options: &SpawnOptions,
+    mut free: impl FnMut() -> Result<u16>,
+) -> Result<Instance> {
     let home = &options.home;
     std::fs::create_dir_all(home).map_err(io_at(home))?;
     let config = home.join("config.xml");
@@ -155,7 +165,25 @@ pub async fn start(options: &SpawnOptions) -> Result<Instance> {
     // Eine vorhandene kann auf einer anderen Adresse lauschen als `options`.
     let written = std::fs::read_to_string(&config).map_err(io_at(&config))?;
     let taken = listen_ports(&written, &options.listen_address);
-    let gui = format!("http://127.0.0.1:{}", api_port(&taken, free_port)?);
+    for _ in 1..API_PORTS {
+        let port = api_port(&taken, &mut free)?;
+        match launch(options, port).await {
+            Err(Error::Startup(reason)) if api_port_was_taken(&reason, port) => {
+                tracing::warn!(
+                    port,
+                    "another program took the port of Syncthing's API; trying the next"
+                );
+            }
+            started => return started,
+        }
+    }
+    launch(options, api_port(&taken, free)?).await
+}
+
+/// Startet Syncthing mit der API auf `port` und wartet, bis sie antwortet.
+async fn launch(options: &SpawnOptions, port: u16) -> Result<Instance> {
+    let home = &options.home;
+    let gui = format!("http://127.0.0.1:{port}");
     let api_key = random_key();
     let (output, log) = output_log::start(home)?;
     let errors = output.try_clone().map_err(io_at(home))?;
@@ -343,40 +371,6 @@ fn xml_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-}
-
-/// A free port on 127.0.0.1 chosen by the OS, never one of [`STANDARD_PORTS`].
-pub fn free_port() -> Result<u16> {
-    loop {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(io_at("127.0.0.1:0"))?;
-        let port = listener.local_addr().map_err(io_at("127.0.0.1:0"))?.port();
-        if !STANDARD_PORTS.contains(&port) {
-            return Ok(port);
-        }
-    }
-}
-
-/// Ein freier Port für die API, auf dem Syncthing nicht schon Verbindungen annimmt: Es öffnet
-/// beide, und am zweiten scheitert der Start.
-fn api_port(taken: &[u16], mut free: impl FnMut() -> Result<u16>) -> Result<u16> {
-    loop {
-        let port = free()?;
-        if !taken.contains(&port) {
-            return Ok(port);
-        }
-    }
-}
-
-/// Die Ports, auf denen Syncthing laut seiner `config.xml` lauscht, und der aus den Optionen, auf
-/// den [`Instance::listen_on`] gleich danach wechseln kann.
-fn listen_ports(config: &str, wanted: &str) -> Vec<u16> {
-    config
-        .split("<listenAddress>")
-        .skip(1)
-        .filter_map(|rest| Some(rest.split_once('<')?.0))
-        .chain([wanted])
-        .filter_map(|address| address.rsplit_once(':')?.1.parse().ok())
-        .collect()
 }
 
 fn random_key() -> String {
