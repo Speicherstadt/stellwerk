@@ -3,7 +3,7 @@ import { ArrowUp, Folder, FolderOpen, House } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Device, Directory } from "../api/types";
 import { api } from "../backend";
-import { directoryName, placeOf, subfolder } from "../lib/paths";
+import { directoryName, isAt, placeOf, subfolder } from "../lib/paths";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
@@ -98,7 +98,7 @@ function Browser({
     setPath(next);
   };
   const below = directory && name ? subfolder(directory.path, name, device.os) : undefined;
-  const inSubfolder = chosen ?? path !== kept;
+  const inSubfolder = chosen ?? !(kept && directory && isAt(kept, directory));
   const picked = inSubfolder && below ? below : directory?.path;
 
   return (
@@ -112,7 +112,7 @@ function Browser({
         onType={setTyped}
         go={go}
       />
-      <div className="h-72 overflow-y-auto rounded-md border border-border p-1">
+      <div className="h-72 min-h-32 overflow-y-auto rounded-md border border-border p-1">
         {listing.isPending && (
           <p className="p-3 text-sm text-muted-foreground">{m.picker_loading()}</p>
         )}
@@ -138,7 +138,7 @@ function Browser({
         )}
       </div>
       {below && (
-        <label className="flex cursor-pointer items-start gap-3">
+        <label className="flex cursor-pointer items-start gap-3 pointer-coarse:min-h-11">
           <input
             type="checkbox"
             className="mt-0.5 size-4 accent-primary"
@@ -180,7 +180,7 @@ function PathBar({
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    go(text);
+    if (text !== directory?.path) go(text);
   };
   return (
     <>

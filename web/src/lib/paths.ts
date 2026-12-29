@@ -16,6 +16,12 @@ export function subfolder(path: string, name: string, os: string): string | unde
   return `${path}${path.endsWith(separator) ? "" : separator}${name}`;
 }
 
+/** Ob der eingetragene Pfad `stored`, auch mit `~` oder Trenner am Ende, das gezeigte Verzeichnis ist. */
+export function isAt(stored: string, shown: { path: string; home: string | null }): boolean {
+  const bare = (path: string) => path.replace(/[/\\]+$/, "");
+  return bare(stored.replace(/^~(?=[/\\]|$)/, () => shown.home ?? "~")) === bare(shown.path);
+}
+
 /** Wo der Unterordner `name` liegt, wenn `path` auf ihn zeigt, sonst `path` selbst. */
 export function placeOf(path: string, name: string): string {
   const own = baseName(path);
