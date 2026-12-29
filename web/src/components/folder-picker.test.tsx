@@ -2,26 +2,31 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import type { Device } from "../api/types";
+import type { Api, Device } from "../api/types";
 import { demoApi } from "../demo/api";
 import { PathField } from "./path-field";
 
 const holder = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
 vi.mock("../backend", () => ({ api: holder.api }));
 
-/** Das Feld für den Ordner „Disney Dreamlight Valley“ auf der Linux-Maschine der Demo, Auswahl offen. */
-const openPicker = async (value: string, folder = "Disney Dreamlight Valley") => {
+/** Das Feld für einen Ordner auf einem Gerät der Demo, Auswahl offen; `patch` ersetzt Aufrufe. */
+const openPicker = async (
+  value: string,
+  folder = "Disney Dreamlight Valley",
+  name = "workbench",
+  patch: Partial<Api> = {},
+) => {
   const demo = demoApi();
-  Object.assign(holder.api, demo);
+  Object.assign(holder.api, demo, patch);
   const { devices } = await demo.overview();
-  const device = devices.find((d) => d.name === "workbench") as Device;
+  const device = devices.find((d) => d.name === name) as Device;
   const onChange = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
       <PathField device={device} value={value} onChange={onChange} folder={folder} placeholder="" />
     </QueryClientProvider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  await userEvent.click(screen.getByRole("button", { name: `Ordner auf ${name} auswählen` }));
   return onChange;
 };
 const enter = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
@@ -80,4 +85,20 @@ it("offers the subfolder in the home directory while no path is set", async () =
   await screen.findByText("/home/demo/Photos");
   await choose();
   expect(onChange).toHaveBeenCalledWith("/home/demo/Photos");
+});
+
+it("leaves a stored ~ path with another name as it is on Windows", async () => {
+  // Wie crates/agent/src/browse.rs unter Windows antwortet; die Demo ließe das `/` stehen.
+  const onChange = await openPicker("~/Games", "Hades", "laptop", {
+    browse: async () => ({
+      path: "C:\\Users\\demo\\Games",
+      parent: "C:\\Users\\demo",
+      dirs: [],
+      home: "C:\\Users\\demo",
+      roots: ["C:\\"],
+    }),
+  });
+  await screen.findByRole("checkbox");
+  await choose();
+  expect(onChange).toHaveBeenCalledWith("C:\\Users\\demo\\Games");
 });
