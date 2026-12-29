@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, defaultPath, placeOf, subfolder } from "./paths";
+import { baseName, defaultPath, isAt, placeOf, subfolder } from "./paths";
 
 describe("baseName", () => {
   it("takes the last part with either separator", () => {
@@ -31,6 +31,20 @@ it.each([
   ["", ""],
 ])("finds the place of the folder at %j", (path, expected) => {
   expect(placeOf(path, "Hades")).toBe(expected);
+});
+
+// Der Agent unter Windows: `home.join("Stellwerk/Alt")`, nach einem Umweg über die Liste nur mit `\`.
+it.each([
+  ["~/Games", "C:\\Users\\demo\\Games"],
+  ["~/Stellwerk/Alt", "C:\\Users\\demo\\Stellwerk/Alt"],
+  ["~/Stellwerk/Alt", "C:\\Users\\demo\\Stellwerk\\Alt"],
+  ["~\\Games", "C:\\Users\\demo\\Games"],
+])("knows %s on Windows as %s", (stored, path) => {
+  expect(isAt(stored, { path, home: "C:\\Users\\demo" }, "windows")).toBe(true);
+});
+
+it("keeps a backslash as part of a name elsewhere", () => {
+  expect(isAt("/data/a\\b", { path: "/data/a/b", home: null }, "linux")).toBe(false);
 });
 
 // macOS kann Namen zerlegt liefern: `u` und das Trema als zwei Zeichen.
