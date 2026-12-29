@@ -40,6 +40,20 @@ test("pairing shows a command, waits for the device and sets it up", async ({ pa
   await expect(page.getByLabel("Pfad auf workshop")).toHaveValue("/home/demo/Documents");
 });
 
+test("a folder picked while pairing keeps a directory of its own", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Gerät koppeln" }).click();
+  const dialog = page.getByRole("dialog", { name: "Gerät koppeln" });
+  await dialog.getByRole("checkbox", { name: "Photos" }).check({ timeout: 10_000 });
+  await dialog.getByRole("button", { name: "Ordner auf workshop-pc auswählen" }).click();
+  const picker = page.getByRole("dialog", { name: "Ordner auf workshop-pc" });
+  await picker.getByRole("button", { name: "Pictures" }).click();
+  await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
+  await expect(dialog.getByLabel("Photos auf workshop-pc")).toHaveValue(
+    "/home/demo/Pictures/Photos",
+  );
+});
+
 test("search and filter narrow the list", async ({ page }) => {
   await page.goto("/devices");
   const card = (name: string) => devicesList(page).getByRole("region", { name });

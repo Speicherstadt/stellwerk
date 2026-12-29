@@ -51,3 +51,17 @@ it("does not nest a directory that already has the folder's name", async () => {
   await choose();
   expect(onChange).toHaveBeenCalledWith("/home/demo/Pictures");
 });
+
+it("leaves a stored path with another name as it is until another place is picked", async () => {
+  const onChange = await openPicker("/home/demo/Pictures", "Photos");
+  expect(await screen.findByRole("checkbox")).toHaveProperty("checked", false);
+  await choose();
+  expect(onChange).toHaveBeenLastCalledWith("/home/demo/Pictures");
+
+  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  await enter("Eine Ebene höher");
+  await enter("Downloads");
+  await screen.findByText("/home/demo/Downloads/Photos");
+  await choose();
+  expect(onChange).toHaveBeenLastCalledWith("/home/demo/Downloads/Photos");
+});

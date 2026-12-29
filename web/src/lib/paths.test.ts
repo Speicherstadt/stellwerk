@@ -33,6 +33,12 @@ it.each([
   expect(placeOf(path, "Hades")).toBe(expected);
 });
 
+// macOS kann Namen zerlegt liefern: `u` und das Trema als zwei Zeichen.
+it("knows the folder's name in decomposed Unicode", () => {
+  expect(subfolder("/Users/demo/Bu\u0308cher", "B\u00fccher", "macos")).toBeUndefined();
+  expect(placeOf("/Users/demo/Bu\u0308cher", "B\u00fccher")).toBe("/Users/demo");
+});
+
 // Dieselben Fälle prüft crates/zentrale/src/store/folders_tests.rs.
 it.each([
   [" Fotos ", "Fotos"],
