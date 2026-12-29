@@ -318,6 +318,7 @@ function NewDevice({ device, onDone }: { device: Device; onDone: () => void }) {
                       device: name.trim() || device.name,
                     })}
                     value={picked.get(folder.id) ?? ""}
+                    folder={folder.label}
                     placeholder={defaultPath(folder.label)}
                     onChange={(path) => setPath(folder.id, path)}
                   />

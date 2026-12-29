@@ -126,6 +126,8 @@ test("the picker walks a Windows device's drives and is off for offline devices"
   await picker.getByLabel("Pfad", { exact: true }).fill("C:\\Users\\demo\\Pictures");
   await picker.getByLabel("Pfad", { exact: true }).press("Enter");
   await picker.getByRole("button", { name: "Phone" }).click();
+  // The photos are already here: no subfolder "Photos" in it.
+  await picker.getByRole("checkbox", { name: /Eigener Unterordner „Photos“/ }).uncheck();
   await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
 
   await expect(page.getByLabel("Pfad auf laptop")).toHaveValue("C:\\Users\\demo\\Pictures\\Phone");

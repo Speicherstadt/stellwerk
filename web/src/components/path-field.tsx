@@ -8,6 +8,7 @@ export function PathField({
   value,
   onChange,
   onPick = onChange,
+  folder,
   placeholder,
   label,
   id,
@@ -18,6 +19,8 @@ export function PathField({
   onChange: (path: string) => void;
   /** What a pick from the picker does; typing the same by default. */
   onPick?: (path: string) => void;
+  /** Name of the synced folder: a pick puts it into a directory of that name. */
+  folder?: string;
   placeholder: string;
   label?: string;
   id?: string;
@@ -34,7 +37,13 @@ export function PathField({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
       />
-      <FolderPicker device={device} value={value} disabled={disabled} onPick={onPick} />
+      <FolderPicker
+        device={device}
+        value={value}
+        folder={folder}
+        disabled={disabled}
+        onPick={onPick}
+      />
     </div>
   );
 }

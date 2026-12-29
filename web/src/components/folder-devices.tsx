@@ -82,7 +82,7 @@ export function FolderDevices({
             status={shareStatus(device, live, folder.id, overview.revision)}
             failed={deviceFailure(live, folder.id, device) !== undefined}
             files={explainable(live, folder.id, device) ? folder : undefined}
-            placeholder={defaultPath(folder.label)}
+            folder={folder.label}
             now={now}
           />
         ))}
@@ -218,7 +218,7 @@ function DeviceRow({
   status,
   failed,
   files,
-  placeholder,
+  folder,
   now,
 }: {
   device: Device;
@@ -228,7 +228,8 @@ function DeviceRow({
   failed: boolean;
   /** The folder whose files are not in sync on the device, to link to them. */
   files: Folder | undefined;
-  placeholder: string;
+  /** The folder's name. */
+  folder: string;
   now: number;
 }) {
   const off = row.mode === "off";
@@ -252,7 +253,8 @@ function DeviceRow({
           device={device}
           label={m.folder_path_for({ device: device.name })}
           value={row.path}
-          placeholder={placeholder}
+          folder={folder}
+          placeholder={defaultPath(folder)}
           onChange={(path) => onChange({ path })}
         />
       )}

@@ -1,0 +1,53 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import type { Device } from "../api/types";
+import { demoApi } from "../demo/api";
+import { PathField } from "./path-field";
+
+const holder = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
+vi.mock("../backend", () => ({ api: holder.api }));
+
+/** Das Feld für den Ordner „Disney Dreamlight Valley“ auf der Linux-Maschine der Demo, Auswahl offen. */
+const openPicker = async (value: string, folder = "Disney Dreamlight Valley") => {
+  const demo = demoApi();
+  Object.assign(holder.api, demo);
+  const { devices } = await demo.overview();
+  const device = devices.find((d) => d.name === "workbench") as Device;
+  const onChange = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PathField device={device} value={value} onChange={onChange} folder={folder} placeholder="" />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Ordner auf workbench auswählen" }));
+  return onChange;
+};
+const enter = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const choose = () => enter("Diesen Ordner wählen");
+
+it("keeps the synced folder's own directory when another place is picked", async () => {
+  const onChange = await openPicker("/home/demo/Documents/Disney Dreamlight Valley");
+  await enter("Eine Ebene höher");
+  await enter("Downloads");
+  await screen.findByText("/home/demo/Downloads/Disney Dreamlight Valley");
+  await choose();
+  expect(onChange).toHaveBeenCalledWith("/home/demo/Downloads/Disney Dreamlight Valley");
+});
+
+it("takes the directory itself once the subfolder is unchecked", async () => {
+  const onChange = await openPicker("");
+  await enter("Downloads");
+  await userEvent.click(await screen.findByRole("checkbox", { name: /Disney Dreamlight Valley/ }));
+  await choose();
+  expect(onChange).toHaveBeenCalledWith("/home/demo/Downloads");
+});
+
+it("does not nest a directory that already has the folder's name", async () => {
+  const onChange = await openPicker("", "pictures");
+  await enter("Pictures");
+  await vi.waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+  await choose();
+  expect(onChange).toHaveBeenCalledWith("/home/demo/Pictures");
+});

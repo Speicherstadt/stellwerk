@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, defaultPath } from "./paths";
+import { baseName, defaultPath, placeOf, subfolder } from "./paths";
 
 describe("baseName", () => {
   it("takes the last part with either separator", () => {
@@ -8,6 +8,29 @@ describe("baseName", () => {
     expect(baseName("~/Fotos/")).toBe("Fotos");
     expect(baseName("/")).toBe("");
   });
+});
+
+it.each([
+  ["/home/deck/Games", "linux", "/home/deck/Games/Hades"],
+  ["/", "linux", "/Hades"],
+  ["D:\\", "windows", "D:\\Hades"],
+  ["D:\\Games", "windows", "D:\\Games\\Hades"],
+  ["/home/deck/Games/hades", "linux", undefined],
+])("puts the folder below %j on %s", (path, os, expected) => {
+  expect(subfolder(path, "Hades", os)).toBe(expected);
+});
+
+it.each([
+  ["/home/deck/Games/Hades", "/home/deck/Games"],
+  ["/home/deck/Games/Hades/", "/home/deck/Games"],
+  ["~/Hades", "~"],
+  ["/Hades", "/"],
+  ["D:\\Hades", "D:\\"],
+  ["D:\\Games\\Hades", "D:\\Games"],
+  ["/home/deck/Games", "/home/deck/Games"],
+  ["", ""],
+])("finds the place of the folder at %j", (path, expected) => {
+  expect(placeOf(path, "Hades")).toBe(expected);
 });
 
 // Dieselben Fälle prüft crates/zentrale/src/store/folders_tests.rs.
