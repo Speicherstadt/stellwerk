@@ -119,5 +119,5 @@ It installs only a newer `x.y.z`. So a compromised server can ask for a genuine 
 
 ## Reporting a vulnerability { #eine-schwachstelle-melden }
 
-How to report one privately and which versions get fixes is in
+When to report one privately, when to send a fix and which versions get fixes is in
 [`SECURITY.md`](https://github.com/Speicherstadt/stellwerk/blob/main/SECURITY.md).
