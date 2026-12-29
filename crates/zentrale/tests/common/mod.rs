@@ -38,10 +38,10 @@ pub async fn start_zentrale(dir: &Path) -> Running {
     start(&options(dir).await, listener).await.unwrap()
 }
 
-/// Ein freier Port für den Hub, unterhalb der Ports, die das System ausgehenden Verbindungen gibt
+/// Ein freier Port für einen Server, den ein Test neu startet, unterhalb der Ports, die das System ausgehenden Verbindungen gibt
 /// (Linux ab 32768, macOS und Windows ab 49152): Einen von dort könnte eine bekommen, solange der
-/// Hub für einen Neustart steht. Dann lauschte er nicht mehr, und kein Gerät erreichte ihn.
-fn hub_port() -> u16 {
+/// Server steht. Dann lauschte er nicht mehr, und kein Gerät erreichte ihn.
+pub fn lasting_port() -> u16 {
     loop {
         let port = rand::random_range(10_000..32_768);
         let free = std::net::TcpListener::bind(("127.0.0.1", port)).is_ok();
@@ -53,7 +53,7 @@ fn hub_port() -> u16 {
 
 /// Optionen für eine Zentrale in `dir/zentrale`, bei jedem Aufruf mit einem anderen Hub-Port.
 pub async fn options(dir: &Path) -> Options {
-    let hub = format!("tcp://127.0.0.1:{}", hub_port());
+    let hub = format!("tcp://127.0.0.1:{}", lasting_port());
     Options {
         data_dir: dir.join("zentrale"),
         syncthing_binary: Some(syncthing_binary().await),
