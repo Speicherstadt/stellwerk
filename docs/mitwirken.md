@@ -129,7 +129,7 @@ There is no red test for Markdown: a finding needs a quote and the evidence agai
 | --- | --- |
 | Everything after review with green CI | by squash, by the maintainer or, with their consent, by a collaborator |
 | Sensitive (`heikel` in `.github/werkbank.json`) | only after the maintainer's “OK” on a short summary with source |
-| Without an issue, fundamental decision, rejection | the maintainer decides first |
+| Without an issue (except a fix for a vulnerability), fundamental decision, rejection | the maintainer decides first |
 | Release | only after the maintainer's explicit “OK” (skill `release`) |
 | Repair of a red `main` | directly on `main`, by the maintainer or on their instruction: only what makes the check green again, no test weakened |
 | Red CI caused by the pull request, code without TDD review, Markdown without docs review | not at all |
