@@ -173,10 +173,11 @@ printf 'INF Ready to synchronize %05000d\n' 0
 exit 1"#;
     let binary = fake_syncthing(dir.path(), script);
     let options = SpawnOptions::isolated(binary.clone(), dir.path().join("home")).unwrap();
-    let mut ports = 41000..;
+    // Unter den Ports, aus denen `isolated` zufällig einen für Verbindungen nimmt.
+    let mut ports = 23000..;
     let ended = start_with(&options, || Ok(ports.next().unwrap())).await;
     assert!(matches!(ended, Err(Error::Startup(_))), "{ended:?}");
     let tried = std::fs::read_to_string(binary.with_extension("ports")).unwrap();
-    let expected: Vec<_> = (41000..41005).map(|p| format!("127.0.0.1:{p}")).collect();
+    let expected: Vec<_> = (23000..23005).map(|p| format!("127.0.0.1:{p}")).collect();
     assert_eq!(tried.lines().collect::<Vec<_>>(), expected);
 }
