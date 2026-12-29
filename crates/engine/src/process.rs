@@ -27,7 +27,7 @@ use ports::{api_port, api_port_was_taken, listen_ports};
 /// So viele Minuten darf Syncthing bis zu seiner API brauchen.
 const STARTUP_MINUTES: u64 = 30;
 /// So viele Ports bekommt die API nacheinander, wenn ihr jemand zuvorkommt.
-const API_PORTS: u32 = 5;
+const API_PORT_ATTEMPTS: u32 = 5;
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// `CREATE_NO_WINDOW` (Process Creation Flags, winbase.h): Ein Konsolenprogramm, das ein Programm
@@ -165,10 +165,10 @@ async fn start_with(
     // Eine vorhandene kann auf einer anderen Adresse lauschen als `options`.
     let written = std::fs::read_to_string(&config).map_err(io_at(&config))?;
     let taken = listen_ports(&written, &options.listen_address);
-    for _ in 1..API_PORTS {
+    for _ in 1..API_PORT_ATTEMPTS {
         let port = api_port(&taken, &mut free)?;
         match launch(options, port).await {
-            Err(Error::Startup(reason)) if api_port_was_taken(&reason, port) => {
+            Err(Error::Startup(_)) if api_port_was_taken(&output_log::whole(home), port) => {
                 tracing::warn!(
                     port,
                     "another program took the port of Syncthing's API; trying the next"
