@@ -442,7 +442,7 @@
   "pair_wait_hint": "It shows up here by itself as soon as the command has run.",
   "pair_which_folders": "Which folders should it get?",
   "pair_windows_shell": "Run it in PowerShell, not in the Command Prompt (cmd).",
-  "path_exists": "{path} already exists on {device}. The folder takes this directory with everything in it.",
+  "path_exists": "{path} already exists on {device}. Everything in it becomes part of the folder.",
   "phone_accept": "Accept",
   "phone_accept_device": "Accept {device}",
   "phone_added": "Phone accepted",

@@ -48,7 +48,7 @@ export function PathField({
   }).data;
   const exists = byDefault && home !== undefined && isInHome(placeholder, home, device.os);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div>
       <div className="flex gap-2">
         <Input
           id={id}
@@ -68,11 +68,14 @@ export function PathField({
           onPick={onPick}
         />
       </div>
-      {exists && (
-        <p id={noteId} className="text-[13px] wrap-anywhere text-muted-foreground">
-          {m.path_exists({ path: placeholder, device: device.name })}
-        </p>
-      )}
+      {/* Immer da, sonst liest ein Screenreader den Hinweis nicht vor, der beim Tippen des Namens kommt. */}
+      <div aria-live="polite">
+        {exists && (
+          <p id={noteId} className="mt-1.5 text-[13px] wrap-anywhere text-muted-foreground">
+            {m.path_exists({ path: placeholder, device: device.name })}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
