@@ -121,7 +121,7 @@ fn a_plan_fills_in_paths_like_the_store() {
     assert_eq!(planned[0].before, None);
     let laptop = planned[0].after.as_ref().unwrap();
     assert_eq!(laptop.mode, FolderMode::ReceiveOnly);
-    assert_eq!(laptop.path, "~/Stellwerk/Serien");
+    assert_eq!(laptop.path, "~/Serien");
     assert!(!planned[0].device_online);
     assert_eq!(
         planned[0].change,
@@ -129,7 +129,7 @@ fn a_plan_fills_in_paths_like_the_store() {
             folder_id: "serien".into(),
             device_id: "laptop".into(),
             mode: Some(FolderMode::ReceiveOnly),
-            path: Some("~/Stellwerk/Serien".into()),
+            path: Some("~/Serien".into()),
         }
     );
     // An empty path keeps the current one: nothing changes.
@@ -178,7 +178,7 @@ fn a_description_says_what_happens_and_what_it_costs() {
     );
     assert_eq!(
         lines[0],
-        "Serien on laptop: only receives at ~/Stellwerk/Serien – offline, applies when it is back"
+        "Serien on laptop: only receives at ~/Serien – offline, applies when it is back"
     );
     assert_eq!(lines[1], "Serien on NAS: stops syncing it (its files stay)");
     assert_eq!(lines[2], "Games on NAS: only sends at /srv/games");

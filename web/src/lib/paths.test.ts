@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, defaultPath, isAt, placeOf, subfolder } from "./paths";
+import { baseName, defaultPath, isAt, isInHome, placeOf, subfolder } from "./paths";
 
 describe("baseName", () => {
   it("takes the last part with either separator", () => {
@@ -61,7 +61,10 @@ it.each([
   ["Tab\there", "Tab-here"],
   ["Usw...", "Usw"],
   ["v1. ", "v1"],
-  [".config", ".config"],
+  [".config", "_.config"],
+  ["Library", "_Library"],
+  ["appdata", "_appdata"],
+  ["Library 2", "Library 2"],
   ["CON", "_CON"],
   ["aux.txt", "_aux.txt"],
   ["lpt1", "_lpt1"],
@@ -73,5 +76,18 @@ it.each([
   ["..", "folder"],
   [" . ", "folder"],
 ])("shows the default path of %j as the server builds it", (label, name) => {
-  expect(defaultPath(label)).toBe(`~/Stellwerk/${name}`);
+  expect(defaultPath(label)).toBe(`~/${name}`);
+});
+
+it.each([
+  ["linux", "~/Fotos", true],
+  ["linux", "~/fotos", false],
+  ["windows", "~/fotos", true],
+  ["macos", "~/FOTOS", true],
+  ["linux", "~/Büro", true],
+  ["linux", "~/Foto", false],
+])("knows on %s whether %s is there already", (os, path, there) => {
+  const dirs = ["Fotos", "Bu\u0308ro"].map((name) => ({ name, path: `/home/demo/${name}` }));
+  const home = { path: "/home/demo", parent: "/home", dirs, home: "/home/demo", roots: ["/"] };
+  expect(isInHome(path, home, os)).toBe(there);
 });

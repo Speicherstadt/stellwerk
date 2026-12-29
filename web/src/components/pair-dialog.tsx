@@ -243,6 +243,7 @@ function NewDevice({ device, onDone }: { device: Device; onDone: () => void }) {
   const { data: overview } = useQuery(overviewQuery);
   const queryClient = useQueryClient();
   const [name, setName] = useState(device.name);
+  const named = { ...device, name: name.trim() || device.name };
   // Folder ID → its path here; empty for the Zentrale's default.
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -312,10 +313,10 @@ function NewDevice({ device, onDone }: { device: Device; onDone: () => void }) {
               {picked.has(folder.id) && (
                 <div className="pb-3">
                   <PathField
-                    device={device}
+                    device={named}
                     label={m.share_path_label({
                       folder: folder.label,
-                      device: name.trim() || device.name,
+                      device: named.name,
                     })}
                     value={picked.get(folder.id) ?? ""}
                     folder={folder.label}

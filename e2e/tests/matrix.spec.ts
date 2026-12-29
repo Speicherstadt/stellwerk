@@ -26,7 +26,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
   await pickMode(page, "Photos auf laptop: Aus", "Beides");
   await expect(page.getByText("Wo soll es auf dem Gerät liegen?")).toBeVisible();
   const path = page.getByRole("textbox", { name: "Photos auf laptop" });
-  await expect(path).toHaveAttribute("placeholder", "~/Stellwerk/Photos");
+  await expect(path).toHaveAttribute("placeholder", "~/Photos");
 
   await page.getByRole("button", { name: "Ordner auf laptop auswählen" }).click();
   const picker = page.getByRole("dialog", { name: "Ordner auf laptop" });

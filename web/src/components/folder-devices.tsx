@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Device, DeviceKind, Folder, Live, Overview } from "../api/types";
-import type { Row } from "../lib/draft-store";
+import { type Row, storedRow } from "../lib/draft-store";
 import { deviceStatus, nowSeconds } from "../lib/format";
 import {
   deviceFailure,
@@ -78,6 +78,7 @@ export function FolderDevices({
             key={device.id}
             device={device}
             row={rows.shown(device.id)}
+            shared={storedRow(overview, folder.id, device.id).mode !== "off"}
             onChange={(row) => rows.set(device.id, row)}
             status={shareStatus(device, live, folder.id, overview.revision)}
             failed={deviceFailure(live, folder.id, device) !== undefined}
@@ -214,6 +215,7 @@ function HubRow({ folder, live }: { folder: Folder; live: Live | undefined }) {
 function DeviceRow({
   device,
   row,
+  shared,
   onChange,
   status,
   failed,
@@ -223,6 +225,8 @@ function DeviceRow({
 }: {
   device: Device;
   row: Row;
+  /** Das Gerät hat den Ordner schon, was auch immer hier gerade geändert wird. */
+  shared: boolean;
   onChange: (row: Partial<Row>) => void;
   status: string;
   failed: boolean;
@@ -255,6 +259,7 @@ function DeviceRow({
           value={row.path}
           folder={folder}
           placeholder={defaultPath(folder)}
+          shared={shared}
           onChange={(path) => onChange({ path })}
         />
       )}

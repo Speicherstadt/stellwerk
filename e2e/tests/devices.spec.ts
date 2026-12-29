@@ -24,9 +24,10 @@ test("pairing shows a command, waits for the device and sets it up", async ({ pa
   await expect(dialog.getByText("Neues Gerät verbunden")).toBeVisible({ timeout: 10_000 });
   await dialog.getByLabel("Name").fill("workshop");
   await dialog.getByRole("checkbox", { name: "Documents" }).check();
+  await expect(dialog.getByText("~/Documents gibt es auf workshop schon.")).toBeVisible();
   // Where the folder goes on the new device, picked from its folders.
-  await dialog.getByRole("button", { name: "Ordner auf workshop-pc auswählen" }).click();
-  const picker = page.getByRole("dialog", { name: "Ordner auf workshop-pc" });
+  await dialog.getByRole("button", { name: "Ordner auf workshop auswählen" }).click();
+  const picker = page.getByRole("dialog", { name: "Ordner auf workshop" });
   await picker.getByRole("button", { name: "Documents" }).click();
   await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
   await expect(dialog.getByLabel("Documents auf workshop")).toHaveValue("/home/demo/Documents");

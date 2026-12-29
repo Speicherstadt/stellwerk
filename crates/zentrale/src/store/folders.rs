@@ -109,6 +109,10 @@ pub(super) async fn all(tx: &mut Transaction<'_, Sqlite>) -> Result<(Vec<Folder>
 /// directory name on every system: Windows refuses some characters, dots and spaces at the end and
 /// the names of its devices, also with an extension. The UI shows the same path in advance
 /// (`defaultPath` in web/src/lib/paths.ts).
+///
+/// Nie ein verstecktes Verzeichnis: Was in `~/.ssh`, `~/Library` (macOS) oder `~/AppData` (Windows)
+/// liegt, soll niemand abgleichen, nur weil er das Feld leer ließ. Dort hat auch der Agent seinen
+/// geheimen Schlüssel.
 pub fn default_path(label: &str) -> String {
     let forbidden = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
     let name = label.trim().replace(forbidden, "-");
@@ -122,10 +126,12 @@ pub fn default_path(label: &str) -> String {
     let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || numbered("COM")
         || numbered("LPT");
+    let hidden =
+        name.starts_with('.') || ["library", "appdata"].contains(&name.to_lowercase().as_str());
     match name {
-        "" => "~/Stellwerk/folder".to_string(),
-        _ if reserved => format!("~/Stellwerk/_{name}"),
-        _ => format!("~/Stellwerk/{name}"),
+        "" => "~/folder".to_string(),
+        _ if reserved || hidden => format!("~/_{name}"),
+        _ => format!("~/{name}"),
     }
 }
 

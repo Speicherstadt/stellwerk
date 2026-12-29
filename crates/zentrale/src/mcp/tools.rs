@@ -26,7 +26,8 @@ list_devices; find the directory with search_device on the device that has the f
 browse_device to look around); create a folder with create_folder unless list_folders already \
 has it; then build a draft where the device with the files sends (sendOnly, or sendReceive if \
 changes should flow back) at the path you found, and the target receives (receiveOnly) or \
-takes part (sendReceive), at a path the user chose or the default ~/Stellwerk/<folder>. Always \
+takes part (sendReceive), at a path the user chose or the default ~/<folder>. If that directory \
+already exists there (browse_device), its contents are synced too: ask the user first. Always \
 call preview_shares and show its summary to the user, including the size, before apply_shares. \
 Applying changes only configuration, never deletes files. When something does not sync, \
 list_folders shows per device the state, failed files and the error, and list_activity what \

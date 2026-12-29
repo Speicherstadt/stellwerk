@@ -299,3 +299,24 @@ describe("saving the devices of a folder", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("the path of a folder on a device", () => {
+  it("left empty says nothing of the default where the device has the folder already", async () => {
+    const browse = vi.fn(demo.current.browse);
+    Object.assign(holder.api, { browse });
+    await show({ devices: true });
+    const path = await screen.findByRole("textbox", { name: /workbench/ });
+    await userEvent.clear(path);
+    expect(path.getAttribute("placeholder")).toBe("~/Projects");
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(browse).not.toHaveBeenCalled();
+    expect(screen.queryByText(/gibt es auf workbench schon/)).toBeNull();
+  });
+
+  it("left empty says so where the folder is new and the default is there", async () => {
+    await show({ devices: true });
+    await userEvent.click(await screen.findByRole("combobox", { name: "Modus für macbook" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Nur senden" }));
+    expect(await screen.findByText(/^~\/Projects gibt es auf macbook schon/)).toBeTruthy();
+  });
+});
