@@ -494,6 +494,7 @@
   "picker_offline": "{device} ist offline – Pfad von Hand eintragen",
   "picker_open": "Ordner auf {device} auswählen",
   "picker_path": "Pfad",
+  "picker_subfolder": "Eigener Unterordner „{folder}“",
   "picker_title": "Ordner auf {device}",
   "picker_up": "Eine Ebene höher",
   "problem_denied": "Gib dem Benutzer, unter dem Syncthing dort läuft, Schreibrechte, oder wähle einen anderen Pfad.",

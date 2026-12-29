@@ -494,6 +494,7 @@
   "picker_offline": "{device} is offline – type the path",
   "picker_open": "Choose a folder on {device}",
   "picker_path": "Path",
+  "picker_subfolder": "Own subfolder “{folder}”",
   "picker_title": "Folder on {device}",
   "picker_up": "Up one level",
   "problem_denied": "Let the user that runs Syncthing there write to it, or choose another path.",

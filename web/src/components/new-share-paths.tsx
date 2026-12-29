@@ -43,6 +43,7 @@ export function NewSharePaths({
               device={device}
               label={label}
               value={paths[key] ?? ""}
+              folder={folder.label}
               placeholder={defaultPath(folder.label)}
               disabled={sending?.has(key)}
               onChange={(path) => onChange(key, path)}

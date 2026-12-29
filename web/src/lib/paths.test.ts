@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, defaultPath } from "./paths";
+import { baseName, defaultPath, isAt, placeOf, subfolder } from "./paths";
 
 describe("baseName", () => {
   it("takes the last part with either separator", () => {
@@ -8,6 +8,49 @@ describe("baseName", () => {
     expect(baseName("~/Fotos/")).toBe("Fotos");
     expect(baseName("/")).toBe("");
   });
+});
+
+it.each([
+  ["/home/deck/Games", "linux", "/home/deck/Games/Hades"],
+  ["/", "linux", "/Hades"],
+  ["D:\\", "windows", "D:\\Hades"],
+  ["D:\\Games", "windows", "D:\\Games\\Hades"],
+  ["/home/deck/Games/hades", "linux", undefined],
+])("puts the folder below %j on %s", (path, os, expected) => {
+  expect(subfolder(path, "Hades", os)).toBe(expected);
+});
+
+it.each([
+  ["/home/deck/Games/Hades", "/home/deck/Games"],
+  ["/home/deck/Games/Hades/", "/home/deck/Games"],
+  ["~/Hades", "~"],
+  ["/Hades", "/"],
+  ["D:\\Hades", "D:\\"],
+  ["D:\\Games\\Hades", "D:\\Games"],
+  ["/home/deck/Games", "/home/deck/Games"],
+  ["", ""],
+])("finds the place of the folder at %j", (path, expected) => {
+  expect(placeOf(path, "Hades")).toBe(expected);
+});
+
+// Der Agent unter Windows: `home.join("Stellwerk/Alt")`, nach einem Umweg über die Liste nur mit `\`.
+it.each([
+  ["~/Games", "C:\\Users\\demo\\Games"],
+  ["~/Stellwerk/Alt", "C:\\Users\\demo\\Stellwerk/Alt"],
+  ["~/Stellwerk/Alt", "C:\\Users\\demo\\Stellwerk\\Alt"],
+  ["~\\Games", "C:\\Users\\demo\\Games"],
+])("knows %s on Windows as %s", (stored, path) => {
+  expect(isAt(stored, { path, home: "C:\\Users\\demo" }, "windows")).toBe(true);
+});
+
+it("keeps a backslash as part of a name elsewhere", () => {
+  expect(isAt("/data/a\\b", { path: "/data/a/b", home: null }, "linux")).toBe(false);
+});
+
+// macOS kann Namen zerlegt liefern: `u` und das Trema als zwei Zeichen.
+it("knows the folder's name in decomposed Unicode", () => {
+  expect(subfolder("/Users/demo/Bu\u0308cher", "B\u00fccher", "macos")).toBeUndefined();
+  expect(placeOf("/Users/demo/Bu\u0308cher", "B\u00fccher")).toBe("/Users/demo");
 });
 
 // Dieselben Fälle prüft crates/zentrale/src/store/folders_tests.rs.

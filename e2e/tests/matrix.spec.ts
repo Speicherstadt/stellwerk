@@ -32,7 +32,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
   const picker = page.getByRole("dialog", { name: "Ordner auf laptop" });
   await picker.getByRole("button", { name: "Pictures" }).click();
   await picker.getByRole("button", { name: "Diesen Ordner wählen" }).click();
-  await expect(path).toHaveValue("C:\\Users\\demo\\Pictures");
+  await expect(path).toHaveValue("C:\\Users\\demo\\Pictures\\Photos");
 
   // A share the device already has keeps its path: no field for it.
   await pickMode(page, "Projects auf laptop: Beides", "Senden");
@@ -41,7 +41,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page.getByText("Wo soll es auf dem Gerät liegen?")).toBeHidden();
   await page.getByRole("link", { name: "Photos", exact: true }).click();
-  await expect(page.getByLabel("Pfad auf laptop")).toHaveValue("C:\\Users\\demo\\Pictures");
+  await expect(page.getByLabel("Pfad auf laptop")).toHaveValue("C:\\Users\\demo\\Pictures\\Photos");
 });
 
 test("changes for an offline device wait for it", async ({ page }) => {
