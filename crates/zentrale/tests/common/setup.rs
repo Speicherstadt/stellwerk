@@ -9,7 +9,7 @@ use stellwerk_zentrale::server::{Options, Running, start};
 use stellwerk_zentrale::store::{ShareChange, now};
 use tempfile::TempDir;
 
-use super::{Agent, options, pair_agent, start_agent, wait_for, wait_for_file};
+use super::{Agent, lasting_port, options, pair_agent, start_agent, wait_for, wait_for_file};
 
 /// Eine Zentrale mit den Geräten `a` und `b`, die beide `docs` abgleichen. Gestoppt, wenn ein Test
 /// ihre Dateien ändert: Offene Sitzungen enden erst mit dem Prozess, hier also mit dem Agenten.
@@ -26,7 +26,8 @@ impl Setup {
     pub async fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let options = options(tmp.path()).await;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = ("127.0.0.1", lasting_port());
+        let listener = tokio::net::TcpListener::bind(address).await.unwrap();
         let zentrale = start(&options, listener).await.unwrap();
         let agents = [
             pair_agent(&zentrale, tmp.path().join("a")).await,

@@ -75,6 +75,12 @@ fn copy(mut lines: impl BufRead, mut file: File, home: &Path, limit: usize) {
     }
 }
 
+/// Alles, was Syncthing seit dem letzten Start geschrieben hat, höchstens [`LIMIT`].
+pub(super) fn whole(home: &Path) -> String {
+    let bytes = std::fs::read(home.join(FILE)).unwrap_or_default();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 fn fresh(home: &Path) -> Result<File> {
     let path = rotate_log(home)?;
     File::create(&path).map_err(io_at(&path))

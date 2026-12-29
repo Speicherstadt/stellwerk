@@ -82,16 +82,19 @@ async fn the_page_shown_during_a_migration_is_not_the_api() {
     client.ping().await.unwrap();
 }
 
-/// Ein Programm, das läuft und nie eine API öffnet. Die Shell schreibt es, damit in diesem
-/// Prozess keine Datei zum Schreiben offen ist, während ein anderer Test ein Programm startet
-/// (sonst „Text file busy“).
+/// Ein Shell-Skript an der Stelle von Syncthing. Die Shell schreibt es, damit in diesem Prozess
+/// keine Datei zum Schreiben offen ist, während ein anderer Test ein Programm startet (sonst
+/// „Text file busy“).
 #[cfg(unix)]
-fn silent_syncthing(dir: &Path) -> PathBuf {
+fn fake_syncthing(dir: &Path, script: &str) -> PathBuf {
     let binary = dir.join("syncthing");
-    let script = r#"printf '#!/bin/sh\nexec sleep 3600\n' > "$0" && chmod +x "$0""#;
     let written = std::process::Command::new("sh")
-        .args(["-c", script])
+        .args([
+            "-c",
+            r#"printf '%s\n' '#!/bin/sh' "$1" > "$0" && chmod +x "$0""#,
+        ])
         .arg(&binary)
+        .arg(script)
         .status()
         .unwrap();
     assert!(written.success());
@@ -105,7 +108,8 @@ fn silent_syncthing(dir: &Path) -> PathBuf {
 async fn a_syncthing_that_still_runs_gets_half_an_hour() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");
-    let options = SpawnOptions::isolated(silent_syncthing(dir.path()), home).unwrap();
+    let options =
+        SpawnOptions::isolated(fake_syncthing(dir.path(), "exec sleep 3600"), home).unwrap();
     let starting = start(&options);
     tokio::pin!(starting);
     let early = tokio::time::timeout(Duration::from_secs(29 * 60), &mut starting).await;
@@ -137,4 +141,43 @@ async fn an_empty_config_is_written_again() {
     start(&options).await.unwrap_err();
     let written = std::fs::read_to_string(&config).unwrap();
     assert!(written.contains(&options.listen_address), "{written}");
+}
+
+/// Bis Syncthing den Port öffnet, kann ihn ein anderes Programm genommen haben.
+#[tokio::test]
+async fn an_api_port_taken_in_between_is_replaced() {
+    let cache = std::env::var_os("STELLWERK_SYNCTHING_CACHE").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.syncthing-cache"),
+        PathBuf::from,
+    );
+    let binary = crate::download::ensure_syncthing(&cache).await.unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let options = SpawnOptions::isolated(binary, home.path().into()).unwrap();
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut taken = Some(other.local_addr().unwrap().port());
+    let started = start_with(&options, || taken.take().map_or_else(free_port, Ok)).await;
+    started.unwrap().stop().await.unwrap();
+}
+
+/// Bis es endet, schreibt Syncthing noch je Ordner eine Zeile: Bei vielen steht der Grund nicht mehr
+/// in dem Ende des Logs, das die Meldung zeigt.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_taken_api_port_is_noticed_behind_many_lines_and_given_up_on_in_the_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = r#"
+address=${STGUIADDRESS#http://}
+echo "$address" >> "$0.ports"
+echo "ERR Failed to start API (error=\"listen tcp $address: bind: address already in use\")"
+printf 'INF Ready to synchronize %05000d\n' 0
+exit 1"#;
+    let binary = fake_syncthing(dir.path(), script);
+    let options = SpawnOptions::isolated(binary.clone(), dir.path().join("home")).unwrap();
+    // Unter den Ports, aus denen `isolated` zufällig einen für Verbindungen nimmt.
+    let mut ports = 23000..;
+    let ended = start_with(&options, || Ok(ports.next().unwrap())).await;
+    assert!(matches!(ended, Err(Error::Startup(_))), "{ended:?}");
+    let tried = std::fs::read_to_string(binary.with_extension("ports")).unwrap();
+    let expected: Vec<_> = (23000..23005).map(|p| format!("127.0.0.1:{p}")).collect();
+    assert_eq!(tried.lines().collect::<Vec<_>>(), expected);
 }

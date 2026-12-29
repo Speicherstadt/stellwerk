@@ -353,13 +353,15 @@ async fn records_of_one_syncthing_are_told_once_even_after_a_rename() {
         approved: Some(approved),
         ..DeviceUpdate::default()
     };
-    let first = add_device(&app, 1, &FIRST.to_lowercase()).await;
-    let second = add_device(&app, 2, FIRST).await;
     let store = app.store();
+    // Gesperrt, bevor der Zwilling dazukommt: Der Hub gleicht nach dem Start von selbst ab und sähe
+    // sonst vielleicht beide zugelassen.
+    let second = add_device(&app, 2, FIRST).await;
     store
         .update_device(&second, &approved(false))
         .await
         .unwrap();
+    let first = add_device(&app, 1, &FIRST.to_lowercase()).await;
     assert_eq!(told_after_reconciling(&app, "A").await, 0, "blocked twin");
     add_device(&app, 3, &FIRST.replace('-', "")).await;
     assert_eq!(told_after_reconciling(&app, "B").await, 1);
