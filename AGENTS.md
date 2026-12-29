@@ -71,7 +71,8 @@ auschecken und die Quelldatei in Kommentaren und Commit-Nachrichten nennen, wo s
 
 ## Arbeitsweise
 
-- Englisch für die Doku (`docs/`, README); Deutsch für Kommentare, Commits, Issues, Pull Requests und Skills;
+- Englisch für die Doku (`docs/`, README), dazu `docs/de/` mit Startseite, Übersicht und `hosted` auf Deutsch, im selben
+  Pull Request wie die englische Seite zu ändern; Deutsch für Kommentare, Commits, Issues, Pull Requests und Skills;
   Bezeichner englisch. Ältere Kommentare und Commits sind englisch; was man anfasst, darf deutsch werden. Die
   Oberfläche auf Deutsch und Englisch (`docs/mitwirken.md`, UI texts).
 - Technik nach `tech-stack.md` in firsttris/workflows, mit einer Abweichung: Die Zentrale ist in **Rust (axum)**

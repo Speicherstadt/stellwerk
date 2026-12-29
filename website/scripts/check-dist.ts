@@ -13,5 +13,12 @@ await runCheck(join(import.meta.dirname, "../dist"), {
   // .github/workflows/docs.yml adds the demo only after the build
   later: ["/demo/"],
   everywhere: ["teufel-it.de/de/impressum/", "speicherstadt.org/datenschutz/"],
-  required: [["index.html", "application/ld+json"]],
+  required: [
+    ["index.html", "application/ld+json"],
+    ["de/index.html", "application/ld+json"],
+    // Die deutsche Startseite zeigt die deutsche Oberfläche
+    ["de/index.html", `data-original="/de/screenshot.png"`],
+    ["de/overview.html", `hreflang="en" href="${SITE}/overview.html"`],
+    ["de/hosted.html", `hreflang="en" href="${SITE}/hosted.html"`],
+  ],
 });

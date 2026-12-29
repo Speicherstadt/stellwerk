@@ -6,7 +6,7 @@ import { LANGUAGES } from "./site.ts";
 
 export const collections = {
   docs: defineCollection({
-    loader: docsLoader({ titles: titles(nav, Object.keys(LANGUAGES)), pattern: ["*.md"] }),
+    loader: docsLoader({ titles: titles(nav, Object.keys(LANGUAGES)), pattern: ["*.md", "de/*.md"] }),
     schema: pageSchema,
   }),
 };

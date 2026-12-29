@@ -29,7 +29,7 @@ gets which folder, without clicking “accept” on every computer.
 🖱️ **[Try the demo](https://speicherstadt.org/stellwerk/demo/)**: with sample data, in your browser, no installation •
 🖼️ **[Tour in pictures](https://speicherstadt.org/stellwerk/)**
 
-<sub>Deutsch: Dateien auf allen Rechnern im Betrieb aktuell halten, ohne Cloud und ohne Fileserver. Eine zentrale Weboberfläche für Syncthing auf deinem eigenen Server legt fest, welches Gerät welchen Ordner bekommt, und richtet beide Seiten automatisch ein, ohne auf jedem Rechner „annehmen“ zu klicken; der Server hält eine vollständige Kopie jedes Ordners mit Versionen. Die App gibt es auf Deutsch und Englisch, die [Dokumentation](https://speicherstadt.org/stellwerk/) ist auf Englisch.</sub>
+<sub>Deutsch: Dateien auf allen Rechnern im Betrieb aktuell halten, ohne Cloud und ohne Fileserver. Eine zentrale Weboberfläche für Syncthing auf deinem eigenen Server legt fest, welches Gerät welchen Ordner bekommt, und richtet beide Seiten automatisch ein, ohne auf jedem Rechner „annehmen“ zu klicken; der Server hält eine vollständige Kopie jedes Ordners mit Versionen. Die App gibt es auf Deutsch und Englisch, [Startseite und Übersicht](https://speicherstadt.org/stellwerk/de/) der Doku auch, der Rest der Doku ist auf Englisch.</sub>
 
 </div>
 
