@@ -30,8 +30,8 @@ Baustelle – auf jedem Rechner aktuell, ohne Cloud-Abo, ohne Dateiserver und oh
 
 <div class="showcase-shot showcase-shot--hero" markdown>
 <a href="../demo/">
-![Übersicht in Stellwerk: eine Matrix aus Ordnern und Geräten mit der Spalte des Servers und Live-Status](../de/screenshot.png#only-light){ width="1440" height="1307" }
-![Übersicht in Stellwerk im dunklen Modus: eine Matrix aus Ordnern und Geräten mit der Spalte des Servers und Live-Status](../de/screenshot-dark.png#only-dark){ width="1440" height="1068" }
+![Übersicht in Stellwerk: eine Matrix aus Ordnern und Geräten mit der Spalte des Servers und Live-Status](../de/screenshot.png#only-light){ width="1440" height="1608" }
+![Übersicht in Stellwerk im dunklen Modus: eine Matrix aus Ordnern und Geräten mit der Spalte des Servers und Live-Status](../de/screenshot-dark.png#only-dark){ width="1440" height="1608" }
 </a>
 </div>
 
@@ -82,7 +82,7 @@ er Änderungen und Konfiguration selbst nach.
 [Geräte](../devices.md#gerate) · [Architektur](../architecture.md)
 </div>
 <div class="showcase-shot" markdown>
-![Geräteliste mit Geräten online und offline, den Ordnern jedes Geräts und der Version des Agents](../de/screenshot-devices.png){ width="1440" height="960" loading="lazy" }
+![Geräteliste mit Geräten online und offline, den Ordnern jedes Geräts und der Version des Agents](../de/screenshot-devices.png){ width="1440" height="1375" loading="lazy" }
 </div>
 </div>
 

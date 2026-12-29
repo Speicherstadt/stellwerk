@@ -14,10 +14,6 @@ const shot = (name: string) => `../docs/${GERMAN ? "de/" : ""}${name}.png`;
 const ui = (key: keyof typeof en, params: Record<string, string> = {}) =>
   messages[key].replace(/\{(\w+)\}/g, (placeholder, name) => params[name] ?? placeholder);
 
-/** The start of a matrix cell's name, up to its mode: "Photos on laptop". */
-const cell = (folder: string, device: string) =>
-  new RegExp(ui("matrix_cell_label", { folder, device }).split(":")[0] ?? "");
-
 test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, locale: GERMAN ? "de-DE" : "en-US" });
 
 // The sidebar sticks to the window, so `fullPage` would show its foot at the window's edge, in the
@@ -32,8 +28,6 @@ async function wholePage(page: Page, name: string) {
 test("overview @screenshots", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("table", { name: ui("matrix_label") })).toBeVisible();
-  await page.getByRole("button", { name: cell("Photos", "laptop") }).click();
-  await page.getByRole("button", { name: cell("Music", "office-pc") }).click();
   await wholePage(page, "screenshot");
 });
 

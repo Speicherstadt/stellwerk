@@ -29,8 +29,8 @@ and no clicking “accept” on every PC.</p>
 
 <div class="showcase-shot showcase-shot--hero" markdown>
 <a href="demo/">
-![Stellwerk overview: a matrix of folders and devices with the server's column, live status and a draft of two changes](screenshot.png#only-light){ width="1440" height="1307" }
-![Stellwerk overview in dark mode: a matrix of folders and devices with the server's column, live status and a draft of two changes](screenshot-dark.png#only-dark){ width="1440" height="1068" }
+![Stellwerk overview: a matrix of folders and devices with the server's column and live status](screenshot.png#only-light){ width="1440" height="1608" }
+![Stellwerk overview in dark mode: a matrix of folders and devices with the server's column and live status](screenshot-dark.png#only-dark){ width="1440" height="1608" }
 </a>
 </div>
 
@@ -81,7 +81,7 @@ catches up on changes and configuration by itself.
 [Devices](devices.md#gerate) · [Architecture](architecture.md)
 </div>
 <div class="showcase-shot" markdown>
-![Device list with devices online and offline, the folders on each device and the agent version](screenshot-devices.png){ width="1440" height="960" loading="lazy" }
+![Device list with devices online and offline, the folders on each device and the agent version](screenshot-devices.png){ width="1440" height="1375" loading="lazy" }
 </div>
 </div>
 
