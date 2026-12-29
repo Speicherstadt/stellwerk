@@ -41,9 +41,7 @@ test("a folder new on a device asks where it goes there", async ({ page }) => {
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page.getByText("Wo soll es auf dem Gerät liegen?")).toBeHidden();
   await page.getByRole("link", { name: "Photos", exact: true }).click();
-  await expect(page.getByLabel("Pfad auf laptop")).toHaveValue(
-    "C:\\Users\\demo\\Pictures\\Photos",
-  );
+  await expect(page.getByLabel("Pfad auf laptop")).toHaveValue("C:\\Users\\demo\\Pictures\\Photos");
 });
 
 test("changes for an offline device wait for it", async ({ page }) => {
