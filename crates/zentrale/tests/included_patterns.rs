@@ -8,6 +8,7 @@ mod common;
 use std::path::Path;
 
 use common::{start_zentrale, wait_for};
+use stellwerk_engine::monitor::NOT_STARTED;
 use stellwerk_zentrale::app::App;
 use stellwerk_zentrale::live::view;
 use stellwerk_zentrale::store::{FolderUpdate, now};
@@ -40,7 +41,9 @@ async fn folder_error(pattern: &str, prepare: impl FnOnce(&Path, &Path)) -> Stri
     let error = wait_for("the folder's error", || async {
         let config = app.store().config().await.ok()?;
         let live = view(&config, &app.live(), &app.conflicts());
-        live.hub.folders.get(&folder.id)?.error.clone()
+        let error = live.hub.folders.get(&folder.id)?.error.clone();
+        // Der Stand von vor dem Start des Ordners; der Fehler der Muster kommt danach.
+        error.filter(|error| error != NOT_STARTED)
     })
     .await;
     let events = app.store().events(100).await.unwrap();

@@ -15,7 +15,7 @@ use std::time::Duration;
 use stellwerk_agent::{Network, Options as AgentOptions};
 use stellwerk_engine::Client;
 use stellwerk_engine::download::ensure_syncthing;
-use stellwerk_engine::process::free_port;
+use stellwerk_engine::process::STANDARD_PORTS;
 use stellwerk_zentrale::app::App;
 use stellwerk_zentrale::model::Hub;
 use stellwerk_zentrale::pairing::{CODE_LIFETIME_SECS, code_hash, new_code};
@@ -38,9 +38,22 @@ pub async fn start_zentrale(dir: &Path) -> Running {
     start(&options(dir).await, listener).await.unwrap()
 }
 
+/// Ein freier Port für den Hub, unterhalb der Ports, die das System ausgehenden Verbindungen gibt
+/// (Linux ab 32768, macOS und Windows ab 49152): Einen von dort könnte eine bekommen, solange der
+/// Hub für einen Neustart steht. Dann lauschte er nicht mehr, und kein Gerät erreichte ihn.
+fn hub_port() -> u16 {
+    loop {
+        let port = rand::random_range(10_000..32_768);
+        let free = std::net::TcpListener::bind(("127.0.0.1", port)).is_ok();
+        if free && !STANDARD_PORTS.contains(&port) {
+            return port;
+        }
+    }
+}
+
 /// Optionen für eine Zentrale in `dir/zentrale`, bei jedem Aufruf mit einem anderen Hub-Port.
 pub async fn options(dir: &Path) -> Options {
-    let hub = format!("tcp://127.0.0.1:{}", free_port().unwrap());
+    let hub = format!("tcp://127.0.0.1:{}", hub_port());
     Options {
         data_dir: dir.join("zentrale"),
         syncthing_binary: Some(syncthing_binary().await),
@@ -119,9 +132,18 @@ pub async fn start_agent(data_dir: PathBuf) -> Agent {
         tray: false,
     };
     let (stop, stopped) = oneshot::channel::<()>();
-    let task = tokio::spawn(stellwerk_agent::run(options, async {
-        let _ = stopped.await;
-    }));
+    let task = tokio::spawn(async move {
+        let device = options.data_dir.clone();
+        let ended = stellwerk_agent::run(options, async {
+            let _ = stopped.await;
+        })
+        .await;
+        // Sonst wartete der Test ohne ihn bis zum Ende der Frist, und niemand sähe, warum.
+        if let Err(err) = &ended {
+            eprintln!("the agent in {} ended: {err:#}", device.display());
+        }
+        ended
+    });
     Agent {
         data_dir,
         stop,
