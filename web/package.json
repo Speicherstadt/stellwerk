@@ -19,7 +19,7 @@
     "@firsttris/design": "github:firsttris/design#1addc9d192886c86cea2c18a9b58e7c816785cd1",
     "@tanstack/react-query": "^5.104.2",
     "@tanstack/react-router": "^1.170.42",
-    "@tanstack/redact": "0.3.1",
+    "@tanstack/redact": "0.5.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.55.0",

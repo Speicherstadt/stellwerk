@@ -23,7 +23,7 @@ dirs = "7"
 ed25519-dalek = "3"
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-mdns-sd = "0.22"
+mdns-sd = "0.23"
 hostname = "0.4"
 hyper = "1"
 # Die Zeitzone des Servers wie Syncthing (TZ, /etc/localtime, tzdb): TZif mit POSIX-Regeln selbst zu lesen wäre heikler eigener Code.
