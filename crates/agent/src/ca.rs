@@ -57,7 +57,9 @@ pub fn connector(ca: Option<&str>) -> anyhow::Result<Option<Connector>> {
     roots
         .add(der.into())
         .context("the stored CA is not a usable certificate")?;
-    let config = rustls::ClientConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(Some(Connector::Rustls(Arc::new(config))))
