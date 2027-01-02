@@ -43,7 +43,10 @@ fn pki() -> Pki {
 /// Terminates TLS like a reverse proxy and passes the bytes on to the Zentrale; returns the
 /// HTTPS address.
 async fn tls_proxy(pki: &Pki, upstream: std::net::SocketAddr) -> String {
-    let config = rustls::ServerConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(pki.chain.clone(), pki.key.clone_key())
         .unwrap();
