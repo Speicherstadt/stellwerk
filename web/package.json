@@ -16,7 +16,7 @@
     "check": "biome check . && bun run typecheck && vitest run && vite build"
   },
   "dependencies": {
-    "@firsttris/design": "github:firsttris/design#0d7665d213f10188e5bf398013d71e4230d331ae",
+    "@firsttris/design": "github:firsttris/design#1addc9d192886c86cea2c18a9b58e7c816785cd1",
     "@tanstack/react-query": "^5.104.2",
     "@tanstack/react-router": "^1.170.42",
     "@tanstack/redact": "0.3.1",
